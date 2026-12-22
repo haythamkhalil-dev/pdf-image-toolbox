@@ -1,0 +1,27 @@
+# PDF Toolbox
+
+Everyday PDF jobs in your browser, with no upload and no account.
+
+> **Status: planned.** There is nothing to use yet. This repo only holds the plan so far.
+
+## Planned features
+
+- **Merge** several PDFs into one
+- **Split** a PDF by page ranges
+- **Images to PDF**, from JPG and PNG
+
+Later, one at a time: rotate, delete and reorder pages, PDF to images, page numbers, watermark, and a metadata remover.
+
+## How it will work
+
+- Everything runs in the browser. Files and input never leave your device.
+- No sign-up, tracking, analytics or ads.
+- English and Arabic, on phones and laptops, and offline after the first visit.
+- Plain HTML, CSS and JavaScript, with no build step.
+
+It will live at `https://haythamkhalil.dev/pdf-toolbox/` (not online yet). The full plan is in
+[CLAUDE.md](CLAUDE.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Haytham M. R. Khalil

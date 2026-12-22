@@ -1,0 +1,21 @@
+# No build step: libraries in lib/ are committed on purpose, so lib/ is NOT ignored.
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# Personal Claude Code settings
+.claude/settings.local.json
+
+# Logs
+*.log
+
+# Node isn't used to run or publish this; ignore it if it sneaks in.
+node_modules/
