@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF Toolbox tests</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <!-- For developers. Serve the folder (see CLAUDE.md) and open this page: it runs
+       tests.js against the app. -->
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 0 auto; max-width: 52rem; padding: 1.5rem 1rem 3rem; font: 15px/1.5 system-ui, sans-serif; }
+    h1 { font-size: 1.4rem; margin: 0; }
+    h2 { font-size: 1rem; margin: 1.25rem 0 0.25rem; }
+    #summary { font-size: 1.1rem; font-weight: 600; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li.fail { font-weight: 600; }
+    pre { margin: 0 0 0.5rem 3rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    iframe { width: 390px; height: 500px; max-width: 100%; margin-top: 2rem; border: 1px solid; }
+  </style>
+</head>
+<body>
+  <h1>PDF Toolbox tests</h1>
+  <p id="summary" role="status">Running…</p>
+  <div id="results"></div>
+  <script src="app.js"></script>
+  <script src="tests.js"></script>
+</body>
+</html>

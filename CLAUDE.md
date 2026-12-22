@@ -4,10 +4,28 @@ Guidance for working in this repo. Read this first. It stands on its own: no ear
 
 ## Status
 
-**2026-12-22: planning only.** The folder and its documentation exist. There is no tool code, nothing
-has been tested, and there is no GitHub repo or live site yet.
+**2026-12-23: the page shell exists, no tool works yet.** The maintainer chose the look, "Page strip"
+(see Design). The shell has the header, tool links, language switch, light and dark mode, and the
+test page. Each tool's screen says it isn't built yet. There is no GitHub repo or live site.
 
-**Next step:** show 2 or 3 visual directions (step 1 below). No tool code until one is chosen.
+**Tested on 2026-12-23**, on a Linux laptop:
+
+- `tests.html`: all 16 pass in Brave (Chromium) and Firefox.
+- Looked at in both, in both languages, light and dark, from 320 to 1200 px wide.
+- Keyboard only: works in Brave. **Not confirmed in Firefox**, because the automated check couldn't
+  give the page focus. Try it by hand: Tab, then Enter.
+- In Brave it also works with storage blocked, and when `index.html` is opened from the folder.
+- Not tested: real phones, Safari, screen readers. The Arabic wording is not reviewed yet.
+
+**Waiting for the maintainer** (ask about these at the start of the next session):
+
+1. Firefox keyboard check: Tab through the header and look for the purple (dark mode: lilac) outline,
+   then press Enter on the language button. Does the language switch?
+2. Arabic wording: review the text table in `app.js`, including the names of the app and tools.
+3. Light/dark: is following the device enough, or should there be a switch?
+4. OK to start Merge? It needs the PDF library, a download of about 600 KB.
+
+**Next step:** go through the list above, then Merge (step 3 below).
 
 Keep this section current. At the end of a work session, note what changed, what was tested and
 where, and the next step.
@@ -43,8 +61,8 @@ watermark, metadata remover.
 
 ## Planned order
 
-1. **Visual directions**: 2 or 3 for the maintainer to choose from, shown on the Merge screen.
-2. **Page shell**: layout, language switch, light and dark mode, test page.
+1. **Visual directions**: done, "Page strip" chosen.
+2. **Page shell**: layout, language switch, light and dark mode, test page. Done.
 3. **Merge**
 4. **Split**
 5. **Images to PDF**
@@ -74,7 +92,8 @@ watermark, metadata remover.
 - Do Merge and Split need page thumbnails in the first version? They're friendlier, but add 1.7 MB.
 - Images to PDF: is A4 the right default, with Letter and "same size as the image" as options?
 - Should light/dark only follow the device, or also have a switch? (This decides it for the family.)
-- What are the Arabic names of the app and its tools?
+  Built for now: it follows the device, with no switch.
+- What are the Arabic names of the app and its tools? Drafts in `app.js`: أدوات PDF، دمج، تقسيم، صور إلى PDF.
 
 ## Rules
 
@@ -130,11 +149,24 @@ in Claude Code, then `/reload-plugins`:
 If the marketplace isn't found, run `/plugin marketplace add anthropics/claude-plugins-official`
 first. The rules in this file win over the skill's advice.
 
-**The family look is not chosen yet.** This is the first project, so the look chosen here becomes
-the family's. Show the maintainer 2 or 3 visual directions before choosing one, each in English
-and Arabic, light and dark. Once one is chosen, describe it here.
+**The family look is "Page strip"**, chosen by the maintainer on 2026-12-23 from three directions.
 
-**Brand colors**, an option rather than a requirement. Contrast was calculated on 2026-12-22:
+- **Main idea: show the result before the download.** Merge draws every page of the finished PDF as a
+  small sheet at the top, grouped by file. Under each group is a line with the file's number and its
+  page range ("2 pages 7–8"). The file list and the buttons come below. Other tools do the same with
+  their own result: the result first, then the controls.
+- **The strip is the only decoration.** Everything around it stays quiet: no gradients or shadows.
+- **Colors** are the tokens at the top of `style.css`. Purple (light) or lilac (dark) is the only
+  accent. Files alternate between solid sheets and soft ones with an outline, and always have a
+  number, so color is never the only sign.
+- **Type:** IBM Plex Sans and IBM Plex Sans Arabic, which are made to match. Weights 400 and 600 only.
+- **Shapes:** white (or dark gray) list on the page background, 6 px corners, a dashed outline for
+  empty areas. The main button is filled, the second one is outlined. With no files yet, "Add PDFs"
+  is the filled one.
+- **Long PDFs:** the strip must be shortened, for example by drawing the first and last pages with a
+  count between them. Not designed yet; do it as part of Merge.
+
+**Brand colors**, used by the chosen look. Contrast was calculated on 2026-12-22:
 
 | Color | Hex | On paper `#F2F2F2` | On ink `#141414` |
 |---|---|---|---|
@@ -170,7 +202,7 @@ So purple is the light-mode accent and lilac the dark-mode one, as on haythamkha
 Suggested by Claude on 2026-12-22, mostly from how `contact-card-builder` works. Change one if
 there's a good reason, and note why here.
 
-**Planned files** (none exist yet):
+**Planned files** (`sw.js` and `manifest.webmanifest` don't exist yet):
 
 ```
 index.html            # markup
@@ -179,6 +211,7 @@ app.js                # logic and the English/Arabic text table
 sw.js                 # service worker, for offline use
 manifest.webmanifest  # name, icons and colors for installing
 tests.html, tests.js  # tests that run in the browser
+favicon.svg           # the tab icon
 lib/                  # libraries and fonts, their licenses, and a README
 ```
 

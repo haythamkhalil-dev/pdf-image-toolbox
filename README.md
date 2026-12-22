@@ -2,7 +2,7 @@
 
 Everyday PDF jobs in your browser, with no upload and no account.
 
-> **Status: planned.** There is nothing to use yet. This repo only holds the plan so far.
+> **Status: in progress.** There is nothing to use yet. The page itself exists, but no tool works so far.
 
 ## Planned features
 
