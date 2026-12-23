@@ -3,7 +3,7 @@
 Everyday PDF jobs in your browser, with no upload and no account.
 
 > **Status: in progress.** [Merge, Split and Images to PDF work](https://haythamkhalil.dev/pdf-toolbox/). They were
-> tested in Brave and Firefox on a Linux laptop, and Merge and Split also on an Android phone, but not yet on iPhone or in Safari.
+> tested in Brave and Firefox on a Linux laptop, and on an Android phone, but not yet on iPhone or in Safari.
 
 ## Features
 

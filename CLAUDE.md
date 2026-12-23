@@ -28,8 +28,8 @@ that is still step 7.
   pages in the result.
 - Split and size: one page out of 150 MB took less than 0.1 seconds, and 100 pages as 100 PDFs 1 second. All
   of 15,000 pages took 8 seconds, with the page frozen for up to 0.3 seconds.
-- The live site: its files match the repo, all 62 tests pass there (Brave on the laptop), and splitting
-  contacted no other site.
+- The live site: its files match the repo, all 80 tests pass there (Brave on the laptop), and splitting and
+  making a PDF of images contacted no other site.
 - Split on the maintainer's Android phone, from the live site: one PDF, a ZIP that was unpacked there with its
   PDFs opened, a page that doesn't exist, one page out of a big file (quick), typing on the phone's normal
   keyboard, and Arabic. All fine.
@@ -42,11 +42,14 @@ that is still step 7.
 - Images and size: 60 photos of 12 megapixels (270 MB) opened in 9 seconds, and the PDF was made at once. It used
   about 440 MB of memory. A 12-megapixel PNG takes 1 to 3 seconds.
 - Moving Merge's list to `file-list.js` changed nothing on the Merge and Split screens: screenshots are identical.
-- Not tested: Images to PDF on a real phone, iPhone and Safari, screen readers, keyboard use in Firefox, much
+- Images to PDF on the maintainer's Android phone, from the live site: photos from the gallery and straight from the
+  camera, rotating, moving by dragging and with the arrows, the page sizes, 40 photos at once, and opening the PDF
+  there. All fine.
+- Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone. The Arabic looked fine to the maintainer before Images to PDF was added; the full wording
   review is still to do, before the first release.
 
-**Next step:** try Images to PDF on the maintainer's phone, then offline and install (step 6 below).
+**Next step:** offline and install (step 6 below).
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -90,7 +93,7 @@ watermark, metadata remover.
 2. **Page shell**: layout, language switch, light and dark mode, test page. Done.
 3. **Merge**: done.
 4. **Split**: done.
-5. **Images to PDF**: done, except the test on a real phone.
+5. **Images to PDF**: done.
 6. **Offline and install**
 7. **First release**: update the README, publish, then test the live site on a real phone.
 8. **Later tools**, one at a time, in the order listed above.
