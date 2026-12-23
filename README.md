@@ -2,8 +2,9 @@
 
 Everyday PDF jobs in your browser, with no upload and no account.
 
-> **Status: in progress.** Merge works, and was tested in Brave and Firefox on a Linux laptop, not yet on
-> phones or in Safari. The other tools aren't built yet.
+> **Status: in progress.** [Merge works](https://haythamkhalil.dev/pdf-toolbox/), and was tested in Brave
+> and Firefox on a Linux laptop and in Brave on an Android phone, not yet on iPhone or in Safari. The other
+> tools aren't built yet.
 
 ## Features
 
@@ -33,7 +34,7 @@ Later, one at a time: rotate, delete and reorder pages, PDF to images, page numb
   `index.html`.
 - Planned: offline use after the first visit, and installing it as an app.
 
-It will live at `https://haythamkhalil.dev/pdf-toolbox/` (not online yet). The full plan is in
+It lives at <https://haythamkhalil.dev/pdf-toolbox/>. The full plan is in
 [CLAUDE.md](CLAUDE.md).
 
 ## License
