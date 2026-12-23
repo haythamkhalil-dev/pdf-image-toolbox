@@ -4,13 +4,13 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-23: all three tools of the first version work: Merge, Split and Images to PDF.** The site
+**2026-12-23: all three tools of the first version work (Merge, Split and Images to PDF), also offline.** The site
 is live since the same day, earlier than planned, to test on a real phone. This is not the first release:
 that is still step 7.
 
 **Tested on 2026-12-23** on a Linux laptop, in Brave (Chromium 159) and Firefox 162:
 
-- All 80 tests in `tests.html` pass in both.
+- All 86 tests in `tests.html` pass in both.
 - Merge works in both when `index.html` is opened from the folder.
 - In Brave only: keyboard only, dragging with mouse and touch, dropping files, 320 px and 200% zoom.
 - Merged pages looked exactly like the originals when 167 pages from 12 sample files were compared as
@@ -45,11 +45,19 @@ that is still step 7.
 - Images to PDF on the maintainer's Android phone, from the live site: photos from the gallery and straight from the
   camera, rotating, moving by dragging and with the arrows, the page sizes, 40 photos at once, and opening the PDF
   there. All fine.
+- **Offline**, in both browsers, with a local server that behaves like GitHub Pages: with the server switched off, the
+  app opens in a new tab and all three tools work, also in Arabic. The first visit downloads nothing twice (about
+  450 KB compressed, together with the copy).
+- **New versions**, in both: offered in the footer, not while files are open, and other tabs keep their files. Closing
+  the app everywhere is enough too. A half-finished release isn't saved. The copies of other projects stay.
+- With storage blocked (Brave), and opened from the folder (both), all three tools still work.
+- **Installing**: Brave finds nothing missing and offers it. Really installing it was not tested yet.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone. The Arabic looked fine to the maintainer before Images to PDF was added; the full wording
   review is still to do, before the first release.
 
-**Next step:** offline and install (step 6 below).
+**Next step:** the maintainer tries offline use and installing on the Android phone, from the live site. Then the first
+release (step 7 below), which starts with the review of the Arabic wording.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -94,7 +102,7 @@ watermark, metadata remover.
 3. **Merge**: done.
 4. **Split**: done.
 5. **Images to PDF**: done.
-6. **Offline and install**
+6. **Offline and install**: built. Installing on a phone still has to be tried.
 7. **First release**: update the README, publish, then test the live site on a real phone.
 8. **Later tools**, one at a time, in the order listed above.
 
@@ -134,7 +142,8 @@ watermark, metadata remover.
   `pdf-work.js` opens, joins and splits PDFs and `image-work.js` reads images and makes a PDF of them, both without
   interface code. Each tool's screen has its own file (`merge.js`, `split.js`, `images.js`), `shared.js` has what
   the screens have in common (sheets, file, password, messages), `file-list.js` is the list of files that Merge and
-  Images to PDF share, and `test-files/` holds small samples for the tests.
+  Images to PDF share, and `test-files/` holds small samples for the tests. `offline.js` is the page's side of
+  `sw.js`: the new version message and the install button.
 - **Arabic page numbers and watermarks** need care: the built-in PDF fonts have no Arabic, and a
   font alone doesn't join or order the letters. Drawing the text as an image is the simple way.
 - **Metadata remover:** the library writes its own metadata when saving, so check the saved file.
@@ -247,8 +256,9 @@ app.js                # logic and the English/Arabic text table
 tests.html, tests.js  # tests that run in the browser
 favicon.svg           # the tab icon
 lib/                  # libraries and fonts, their licenses, and a README
-sw.js                 # service worker, for offline use (not made yet)
-manifest.webmanifest  # name, icons and colors for installing (not made yet)
+sw.js, offline.js     # offline use: the service worker, and the page's side of it
+manifest.webmanifest  # name, icons and colors for installing
+icons/                # the icons for installing, made from icon.svg
 ```
 
 **Code**
@@ -273,7 +283,7 @@ unless the page must fetch its own files.
 
 **Storage and caches on the shared origin**
 
-- Use names like `pdf-toolbox-lang` and `pdf-toolbox-v3`. Never call `localStorage.clear()`.
+- Use names like `pdf-toolbox-lang`, and `pdf-toolbox-` with the version for the offline copy. Never call `localStorage.clear()`.
 - The service worker deletes only old caches that start with `pdf-toolbox-`.
 - Read with `caches.open(name)` and then `match()`. A plain `caches.match()` searches every
   project's caches.
@@ -282,10 +292,20 @@ unless the page must fetch its own files.
 
 **Offline and install**
 
-- A small hand-written service worker, with no library, added once the first tools work.
-- A service worker can keep serving an old version after an update. Change the cache name on every
-  release and offer a "new version, reload" message. Never reload in the middle of someone's work.
-- In the manifest, use `"start_url": "./"` and `"scope": "./"`.
+- A small hand-written service worker, with no library. It saves all files in `FILES` and answers from that copy
+  first, so a page never gets a mix of two versions.
+- **After changing any file of the app, change `VERSION` in `sw.js`**, or people keep the old version. It's a
+  fingerprint of the files: `tests.html` fails when it's wrong, and says what to write. The service worker checks it
+  too, because GitHub Pages can give old files for some minutes after a push. Then it tries again on the next visit.
+- A new file of the app goes into `FILES` too. A test checks that.
+- A new version is offered in the footer ("Reload"), but never while a tool has files open: every tool reports that with
+  `App.setInUse()`. Otherwise the new version starts once the app was closed everywhere.
+- **`http://localhost:8001` has no offline copy**, so that changes show at once. `http://127.0.0.1:8001` has one, like
+  the live site. Use that to test this part. `tests.html` turns the copy off first.
+- In the manifest, use `"start_url": "./"` and `"scope": "./"`. Arabic names are in it as `name_localized` (Chromium
+  148 and later). They follow the language of the browser, not the switch on the page.
+- The install button only shows in Chromium browsers, which tell the page that it can be installed.
+- From disk, Chromium's console says that the manifest was blocked. That changes nothing.
 
 **Running and testing**
 
