@@ -51,12 +51,15 @@ that is still step 7.
 - **New versions**, in both: offered in the footer, not while files are open, and other tabs keep their files. Closing
   the app everywhere is enough too. A half-finished release isn't saved. The copies of other projects stay.
 - With storage blocked (Brave), and opened from the folder (both), all three tools still work.
-- **Installing**: Brave finds nothing missing and offers it. Really installing it was not tested yet.
+- Offline on the maintainer's Android phone, from the live site, in airplane mode: works.
+- **Installing** doesn't work on that phone yet. Brave asks, says "Installing PDF Toolbox", and then no icon appears.
+  Others report the same for other sites, where Android's "Home screen shortcuts" permission for Brave was off. Not
+  confirmed here yet. On the laptop, Brave finds nothing missing in the app.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone. The Arabic looked fine to the maintainer before Images to PDF was added; the full wording
   review is still to do, before the first release.
 
-**Next step:** the maintainer tries offline use and installing on the Android phone, from the live site. Then the first
+**Next step:** find out why installing fails on the Android phone (the permission, another site, Chrome). Then the first
 release (step 7 below), which starts with the review of the Arabic wording.
 
 Keep this section current: what changed, what was tested and where, and the next step.
