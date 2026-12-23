@@ -4,8 +4,9 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-23: Merge works.** Split and Images to PDF still say they aren't built yet. There is no live
-site.
+**2026-12-23: Merge works.** Split and Images to PDF still say they aren't built yet. The repo
+is on GitHub since the same day, earlier than planned, so that Merge can be tested on a real phone from the
+live site. This is not the first release: that is still step 7.
 
 **Tested on 2026-12-23** on a Linux laptop, in Brave (Chromium 159) and Firefox 162:
 
@@ -18,10 +19,10 @@ site.
 - Size: ten files of 30 MB (300 MB) merged in 1 second but used about 950 MB of memory. 15,000 pages took
   6 seconds, with the page frozen for up to 2 seconds.
 - The maintainer merged two small PDFs of their own by hand, and the result was fine.
-- Not tested: real phones (planned from the live link, after the first push), Safari, screen readers, keyboard use in Firefox. The Arabic wording is not
-  reviewed yet.
+- Not tested: the live site, real phones, Safari, screen readers, keyboard use in Firefox. The Arabic wording
+  is not reviewed yet.
 
-**Next step:** Split (step 4 below).
+**Next step:** fix what the phone test of Merge finds, then Split (step 4 below).
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
