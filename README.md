@@ -2,8 +2,8 @@
 
 Everyday PDF jobs in your browser, with no upload and no account.
 
-> **Status: in progress.** [Merge and Split work](https://haythamkhalil.dev/pdf-toolbox/). Both were tested in
-> Brave and Firefox on a Linux laptop, and on an Android phone, but not yet on iPhone or in Safari. Images to PDF isn't built yet.
+> **Status: in progress.** [Merge, Split and Images to PDF work](https://haythamkhalil.dev/pdf-toolbox/). They were
+> tested in Brave and Firefox on a Linux laptop, and Merge and Split also on an Android phone, but not yet on iPhone or in Safari.
 
 ## Features
 
@@ -11,10 +11,8 @@ Everyday PDF jobs in your browser, with no upload and no account.
   opens locked PDFs if you know the password.
 - **Split** a PDF: type the pages to keep, such as `1-3, 5, 8-10`, and get one PDF, or one for each range in a
   ZIP file. It also removes what the other pages would leave hidden in the new file, such as images.
-
-Planned next:
-
-- **Images to PDF**, from JPG and PNG
+- **Images to PDF**: turn JPG and PNG images into one PDF, in the order you choose, on A4, Letter or pages with the
+  shape of the image. Photos keep their full quality, but not their hidden data, such as where they were taken.
 
 Later, one at a time: rotate, delete and reorder pages, PDF to images, page numbers, watermark, and a metadata remover.
 
@@ -24,6 +22,7 @@ Later, one at a time: rotate, delete and reorder pages, PDF to images, page numb
 - The new PDF has no password, even if the original had one.
 - Digital signatures stay visible, but are no longer valid in the new PDF.
 - Attached files, page labels, scripts and accessibility tags are not kept.
+- iPhone photos in the HEIC format, WebP and other kinds of images have to be saved as JPG or PNG first.
 
 ## How it works
 

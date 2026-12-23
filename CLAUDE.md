@@ -4,13 +4,13 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-23: Merge and Split work.** Images to PDF still says it isn't built yet. The site
+**2026-12-23: all three tools of the first version work: Merge, Split and Images to PDF.** The site
 is live since the same day, earlier than planned, to test on a real phone. This is not the first release:
 that is still step 7.
 
 **Tested on 2026-12-23** on a Linux laptop, in Brave (Chromium 159) and Firefox 162:
 
-- All 62 tests in `tests.html` pass in both.
+- All 80 tests in `tests.html` pass in both.
 - Merge works in both when `index.html` is opened from the folder.
 - In Brave only: keyboard only, dragging with mouse and touch, dropping files, 320 px and 200% zoom.
 - Merged pages looked exactly like the originals when 167 pages from 12 sample files were compared as
@@ -33,10 +33,20 @@ that is still step 7.
 - Split on the maintainer's Android phone, from the live site: one PDF, a ZIP that was unpacked there with its
   PDFs opened, a page that doesn't exist, one page out of a big file (quick), typing on the phone's normal
   keyboard, and Arabic. All fine.
-- Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much larger files on a phone. The
-  Arabic looked fine to the maintainer; the full wording review is still to do, before the first release.
+- **Images to PDF**, in both browsers from the folder: five photos and screenshots to one PDF. In Brave only:
+  keyboard only, dragging with mouse and touch, dropping files, 320 px and 200% zoom.
+- About 185 JPG and PNG images of all kinds (most from the PngSuite collection) looked the same in the PDF as the
+  originals when compared as images. Ghostscript draws them the same way, and Firefox's PDF reader opened one.
+  Damaged images are refused, except a JPG with its end missing: that one is kept, with a warning. None of the PDFs
+  had the place, camera or other hidden data that was in the photos.
+- Images and size: 60 photos of 12 megapixels (270 MB) opened in 9 seconds, and the PDF was made at once. It used
+  about 440 MB of memory. A 12-megapixel PNG takes 1 to 3 seconds.
+- Moving Merge's list to `file-list.js` changed nothing on the Merge and Split screens: screenshots are identical.
+- Not tested: Images to PDF on a real phone, iPhone and Safari, screen readers, keyboard use in Firefox, much
+  larger files on a phone. The Arabic looked fine to the maintainer before Images to PDF was added; the full wording
+  review is still to do, before the first release.
 
-**Next step:** Images to PDF (step 5 below).
+**Next step:** try Images to PDF on the maintainer's phone, then offline and install (step 6 below).
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -52,7 +62,8 @@ saves the upload, which matters on a slow connection.
 
 - **Merge**: add several PDFs, put them in order, download one PDF.
 - **Split**: keep page ranges such as `1-3, 5, 8-10`, as one PDF or as one PDF per range in a ZIP.
-- **Images to PDF**: turn JPG and PNG images into one PDF, one image per page.
+- **Images to PDF**: turn JPG and PNG images into one PDF, one image per page. Images can be put in order and
+  rotated, and the page is A4, Letter or the shape of the image.
 
 **Later, one at a time:** rotate pages, delete or reorder pages, PDF to images, page numbers,
 watermark, metadata remover.
@@ -61,16 +72,17 @@ watermark, metadata remover.
 
 **Limits to expect** (check each one while building, and tell the user in plain words):
 
-- Files are held in memory, about three times their size, so very large PDFs may fail, especially on phones.
+- Files are held in memory, about three times their size (less than twice for images), so very large PDFs may
+  fail, especially on phones.
 - Password-protected PDFs need the password. Both tools ask for it, and the result has no password.
 - Changing a signed PDF breaks its digital signature. Both tools say so, and keep only the signature's look.
 - Merge and Split keep bookmarks, links between pages, form fields and layers. They drop attached files (and
   say so), and also page labels, scripts and accessibility tags (they don't say so).
 - A damaged PDF may open with pages missing. Both tools warn when they can tell.
 - In one PDF, Split has each page once, even if it was typed twice (and says so).
-- Phone photos often store their rotation as metadata, which PDF viewers ignore. Apply the
-  rotation first, or photos come out sideways.
-- iPhone HEIC photos only open in some browsers.
+- Images to PDF keeps the images as they are, so the PDF is about as large as they are together.
+- Images to PDF takes JPG and PNG only. For HEIC (iPhone), WebP and others it names the kind and says to save it as
+  JPG or PNG first. iPhones should turn HEIC into JPG by themselves when a page asks for JPG: not tested.
 
 ## Planned order
 
@@ -78,7 +90,7 @@ watermark, metadata remover.
 2. **Page shell**: layout, language switch, light and dark mode, test page. Done.
 3. **Merge**: done.
 4. **Split**: done.
-5. **Images to PDF**
+5. **Images to PDF**: done, except the test on a real phone.
 6. **Offline and install**
 7. **First release**: update the README, publish, then test the live site on a real phone.
 8. **Later tools**, one at a time, in the order listed above.
@@ -97,6 +109,16 @@ watermark, metadata remover.
   marks what to leave out and gives each page its own list. The test "nothing of the other pages is left in
   the file" checks it. Two exceptions, so don't promise more: the names of all layers stay, and a page whose
   drawing instructions can't be read keeps its whole list, to be safe.
+- **Images to PDF doesn't use the PDF library.** `image-work.js` writes the PDF itself: it's simple when every page
+  is one picture, saves loading 617 KB, and uses far less memory. JPG data goes in as it is, and so does that of
+  most PNGs. The file is a `Blob` made of the pictures' own Blobs, so nothing is copied.
+- **Photos hide data**: place, time, camera, a small preview (which can show what was cut off), even a video after the
+  picture. `openJpg()` keeps only what is needed to draw the picture, and the color profile. Phones also store how to
+  turn the photo there, which PDF viewers ignore, so the PDF turns it itself.
+- **See-through PNGs are put on white**, so that what they hide isn't in the PDF.
+- **Never read pixels from a canvas** for a result: Brave changes them slightly, and Firefox can too, against tracking.
+  Showing a canvas is fine.
+- Firefox can't decode a JPG from a `Blob` of several parts with `createImageBitmap()`. `join()` makes it one.
 - **ZIP:** `fflate` 0.8.4, loaded only when Split makes several PDFs.
 - When saving, pass `updateFieldAppearances: false`, or the library redraws form fields in a font
   without Arabic.
@@ -106,23 +128,24 @@ watermark, metadata remover.
   that part first. Leave it out until a tool needs it, and load it only when that tool opens.
 - **Structure:** one page, with a link per tool such as `#merge`. The PDF library loads when a tool
   first needs it, so the first screen stays fast. Beside the files all family projects have:
-  `pdf-work.js` opens, joins and splits PDFs and has no interface code, each tool's screen has its own file
-  (`merge.js`, `split.js`), `shared.js` has what the screens have in common
-  (sheets, file, password, messages), and `test-files/` holds small sample PDFs for the tests.
+  `pdf-work.js` opens, joins and splits PDFs and `image-work.js` reads images and makes a PDF of them, both without
+  interface code. Each tool's screen has its own file (`merge.js`, `split.js`, `images.js`), `shared.js` has what
+  the screens have in common (sheets, file, password, messages), `file-list.js` is the list of files that Merge and
+  Images to PDF share, and `test-files/` holds small samples for the tests.
 - **Arabic page numbers and watermarks** need care: the built-in PDF fonts have no Arabic, and a
   font alone doesn't join or order the letters. Drawing the text as an image is the simple way.
 - **Metadata remover:** the library writes its own metadata when saving, so check the saved file.
 
 ## Open questions
 
-- Images to PDF: is A4 the right default, with Letter and "same size as the image" as options?
-  Suggestion: yes.
 - Arabic wording: drafts are in `app.js`. They need a review before the first release.
 
 **Decided:**
 
 - No page thumbnails in the first version (1.7 MB). The page strip is enough.
 - Split gives one PDF by default, and one PDF per range in a ZIP as an option.
+- Images to PDF makes A4 pages by default, with Letter and "same shape as the image" as options. Wide images get a
+  wide page. Small images aren't blown up. "Same shape" is about as wide as A4, so long screenshots stay readable.
 
 ## Rules
 
@@ -174,6 +197,9 @@ install it: `/plugin install frontend-design@claude-plugins-official`, then `/re
 - **In Split** the strip shows the pages being kept, with their page numbers in the original, and follows the
   typing. Before anything is typed, the whole file shows as empty outlines. One PDF is all solid. Separate PDFs
   alternate and have numbers, like files in Merge. Up to 8 groups are drawn, so the field stays in place on phones.
+- **In Images to PDF** the sheets are larger and white, with the picture on them as in the PDF, also in dark mode.
+  Each has its page number, and there is no soft color. Up to 12 are drawn. The page size is right below them,
+  because it changes them.
 - **The result is the only decoration.** Everything around it stays quiet: no gradients or shadows.
 - **Colors** are the tokens at the top of `style.css`. Purple (light mode) or lilac (dark mode) is the
   only accent. Don't swap them: purple on dark (2.6:1) and lilac on light (2.3:1) are too faint.
