@@ -11,8 +11,11 @@ Desktop.ini
 *.swp
 *~
 
-# Personal Claude Code settings
-.claude/settings.local.json
+# Private notes and personal settings: never commit these
+CLAUDE.local.md
+*.local.*
+private/
+.claude/
 
 # Logs
 *.log

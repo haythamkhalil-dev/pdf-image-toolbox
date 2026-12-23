@@ -1,34 +1,23 @@
 # CLAUDE.md
 
-Guidance for working in this repo. Read this first. It stands on its own: no earlier chat is needed.
+Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-23: the page shell exists, no tool works yet.** The maintainer chose the look, "Page strip"
-(see Design). The shell has the header, tool links, language switch, light and dark mode, and the
-test page. Each tool's screen says it isn't built yet. There is no GitHub repo or live site.
+**2026-12-23: the page shell exists, no tool works yet.** The shell has the header, tool links, language
+switch, light and dark mode, and the test page. Each tool's screen says it isn't built yet. There is no
+live site.
 
-**Tested on 2026-12-23**, on a Linux laptop:
+**Tested on 2026-12-23** on a Linux laptop, in Brave (Chromium 159) and Firefox 162:
 
-- `tests.html`: all 16 pass in Brave (Chromium) and Firefox.
-- Looked at in both, in both languages, light and dark, from 320 to 1200 px wide.
-- Keyboard only: works in Brave. **Not confirmed in Firefox**, because the automated check couldn't
-  give the page focus. Try it by hand: Tab, then Enter.
-- In Brave it also works with storage blocked, and when `index.html` is opened from the folder.
+- All 16 tests in `tests.html` pass.
+- The page works when `index.html` is opened from the folder, fonts and language switch included.
+- By keyboard, the header can be reached with a visible outline, and Enter switches the language.
 - Not tested: real phones, Safari, screen readers. The Arabic wording is not reviewed yet.
 
-**Waiting for the maintainer** (ask about these at the start of the next session):
+**Next step:** Merge (step 3 below).
 
-1. Firefox keyboard check: Tab through the header and look for the purple (dark mode: lilac) outline,
-   then press Enter on the language button. Does the language switch?
-2. Arabic wording: review the text table in `app.js`, including the names of the app and tools.
-3. Light/dark: is following the device enough, or should there be a switch?
-4. OK to start Merge? It needs the PDF library, a download of about 600 KB.
-
-**Next step:** go through the list above, then Merge (step 3 below).
-
-Keep this section current. At the end of a work session, note what changed, what was tested and
-where, and the next step.
+Keep this section current: what changed, what was tested and where, and the next step.
 
 ## What this is
 
@@ -67,7 +56,7 @@ watermark, metadata remover.
 4. **Split**
 5. **Images to PDF**
 6. **Offline and install**
-7. **First release**: update the README, ask to publish, then test the live site on a real phone.
+7. **First release**: update the README, publish, then test the live site on a real phone.
 8. **Later tools**, one at a time, in the order listed above.
 
 ## Technical notes
@@ -77,9 +66,10 @@ watermark, metadata remover.
   last release (1.17.1, 513 KB) was in November 2021. The fork's README says it can open
   password-protected PDFs when given the password. Not tested here yet; confirm it in step 3.
 - **Showing pages** (thumbnails, PDF to images) needs Mozilla's `pdfjs-dist` (6.5.438, Apache-2.0).
-  It's about 1.7 MB in two files and only ships as ES modules. Leave it out until a tool needs it,
-  and load it only when that tool opens.
-- **Suggested structure:** one page, with a link per tool such as `#merge`. Load the PDF library
+  It's about 1.7 MB in two files and only ships as ES modules, so it needs the `Blob` URL method
+  described below to work from disk. Its worker is a module too, which Chromium blocks there, so test
+  that part first. Leave it out until a tool needs it, and load it only when that tool opens.
+- **Structure:** one page, with a link per tool such as `#merge`. Load the PDF library
   when a tool first needs it, so the first screen stays fast.
 - **Arabic page numbers and watermarks** need care: the built-in PDF fonts have no Arabic, and a
   font alone doesn't join or order the letters. Drawing the text as an image is the simple way.
@@ -88,169 +78,151 @@ watermark, metadata remover.
 ## Open questions
 
 - Should Split give one PDF, one PDF per range, or both? Several files at once would need a small
-  ZIP library (`fflate`, MIT, 33 KB) or separate downloads.
+  ZIP library (`fflate`, MIT, 33 KB). Suggestion: one PDF by default, one per range as an option.
 - Do Merge and Split need page thumbnails in the first version? They're friendlier, but add 1.7 MB.
+  Suggestion: no, the page strip with file names and page numbers is enough.
 - Images to PDF: is A4 the right default, with Letter and "same size as the image" as options?
-- Should light/dark only follow the device, or also have a switch? (This decides it for the family.)
-  Built for now: it follows the device, with no switch.
-- What are the Arabic names of the app and its tools? Drafts in `app.js`: أدوات PDF، دمج، تقسيم، صور إلى PDF.
+  Suggestion: yes.
+- Arabic names: drafts are in `app.js`. They need a review before the first release.
 
 ## Rules
 
-Set by the maintainer. They apply to every project in the family. Don't bend one without asking.
+These hold for every feature, and win over any other advice, including the rest of this file.
 
-- **Open source**, MIT license (Haytham M. R. Khalil).
+- **Plain HTML, CSS and JavaScript, with no build step.** No framework, no `npm install`.
+- **No backend, external APIs or CDNs.** The page makes no requests to other sites.
+- **Libraries and fonts are included in `lib/`, with their licenses.** Check the license before
+  adding one, and prefer small libraries.
+- **Files and data never leave the device.**
 - **No sign-ups, tracking, analytics or ads.**
-- **Everything runs in the browser.** User files and input never leave the device.
-- **Plain HTML, CSS and JavaScript. No build step**, no framework, no `npm install`.
-- **No CDNs or external requests.** Libraries and fonts live in the repo with their
-  licenses. Check each license before adding anything, and prefer small libraries.
-- **Works offline after the first visit and can be installed** (PWA), as long as that
-  makes sense and stays simple.
+- **Open source**, MIT license.
+- **Works in modern browsers, on phones and laptops.**
+- **Works offline**, both after the first visit to the site and from downloaded files by opening
+  `index.html`. The site can also be installed (PWA).
 - **English and Arabic**, with a language switch and a proper right-to-left layout.
-- **Works well in phone and laptop browsers.**
-- **Hosted on GitHub Pages** at `https://haythamkhalil.dev/pdf-toolbox/`. Use relative paths.
-  Don't add a `CNAME` file: the domain is set once, in the main site's repo.
-- **All these sites share one origin.** Prefix every cache and storage name with
-  `pdf-toolbox-`, and never clear another project's data.
-- **Never claim a feature works before it has been tested.** This covers the README, the
-  interface, commit messages and chat.
-- **Ask before** creating a GitHub repo, pushing, or turning on GitHub Pages.
-- **Work only in this folder.** Don't change sibling projects unless asked.
+- **Clean, attractive and easy for most people to use.** Follow good UI/UX practice and WCAG 2.2 AA
+  accessibility, in light and dark mode.
+- **Hosted on GitHub Pages** at `https://haythamkhalil.dev/pdf-toolbox/`. Use relative paths, and don't
+  add a `CNAME` file: the domain is set elsewhere.
+- **The origin is shared** with the other sites on haythamkhalil.dev. Prefix every cache and storage
+  name with `pdf-toolbox-`, and never clear another project's data.
+- **Never claim a feature works before it has been tested**, in the README, the interface or a
+  commit message.
 
 ## The family
 
-| Order | Repo | What it is |
-|---|---|---|
-| 1 | `pdf-toolbox` | Merge, split and build PDFs |
-| 2 | `image-toolkit` | Resize, compress and convert images; remove location data |
-| 3 | `qr-generator` | Offline QR codes |
-| 4 | `hash-password-tools` | File hash checker and password generator |
-| 5 | `rtl-text-tools` | Fix broken Arabic and right-to-left text |
-| 6 | `dev-tools` | chmod, cron, subnet, JSON and YAML helpers |
+Six small tools that should feel like one: `pdf-toolbox`, `image-toolkit`, `qr-generator`,
+`hash-password-tools`, `rtl-text-tools` and `dev-tools`. Each repo works alone and never loads
+anything from another. All six started from the same page shell, fonts and colors, copied into each
+repo. Keep those shared parts as they are, so the tools stay alike.
 
-The tools should feel like one family, but each repo works alone. Shared pieces (colors,
-fonts, language switch, service worker) are **copied** into each repo, never loaded from
-another one. `pdf-toolbox` is built first, so its versions are the ones to copy.
-
-`contact-card-builder` is an older, finished project on the same origin, with its own look.
-It's a good example of the maintainer's setup. Its storage keys start with `ccb-`.
+[Contact Card Builder](https://github.com/haythamkhalil-dev/contact-card-builder) is an older sibling
+on the same origin, with its own look. Its storage keys start with `ccb-`.
 
 ## Design
 
-**Before any interface work, load the `frontend-design` skill** (Anthropic's plugin, listed as
-`frontend-design:frontend-design`). If it's missing, stop and ask the maintainer to run this
-in Claude Code, then `/reload-plugins`:
+Load the `frontend-design` skill before any interface work (Anthropic's plugin for Claude Code). To
+install it: `/plugin install frontend-design@claude-plugins-official`, then `/reload-plugins`.
 
-```
-/plugin install frontend-design@claude-plugins-official
-```
+**The family look is "Page strip"**, chosen on 2026-12-23 from three directions.
 
-If the marketplace isn't found, run `/plugin marketplace add anthropics/claude-plugins-official`
-first. The rules in this file win over the skill's advice.
-
-**The family look is "Page strip"**, chosen by the maintainer on 2026-12-23 from three directions.
-
-- **Main idea: show the result before the download.** Merge draws every page of the finished PDF as a
-  small sheet at the top, grouped by file. Under each group is a line with the file's number and its
-  page range ("2 pages 7–8"). The file list and the buttons come below. Other tools do the same with
-  their own result: the result first, then the controls.
-- **The strip is the only decoration.** Everything around it stays quiet: no gradients or shadows.
-- **Colors** are the tokens at the top of `style.css`. Purple (light) or lilac (dark) is the only
-  accent. Files alternate between solid sheets and soft ones with an outline, and always have a
-  number, so color is never the only sign.
+- **Main idea: show the result first, then the controls.** Merge draws every page of
+  the finished PDF as a small sheet at the top, grouped by file. Under each group is a line with the
+  file's number and its page range ("2 pages 7–8"). The file list and buttons come below. Files alternate
+  between solid and soft sheets, and always have a number. Long PDFs need a shortened strip, such as the
+  first and last pages with a count between them. That isn't designed yet; do it as part of Merge.
+- **The result is the only decoration.** Everything around it stays quiet: no gradients or shadows.
+- **Colors** are the tokens at the top of `style.css`. Purple (light mode) or lilac (dark mode) is the
+  only accent. Don't swap them: purple on dark (2.6:1) and lilac on light (2.3:1) are too faint.
+- **Light and dark** follow the device. There is no switch.
 - **Type:** IBM Plex Sans and IBM Plex Sans Arabic, which are made to match. Weights 400 and 600 only.
-- **Shapes:** white (or dark gray) list on the page background, 6 px corners, a dashed outline for
-  empty areas. The main button is filled, the second one is outlined. With no files yet, "Add PDFs"
-  is the filled one.
-- **Long PDFs:** the strip must be shortened, for example by drawing the first and last pages with a
-  count between them. Not designed yet; do it as part of Merge.
+- **Shapes:** white (or dark gray) lists on the page background, 6 px corners, a dashed outline for
+  empty areas. The main button is filled, the second one is outlined.
 
-**Brand colors**, used by the chosen look. Contrast was calculated on 2026-12-22:
+**Easy to use**
 
-| Color | Hex | On paper `#F2F2F2` | On ink `#141414` |
-|---|---|---|---|
-| Ink | `#141414` | 16.5:1 | – |
-| Paper | `#F2F2F2` | – | 16.5:1 |
-| Purple | `#6A35C9` | 6.3:1, fine for text | 2.6:1, **too low** |
-| Lilac | `#AE91E8` | 2.3:1, **too low** | 7.0:1, fine for text |
+- The first screen is the tool itself, ready to use. Sensible defaults, so most people can ignore the
+  options.
+- One main button per screen, named for what it does ("Merge PDFs", not "Submit").
+- Errors say what happened and what to do next. Empty areas say how to start.
+- Show progress for anything longer than about a second. Motion only answers a user's action.
 
-So purple is the light-mode accent and lilac the dark-mode one, as on haythamkhalil.dev.
-
-**Accessibility: WCAG 2.2 AA**, in both languages and in both light and dark mode:
+**Accessibility**, in both languages and in both light and dark mode
 
 - Text contrast is at least 4.5:1; large text, icons and control borders at least 3:1.
-- Everything works by keyboard, focus is always visible, and nothing sticky covers it.
-- Tap targets are at least 24×24 CSS px. Aim for 44×44 for main controls on phones.
+- Everything works by keyboard, focus is always visible, and nothing covers it.
+- Tap targets are at least 24×24 CSS px; aim for 44×44 for main controls on phones.
 - Anything done by dragging also has a button (choose a file, move up, move down).
-- Every field has a visible label. Errors say in plain words what to do next.
-- Never use color alone to show a state. Announce results and errors to screen readers.
+- Every field has a visible label. Never use color alone to show a state.
+- Announce results and errors to screen readers.
 - The layout holds at 320 px wide and at 200% zoom. Respect `prefers-reduced-motion`.
 
-**Arabic and right-to-left:**
+**Arabic and right-to-left**
 
-- Set `lang` and `dir` on `<html>`. Use logical CSS (`margin-inline-start`), never left/right.
-- Keep all interface text in one table in `app.js`, always in both languages.
+- Use logical CSS (`margin-inline-start`), never left/right.
+- Keep all interface text in the `TEXT` table in `app.js`, always in both languages.
 - Mirror arrows that mean back or forward. Don't mirror logos, checkmarks or media icons.
-- Keep file names, links, code and hashes left-to-right inside Arabic text (`<bdi>` or
-  `dir="ltr"`). Give the user's own text `dir="auto"`.
+- Keep file names, links, code and hashes left-to-right inside Arabic text (`<bdi>` or `dir="ltr"`).
+  Give the user's own text `dir="auto"`. Use the digits 0–9 in both languages.
 - No letter-spacing on Arabic: it breaks the joined letters.
-- Ask the maintainer to review the Arabic wording before a release.
 
-## Technical defaults
-
-Suggested by Claude on 2026-12-22, mostly from how `contact-card-builder` works. Change one if
-there's a good reason, and note why here.
-
-**Planned files** (`sw.js` and `manifest.webmanifest` don't exist yet):
+## Technical notes for the whole family
 
 ```
 index.html            # markup
 style.css             # styles, with the color and size tokens at the top
 app.js                # logic and the English/Arabic text table
-sw.js                 # service worker, for offline use
-manifest.webmanifest  # name, icons and colors for installing
 tests.html, tests.js  # tests that run in the browser
 favicon.svg           # the tab icon
 lib/                  # libraries and fonts, their licenses, and a README
+sw.js                 # service worker, for offline use (not made yet)
+manifest.webmanifest  # name, icons and colors for installing (not made yet)
 ```
 
 **Code**
 
 - 2-space indentation. Clear, readable code over clever code.
-- Classic `<script>` tags, not ES modules, so opening `index.html` directly mostly works. The
-  published site is what must work, so never pick an outdated library just for this.
-- Pin each library to an exact version. Record its version, source, license and size in
-  `lib/README.md`, and don't edit library files by hand.
-- Add a `Content-Security-Policy` meta tag that allows only this site, so the browser itself
-  blocks external requests. Test that nothing breaks.
+- Pin each library to an exact version, and record it in `lib/README.md`. Don't edit library files.
 - One commit per small, tested step, with a short message such as `feat: add the language switch`.
+
+**The security policy** in `index.html` makes the browser block all outside requests. It is strict, so
+some features need one more source. Add only what is needed: `img-src blob:` to preview a user's
+image, `manifest-src 'self'` for the manifest, `worker-src` for workers. Keep `connect-src 'none'`
+unless the page must fetch its own files.
+
+**Opening `index.html` directly.** Checked on 2026-12-23 in Brave (Chromium 159) and Firefox 162:
+
+- These work in both: classic `<script>` files, local fonts, `localStorage`, `crypto.subtle`.
+- Chromium **blocks** ES module files and normal worker files, so use classic scripts.
+- If a library only ships as a module, keep its code as text in a classic script, make a `Blob` URL
+  from it and `import()` that (needs `script-src blob:`). This worked in both. So did a classic worker
+  from a `Blob` URL, but Chromium blocks a *module* worker from one.
+- Service workers don't run from disk, so register one only when the address starts with `http`.
 
 **Storage and caches on the shared origin**
 
 - Use names like `pdf-toolbox-lang` and `pdf-toolbox-v3`. Never call `localStorage.clear()`.
-- When the service worker cleans up, it deletes only old caches that start with `pdf-toolbox-`.
+- The service worker deletes only old caches that start with `pdf-toolbox-`.
 - Read with `caches.open(name)` and then `match()`. A plain `caches.match()` searches every
   project's caches.
-- Other pages on haythamkhalil.dev can read this storage, so never save anything sensitive.
+- Other pages on the origin can read this storage, so never save anything sensitive.
 - Everything must still work when storage is blocked.
 
 **Offline and install**
 
 - A small hand-written service worker, with no library, added once the first tools work.
-- Risk: a service worker can keep serving an old version after an update. Change the cache name
-  on every release and offer a "new version, reload" message. Never reload while someone is
-  in the middle of something.
+- A service worker can keep serving an old version after an update. Change the cache name on every
+  release and offer a "new version, reload" message. Never reload in the middle of someone's work.
 - In the manifest, use `"start_url": "./"` and `"scope": "./"`.
 
 **Running and testing**
 
-- Run `python3 -m http.server 8001` here and open `http://localhost:8001/`. Each project
+- To use the app, open `index.html`. To run the tests, serve the folder with
+  `python3 -m http.server 8001` and open `http://localhost:8001/tests.html`. Each family project
   has its own port, so one project's service worker can't take over another's page.
-- Before a commit, `tests.html` must be all green. Add tests along with new logic.
+- Before a commit, all tests must pass. Add tests along with new logic.
 - Check interface changes in a Chromium browser and in Firefox: both languages, light and dark,
-  phone and laptop widths, keyboard only.
-- A phone opening the laptop's `http://` address gets no service worker and no `crypto.subtle`,
+  phone and laptop widths, keyboard only, and opened from disk.
+- A phone opening a laptop's `http://` address gets no service worker and no `crypto.subtle`,
   because those need HTTPS or localhost. Test them on the published site.
 - Safari and iPhone count as untested until someone tries them on a real device.
-

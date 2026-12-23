@@ -16,8 +16,9 @@ Later, one at a time: rotate, delete and reorder pages, PDF to images, page numb
 
 - Everything runs in the browser. Files and input never leave your device.
 - No sign-up, tracking, analytics or ads.
-- English and Arabic, on phones and laptops, and offline after the first visit.
-- Plain HTML, CSS and JavaScript, with no build step.
+- English and Arabic, on phones and laptops, online or offline.
+- Plain HTML, CSS and JavaScript, with no build step. It also runs from downloaded files: open
+  `index.html`.
 
 It will live at `https://haythamkhalil.dev/pdf-toolbox/` (not online yet). The full plan is in
 [CLAUDE.md](CLAUDE.md).
