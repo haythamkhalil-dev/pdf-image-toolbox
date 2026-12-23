@@ -159,17 +159,220 @@ h1 {
 h1:lang(ar) { line-height: 1.4; }
 .lead { margin: 4px 0 0; color: var(--muted); }
 
-.not-ready {
+.not-ready, .empty {
   margin: 24px 0 0;
   padding: 28px 20px;
   border: 2px dashed var(--edge);
   border-radius: var(--radius);
   color: var(--muted);
 }
+.empty { cursor: pointer; }
+.empty p { margin: 0; }
+/* Touch screens have nothing to drop. */
+@media (hover: none) { .drop-hint { display: none; } }
+
+/* Read by screen readers only. */
+.only-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---- Buttons and fields ---- */
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 20px; }
+
+.button {
+  min-height: 52px;
+  padding: 8px 22px;
+  background: none;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  color: var(--accent);
+  font-weight: 600;
+}
+.button.main { background: var(--accent); color: var(--on-accent); }
+.button.quiet {
+  padding-inline: 8px;
+  border-color: transparent;
+  color: inherit;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.button:disabled, .button[aria-disabled="true"] {
+  background: none;
+  border-color: var(--edge);
+  color: var(--muted);
+  cursor: default;
+}
+.button.quiet:disabled { border-color: transparent; }
+
+input[type="password"] {
+  min-height: 44px;
+  min-width: 0;
+  padding: 4px 12px;
+  background: var(--ground);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  color: inherit;
+  font: inherit;
+}
+input[aria-invalid="true"] { border: 2px solid var(--danger); }
+
+a { color: var(--accent); text-underline-offset: 4px; }
+
+/* On phones the two buttons share the width. */
+@media (max-width: 759px) {
+  .actions .button:not(.quiet) { flex: 1 1 200px; }
+}
+
+/* ---- Page strip: every page of the result, as a small sheet ---- */
+
+.strip, .files, .problems, .notes { margin: 0; padding: 0; list-style: none; }
+
+.strip {
+  --sheet: 36px; /* the long side of a page */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px 14px;
+  margin-block: 24px 8px;
+}
+.group { max-width: 100%; }
+.sheets { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px; }
+.sheets i {
+  width: calc(var(--sheet) * var(--w, 0.707));
+  height: calc(var(--sheet) * var(--h, 1));
+  background: var(--accent);
+  border: 1.5px solid var(--accent);
+  border-radius: 2px;
+}
+.soft .sheets i { background: var(--accent-soft); }
+.sheets i.unknown { background: none; border: 2px dashed var(--edge); }
+
+/* Pages left out of a long file: seen from the side, with their number. */
+.skipped {
+  display: flex;
+  align-items: center;
+  height: var(--sheet);
+  font-size: 0.875rem;
+  gap: 6px;
+  direction: ltr;
+}
+.skipped::before, .skipped::after {
+  content: "";
+  width: 7px;
+  height: 100%;
+  border-inline: 2px solid var(--accent);
+}
+
+.caption {
+  display: block;
+  margin-block-start: 7px;
+  padding-block-start: 4px;
+  border-block-start: 2px solid var(--text);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.strip.pointing .group:not(.pointed) .sheets { opacity: 0.3; }
+
+/* ---- File list ---- */
+
+.files {
+  margin-block-start: 20px;
+  overflow: clip;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding-block: 10px;
+  padding-inline: 16px 8px;
+  background: var(--surface);
+}
+.file + .file { border-block-start: 1px solid var(--ground); }
+.file.dragged { position: relative; z-index: 1; outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.grip {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 44px;
+  margin-inline: -8px;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none; /* a finger on the grip drags the file, not the page */
+}
+.dragged .grip { cursor: grabbing; }
+.number { min-width: 1.2em; color: var(--accent); font-size: 1.25rem; font-weight: 600; }
+.file-text { flex: 1 1 96px; min-width: 0; }
+.file-name { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.facts { color: var(--muted); font-size: 0.9375rem; }
+
+.controls { display: flex; margin-inline-start: auto; }
+.controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+}
+.controls button:hover:not(:disabled) { background: var(--ground); }
+.controls button:disabled { opacity: 0.3; cursor: default; }
+.file svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.grip svg { stroke-width: 3; }
+
+.lock {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-block: 4px 6px;
+}
+.lock p { flex-basis: 100%; margin: 0; }
+.lock-about, .wrong { color: var(--danger); font-weight: 600; }
+.wrong:empty { display: none; }
+.lock input { flex: 0 1 240px; }
+.lock .button { min-height: 44px; padding-block: 4px; }
+
+.notes { flex-basis: 100%; color: var(--muted); font-size: 0.9375rem; }
+
+.problems li {
+  margin-block-start: 12px;
+  color: var(--danger);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.status { margin: 16px 0 0; }
+.status:empty { display: none; }
+
+/* A file is held over the page. */
+.dropping { outline: 3px dashed var(--accent); outline-offset: 12px; border-radius: var(--radius); }
 
 footer { padding-block: 16px 24px; color: var(--muted); font-size: 0.9375rem; }
 
 @media (min-width: 760px) {
   main { padding-block: 40px 56px; }
   h1 { font-size: 2.5rem; }
+  .strip { --sheet: 50px; margin-block-start: 32px; }
+  .lock, .notes { padding-inline-start: 60px; } /* in line with the file name */
 }

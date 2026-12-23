@@ -31,8 +31,24 @@
     <!-- One section per tool. app.js shows the one named in the address (#merge). -->
     <section data-tool="merge">
       <h1 tabindex="-1" data-i18n="mergeTitle">Merge PDFs</h1>
-      <p class="lead" data-i18n="mergeLead">Join several PDFs into one, in the order you choose.</p>
-      <p class="not-ready" data-i18n="notReady">This tool isn't built yet.</p>
+      <p class="lead" data-i18n="mergeLead">Join several PDFs into one. Your files stay on this device.</p>
+
+      <!-- merge.js fills these in. First the result, page by page, then the files. -->
+      <div class="empty" id="merge-empty">
+        <p data-i18n="mergeEmpty">No files yet. Add two or more PDFs, then put them in order.</p>
+        <p class="drop-hint" data-i18n="mergeDrop">You can also drop them here.</p>
+      </div>
+      <ul class="strip" id="merge-strip" aria-label="Pages of the merged PDF" data-i18n-label="stripLabel" hidden></ul>
+      <ol class="files" id="merge-files" aria-label="Files, in order" data-i18n-label="filesLabel" hidden></ol>
+      <ul class="problems" id="merge-problems" role="alert"></ul>
+      <div class="actions">
+        <button type="button" class="button main" id="merge-go" data-i18n="mergeGo" hidden>Merge and download</button>
+        <button type="button" class="button" id="merge-add" data-i18n="addPdfs">Add PDFs</button>
+        <button type="button" class="button quiet" id="merge-clear" data-i18n="removeAll" hidden>Remove all</button>
+        <input type="file" id="merge-input" accept=".pdf,application/pdf" multiple hidden>
+      </div>
+      <p class="status" id="merge-status" role="status"></p>
+      <p class="only-heard" id="merge-said" role="status"></p>
     </section>
     <section data-tool="split" hidden>
       <h1 tabindex="-1" data-i18n="splitTitle">Split a PDF</h1>
@@ -49,5 +65,7 @@
   <footer data-i18n="footer">No sign-up, no tracking, no ads.</footer>
 
   <script src="app.js"></script>
+  <script src="pdf-work.js"></script>
+  <script src="merge.js"></script>
 </body>
 </html>
