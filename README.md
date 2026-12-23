@@ -2,18 +2,19 @@
 
 Everyday PDF jobs in your browser, with no upload and no account.
 
-> **Status: in progress.** [Merge works](https://haythamkhalil.dev/pdf-toolbox/), and was tested in Brave
-> and Firefox on a Linux laptop and in Brave on an Android phone, not yet on iPhone or in Safari. The other
-> tools aren't built yet.
+> **Status: in progress.** [Merge and Split work](https://haythamkhalil.dev/pdf-toolbox/). Both were tested in
+> Brave and Firefox on a Linux laptop, and Merge also in Brave on an Android phone. Neither was tested on iPhone
+> or in Safari yet. Images to PDF isn't built yet.
 
 ## Features
 
 - **Merge** several PDFs into one, in the order you choose. It keeps links, bookmarks and form fields, and
   opens locked PDFs if you know the password.
+- **Split** a PDF: type the pages to keep, such as `1-3, 5, 8-10`, and get one PDF, or one for each range in a
+  ZIP file. Nothing of the other pages stays hidden in the new file.
 
 Planned next:
 
-- **Split** a PDF by page ranges
 - **Images to PDF**, from JPG and PNG
 
 Later, one at a time: rotate, delete and reorder pages, PDF to images, page numbers, watermark, and a metadata remover.
@@ -21,8 +22,8 @@ Later, one at a time: rotate, delete and reorder pages, PDF to images, page numb
 ## Good to know
 
 - Files are held in memory, so very large PDFs may fail, especially on phones.
-- A merged PDF has no password, even if a file in it had one.
-- Digital signatures stay visible, but are no longer valid after merging.
+- The new PDF has no password, even if the original had one.
+- Digital signatures stay visible, but are no longer valid in the new PDF.
 - Attached files, page labels, scripts and accessibility tags are not kept.
 
 ## How it works

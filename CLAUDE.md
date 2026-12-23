@@ -4,13 +4,13 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-23: Merge works.** Split and Images to PDF still say they aren't built yet. The site
+**2026-12-23: Merge and Split work.** Images to PDF still says it isn't built yet. The site
 is live since the same day, earlier than planned, to test on a real phone. This is not the first release:
 that is still step 7.
 
 **Tested on 2026-12-23** on a Linux laptop, in Brave (Chromium 159) and Firefox 162:
 
-- All 39 tests in `tests.html` pass in both.
+- All 62 tests in `tests.html` pass in both.
 - Merge works in both when `index.html` is opened from the folder.
 - In Brave only: keyboard only, dragging with mouse and touch, dropping files, 320 px and 200% zoom.
 - Merged pages looked exactly like the originals when 167 pages from 12 sample files were compared as
@@ -21,12 +21,17 @@ that is still step 7.
 - The maintainer merged two small PDFs of their own by hand, and the result was fine.
 - On an older Android phone (4 GB of memory, Brave), from the live site: two PDFs with 1,252 pages and 31 MB
   merged, downloaded and looked fine. Switching between light and dark worked there and on the laptop.
-- The live site: its files match the repo, all 39 tests pass there (Brave on the laptop), and merging
-  contacted no other site.
-- Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much larger files on a phone. The
+- **Split**, in both browsers from the folder: one PDF, and one PDF per range in a ZIP. In Brave only: keyboard
+  only, dropping files, 320 px and 200% zoom.
+- Pages taken out of 10 PDFs looked exactly like the originals when compared as images. A PDF made for the
+  purpose, with text, images, form fields, links, bookmarks and tags on every page, left nothing of the other
+  pages in the result.
+- Split and size: one page out of 150 MB took less than 0.1 seconds, and 100 pages as 100 PDFs 1 second. All
+  of 15,000 pages took 8 seconds, with the page frozen for up to 0.3 seconds.
+- Not tested: Split on a phone, iPhone and Safari, screen readers, keyboard use in Firefox, much larger files on a phone. The
   Arabic looked fine to the maintainer; the full wording review is still to do, before the first release.
 
-**Next step:** Split (step 4 below).
+**Next step:** the maintainer tries Split on the phone, then Images to PDF (step 5 below).
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -41,7 +46,7 @@ saves the upload, which matters on a slow connection.
 **First version**
 
 - **Merge**: add several PDFs, put them in order, download one PDF.
-- **Split**: take out page ranges such as `1-3, 5, 8-10`.
+- **Split**: keep page ranges such as `1-3, 5, 8-10`, as one PDF or as one PDF per range in a ZIP.
 - **Images to PDF**: turn JPG and PNG images into one PDF, one image per page.
 
 **Later, one at a time:** rotate pages, delete or reorder pages, PDF to images, page numbers,
@@ -52,11 +57,12 @@ watermark, metadata remover.
 **Limits to expect** (check each one while building, and tell the user in plain words):
 
 - Files are held in memory, about three times their size, so very large PDFs may fail, especially on phones.
-- Password-protected PDFs need the password. Merge asks for it, and the result has no password.
-- Changing a signed PDF breaks its digital signature. Merge says so, and keeps only the signature's look.
-- Merge keeps bookmarks, links between pages, form fields and layers. It drops attached files (and says
-  so), and also page labels, scripts and accessibility tags (it doesn't say so).
-- A damaged PDF may open with pages missing. Merge warns when it can tell.
+- Password-protected PDFs need the password. Both tools ask for it, and the result has no password.
+- Changing a signed PDF breaks its digital signature. Both tools say so, and keep only the signature's look.
+- Merge and Split keep bookmarks, links between pages, form fields and layers. They drop attached files (and
+  say so), and also page labels, scripts and accessibility tags (they don't say so).
+- A damaged PDF may open with pages missing. Both tools warn when they can tell.
+- In one PDF, Split has each page once, even if it was typed twice (and says so).
 - Phone photos often store their rotation as metadata, which PDF viewers ignore. Apply the
   rotation first, or photos come out sideways.
 - iPhone HEIC photos only open in some browsers.
@@ -66,7 +72,7 @@ watermark, metadata remover.
 1. **Visual directions**: done, "Page strip" chosen.
 2. **Page shell**: layout, language switch, light and dark mode, test page. Done.
 3. **Merge**: done.
-4. **Split**
+4. **Split**: done.
 5. **Images to PDF**
 6. **Offline and install**
 7. **First release**: update the README, publish, then test the live site on a real phone.
@@ -79,8 +85,13 @@ watermark, metadata remover.
   last release (1.17.1, 513 KB) was in November 2021. It opens password-protected PDFs when given the
   password.
 - **Don't use its `copyPages()`**: it breaks links between pages and leaves hidden copies of pages in the
-  file. `joinPdfs()` in `pdf-work.js` does it right, using one internal part of the library
+  file. `buildPdf()` in `pdf-work.js` does it right, using one internal part of the library
   (`traversedObjects`). Run the tests after any update of the library.
+- **Split must leave nothing behind.** Many programs give all pages one shared list of images, and links or
+  form fields can lead to any page, so a plain copy of one page can hide the whole file in it. `buildPdf()`
+  marks what to leave out and gives each page its own list. The test "nothing of the other pages is left in
+  the file" checks it.
+- **ZIP:** `fflate` 0.8.4, loaded only when Split makes several PDFs.
 - When saving, pass `updateFieldAppearances: false`, or the library redraws form fields in a font
   without Arabic.
 - **Showing pages** (thumbnails, PDF to images) needs Mozilla's `pdfjs-dist` (6.5.438, Apache-2.0).
@@ -89,21 +100,22 @@ watermark, metadata remover.
   that part first. Leave it out until a tool needs it, and load it only when that tool opens.
 - **Structure:** one page, with a link per tool such as `#merge`. The PDF library loads when a tool
   first needs it, so the first screen stays fast. Beside the files all family projects have:
-  `pdf-work.js` opens and joins PDFs and has no interface code, each tool's screen has its own file
-  (`merge.js`), and `test-files/` holds small sample PDFs for the tests.
+  `pdf-work.js` opens, joins and splits PDFs and has no interface code, each tool's screen has its own file
+  (`merge.js`, `split.js`), `shared.js` has what the screens have in common (sheets, file, password, messages), and `test-files/` holds small sample PDFs for the tests.
 - **Arabic page numbers and watermarks** need care: the built-in PDF fonts have no Arabic, and a
   font alone doesn't join or order the letters. Drawing the text as an image is the simple way.
 - **Metadata remover:** the library writes its own metadata when saving, so check the saved file.
 
 ## Open questions
 
-- Should Split give one PDF, one PDF per range, or both? Several files at once would need a small
-  ZIP library (`fflate`, MIT, 33 KB). Suggestion: one PDF by default, one per range as an option.
 - Images to PDF: is A4 the right default, with Letter and "same size as the image" as options?
   Suggestion: yes.
 - Arabic wording: drafts are in `app.js`. They need a review before the first release.
 
-**Decided:** no page thumbnails in the first version (1.7 MB). The page strip is enough.
+**Decided:**
+
+- No page thumbnails in the first version (1.7 MB). The page strip is enough.
+- Split gives one PDF by default, and one PDF per range in a ZIP as an option.
 
 ## Rules
 
@@ -151,7 +163,10 @@ install it: `/plugin install frontend-design@claude-plugins-official`, then `/re
   file's number and its page range ("2 pages 7–8"). The file list and buttons come below. Files alternate
   between solid and soft sheets, and always have a number. Long PDFs are
   shortened: the first pages, a count such as "+109", and the last page. One file gets up to 12 sheets and
-  all files together about 48 (`planStrip` in `merge.js`). A locked file is one dashed sheet.
+  all files together about 48 (`planStrip` in `shared.js`). A locked file is one dashed sheet.
+- **In Split** the strip shows the pages being kept, with their page numbers in the original, and follows the
+  typing. Before anything is typed, the whole file shows as empty outlines. One PDF is all solid. Separate PDFs
+  alternate and have numbers, like files in Merge. Up to 8 groups are drawn, so the field stays in place on phones.
 - **The result is the only decoration.** Everything around it stays quiet: no gradients or shadows.
 - **Colors** are the tokens at the top of `style.css`. Purple (light mode) or lilac (dark mode) is the
   only accent. Don't swap them: purple on dark (2.6:1) and lilac on light (2.3:1) are too faint.
