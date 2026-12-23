@@ -211,7 +211,7 @@ h1:lang(ar) { line-height: 1.4; }
 }
 .button.quiet:disabled { border-color: transparent; }
 
-input[type="password"] {
+input[type="password"], input[type="text"] {
   min-height: 44px;
   min-width: 0;
   padding: 4px 12px;
@@ -222,6 +222,8 @@ input[type="password"] {
   font: inherit;
 }
 input[aria-invalid="true"] { border: 2px solid var(--danger); }
+
+input[type="checkbox"] { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--accent); }
 
 a { color: var(--accent); text-underline-offset: 4px; }
 
@@ -252,6 +254,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
   border-radius: 2px;
 }
 .soft .sheets i { background: var(--accent-soft); }
+.plain .sheets i { background: none; } /* pages that aren't chosen yet */
 .sheets i.unknown { background: none; border: 2px dashed var(--edge); }
 
 /* Pages left out of a long file: seen from the side, with their number. */
@@ -279,6 +282,9 @@ a { color: var(--accent); text-underline-offset: 4px; }
   white-space: nowrap;
 }
 .strip.pointing .group:not(.pointed) .sheets { opacity: 0.3; }
+
+/* What the strip shows, in a sentence. */
+.sum { margin: 12px 0 0; }
 
 /* ---- File list ---- */
 
@@ -356,6 +362,19 @@ a { color: var(--accent); text-underline-offset: 4px; }
 
 .notes { flex-basis: 100%; color: var(--muted); font-size: 0.9375rem; }
 
+/* ---- Split: the pages to keep, under the file ---- */
+
+.pages { padding: 14px 16px 10px; border-block-start: 1px solid var(--ground); }
+.pages > label { display: block; font-weight: 600; }
+.pages input[type="text"] { width: 100%; max-width: 480px; margin-block: 4px; font-size: 1.25rem; }
+/* Page numbers are always written left to right, but start where the reading starts. */
+[dir="rtl"] .pages input[type="text"] { text-align: end; }
+.pages p { margin: 2px 0 0; }
+.hint { color: var(--muted); font-size: 0.9375rem; }
+.pages > .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-block-start: 8px; font-weight: 400; }
+
+/* ---- Messages ---- */
+
 .problems li {
   margin-block-start: 12px;
   color: var(--danger);
@@ -374,5 +393,5 @@ footer { padding-block: 16px 24px; color: var(--muted); font-size: 0.9375rem; }
   main { padding-block: 40px 56px; }
   h1 { font-size: 2.5rem; }
   .strip { --sheet: 50px; margin-block-start: 32px; }
-  .lock, .notes { padding-inline-start: 60px; } /* in line with the file name */
+  .files:not(.single) :is(.lock, .notes) { padding-inline-start: 60px; } /* in line with the file name */
 }

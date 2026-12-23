@@ -317,34 +317,200 @@
     equal([(await Work.openPdf(lostPage)).notes, (await Work.openPdf(lostContents)).notes], [["incomplete"], ["incomplete"]]);
   });
 
+  group("Taking pages out of a PDF");
+
+  // Takes pages out of a PDF given as bytes, and opens the result again, like join().
+  async function take(file, numbers) {
+    const bytes = await Work.takePages((await Work.openPdf(file)).doc, numbers);
+    const { doc, pages } = await Work.openPdf(bytes);
+    const name = window.PDFLib.PDFName.of;
+    return {
+      doc, name, bytes, pages,
+      get: function (dict, key) { return dict.lookup(name(key)); },
+      pageOf: function (target) {
+        return doc.getPages().findIndex(function (page) { return page.ref === target.get(0); }) + 1;
+      },
+    };
+  }
+  // Every text and stream in a PDF, also in objects that nothing uses.
+  function everythingIn(doc) {
+    const Lib = window.PDFLib;
+    return doc.context.enumerateIndirectObjects().map(function (pair) {
+      if (!(pair[1] instanceof Lib.PDFRawStream)) return String(pair[1]);
+      return pair[1].dict + new TextDecoder().decode(Lib.decodePDFRawStream(pair[1]).decode());
+    }).join("\n");
+  }
+
+  test("pages come in the order asked for", async function () {
+    const file = await makePdf([[101, 200], [102, 200], [103, 200], [104, 200]]);
+    const { pages } = await take(file, [4, 1, 2]);
+    equal(pages.map(function (page) { return page.width; }), [104, 101, 102]);
+  });
+  test("the same open file can be split again and again", async function () {
+    const { doc } = await Work.openPdf(await sample("links.pdf"));
+    const counts = [];
+    for (const numbers of [[1, 2], [6], [1, 2, 3, 4, 5, 6]]) {
+      counts.push((await Work.openPdf(await Work.takePages(doc, numbers))).pages.length);
+    }
+    equal(counts, [2, 1, 6]);
+  });
+  test("links to pages that were left out go away, the others still work", async function () {
+    const { doc, get, pageOf } = await take(await sample("links.pdf"), [1, 3, 6]); // page 1 links to 2, 3, 4, 5 and 6
+    const links = doc.getPage(0).node.Annots();
+    const targets = [];
+    for (let i = 0; i < links.size(); i++) targets.push(pageOf(get(links.lookup(i), "Dest")));
+    equal(targets, [2, 3]);
+  });
+  test("a link to a page's position goes to the right page", async function () {
+    const file = await makePdf([[100, 100], [100, 100], [100, 100]], function (doc, Lib) {
+      doc.getPage(2).node.set(Lib.PDFName.of("Annots"), doc.context.obj([
+        { Type: "Annot", Subtype: "Link", Rect: [0, 0, 9, 9], Dest: [1, "Fit"] }, // counted from 0: page 2
+      ]));
+    });
+    const { doc, get, pageOf } = await take(file, [3, 2]);
+    equal(pageOf(get(doc.getPage(0).node.Annots().lookup(0), "Dest")), 2);
+  });
+  test("bookmarks are kept for the pages that are, with the ones above them", async function () {
+    const { doc, get, pageOf } = await take(await sample("links.pdf"), [3, 6]);
+    const first = get(get(doc.catalog, "Outlines"), "First");
+    const second = get(first, "Next");
+    const title = function (mark) { return get(mark, "Title").decodeText(); };
+    equal([title(first), pageOf(get(first, "Dest")), title(second), get(second, "Dest") === undefined, get(second, "Next") === undefined],
+      ["B chapter 3", 1, "B chapter 5", true, true]);
+    const below = get(second, "First");
+    equal([title(below), pageOf(get(below, "Dest"))], ["B chapter 6", 2]);
+  });
+  test("nothing of the other pages is left in the file", async function () {
+    // Each page has its own text, image, form field and part of a shared field. All pages use
+    // one list of images, and there are accessibility tags with the text of every page.
+    const file = await makePdf([[100, 100], [100, 100], [100, 100]], function (doc, Lib) {
+      const context = doc.context, name = Lib.PDFName.of, text = Lib.PDFString.of;
+      const pages = doc.getPages();
+      const images = {};
+      pages.forEach(function (_, i) {
+        images["Im" + i] = context.register(context.stream("image-of-page-" + (i + 1),
+          { Type: "XObject", Subtype: "Image", Width: 1, Height: 1, ColorSpace: "DeviceGray", BitsPerComponent: 8 }));
+      });
+      const shared = context.register(context.obj({ XObject: images }));
+      const drawings = pages.map(function (_, i) {
+        return context.register(context.stream("/Im" + i + " Do", { Type: "XObject", Subtype: "Form", BBox: [0, 0, 9, 9], Resources: shared }));
+      });
+      drawings.forEach(function (ref, i) { context.lookup(shared).lookup(name("XObject")).set(name("Fm" + i), ref); });
+      const field = context.nextRef();
+      const tags = pages.map(function (page, i) {
+        return context.register(context.obj({ Type: "StructElem", S: "P", Pg: page.ref, ActualText: text("tag-of-page-" + (i + 1)) }));
+      });
+      const parts = [], own = [];
+      pages.forEach(function (page, i) {
+        const n = i + 1;
+        parts.push(context.register(context.obj({ Type: "Annot", Subtype: "Widget", Parent: field, Rect: [0, 0, 9, 9], TU: text("part-of-page-" + n) })));
+        own.push(context.register(context.obj({ Type: "Annot", Subtype: "Widget", FT: "Tx", T: text("own" + n), V: text("value-of-page-" + n), Rect: [0, 0, 9, 9] })));
+        const links = pages.map(function (other, j) {
+          return { Type: "Annot", Subtype: "Link", Rect: [0, 0, 9, 9], A: { S: "GoTo", D: [other.ref, "Fit"], SD: [tags[j], "Fit"] } };
+        });
+        page.node.set(name("Resources"), shared);
+        page.node.set(name("Contents"), context.register(context.stream("(text-of-page-" + n + ") Tj /Fm" + i + " Do")));
+        page.node.set(name("Annots"), context.obj([parts[i], own[i], ...links]));
+      });
+      context.assign(field, context.obj({ FT: "Tx", T: text("shared"), Kids: parts }));
+      doc.catalog.set(name("AcroForm"), context.obj({ Fields: [field, ...own] }));
+      doc.catalog.set(name("StructTreeRoot"), context.register(context.obj({ Type: "StructTreeRoot", K: tags })));
+    });
+    const found = async function (numbers) {
+      const { doc } = await take(file, numbers);
+      return Array.from(new Set(everythingIn(doc).match(/[a-z]+-of-page-\d/g))).sort();
+    };
+    equal(await found([2]), ["image-of-page-2", "part-of-page-2", "text-of-page-2", "value-of-page-2"]);
+    equal((await found([1, 3])).length, 8);
+    const { doc } = await take(file, [2]);
+    equal(doc.getForm().getFields().map(function (f) { return f.getName() + " " + f.acroField.getWidgets().length; }), ["shared 1", "own2 1"]);
+  });
+  test("a page keeps the images it uses without naming them directly", async function () {
+    // The drawing has no list of its own, so its image is found through the page's list.
+    const file = await makePdf([[100, 100], [100, 100]], function (doc, Lib) {
+      const context = doc.context;
+      const image = context.register(context.stream("the-image", { Type: "XObject", Subtype: "Image", Width: 1, Height: 1, ColorSpace: "DeviceGray", BitsPerComponent: 8 }));
+      const drawing = context.register(context.stream("/A#20b Do", { Type: "XObject", Subtype: "Form", BBox: [0, 0, 9, 9] }));
+      const page = doc.getPage(0).node;
+      page.set(Lib.PDFName.of("Resources"), context.obj({ XObject: { Fm: drawing } }));
+      page.Resources().lookup(Lib.PDFName.of("XObject")).set(Lib.PDFName.of("A b"), image);
+      page.set(Lib.PDFName.of("Contents"), context.register(context.stream("/Fm Do")));
+    });
+    equal(everythingIn((await take(file, [1])).doc).includes("the-image"), true);
+  });
+  test("form fields, signatures and passwords are treated as in Merge", async function () {
+    equal((await take(await sample("form.pdf"), [1])).doc.getForm().getTextField("name").getText(), "Sample One");
+    const signed = await take(await sample("signed.pdf"), [1]);
+    const item = signed.doc.getPage(0).node.Annots().lookup(0);
+    equal([String(signed.get(item, "Subtype")), Boolean(signed.get(item, "V"))], ["/Stamp", false]);
+    const open = await Work.openPdf(await sample("locked.pdf"), "abc");
+    const { pages, notes } = await Work.openPdf(await Work.takePages(open.doc, [2, 3]));
+    equal([pages.length, notes], [2, []]);
+  });
+
+  group("The pages to keep");
+
+  const readFor24 = function (typed) { return App.readPages(typed, 24); };
+  const short = function (ranges) { return ranges.map(function (r) { return r.from + "-" + r.to; }).join(" "); };
+
+  test("pages and ranges are read in the order they were typed", function () {
+    equal(readFor24("8-10, 5, 1-3"), { ranges: [{ from: 8, to: 10 }, { from: 5, to: 5 }, { from: 1, to: 3 }], wrong: null });
+  });
+  test("spaces, other dashes, Arabic digits and Arabic commas are fine too", function () {
+    const same = ["1-3,5", " 1 - 3 , 5, ", "1\u20133 5", "1-3; 5", "\u0661-\u0663\u060c \u0665", "\u06f1-\u06f3\u061b\u06f5"];
+    equal(same.map(function (typed) { return short(readFor24(typed).ranges) + " " + readFor24(typed).wrong; }), Array(6).fill("1-3 5-5 null"));
+  });
+  test("a range without an end goes to the last page", function () { equal(short(readFor24("20-").ranges), "20-24"); });
+  test("nothing typed is not a mistake yet", function () { equal(readFor24(" , "), { ranges: [], wrong: null }); });
+  test("mistakes are named, and the rest is still read", function () {
+    equal(["2, 30", "0", "10-8, 2", "2, x", "-3", "1-2-3"].map(function (typed) {
+      const { ranges, wrong } = readFor24(typed);
+      return [short(ranges), wrong[0], Object.values(wrong[1]).join()];
+    }), [
+      ["2-2", "errorNoPage", "30,24"], ["", "errorNoPage", "0,24"], ["2-2", "errorBackwards", "10-8,8-10"],
+      ["2-2", "errorPages", "x"], ["", "errorPages", "-3"], ["", "errorPages", "1-2-3"],
+    ]);
+  });
+  test("in one PDF, a page typed twice is there once", function () {
+    equal(["1-5, 4-8", "5, 3-7", "2, 2", "1-3, 4"].map(function (typed) { return short(App.withoutRepeats(readFor24(typed).ranges)); }),
+      ["1-5 6-8", "5-5 3-4 6-7", "2-2", "1-3 4-4"]);
+  });
+  test("files are named after the PDF and its pages", function () {
+    const name = function (typed) { return App.nameForPages("a", readFor24(typed).ranges); };
+    equal([name("1-3, 5"), name("5"), name("1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18")],
+      ["a-pages-1-3_5.pdf", "a-page-5.pdf", "a-pages.pdf"]);
+    equal(App.nameInZip("a", readFor24("5").ranges, 1, 12), "02-a-page-5.pdf");
+    equal([App.baseName("my/file: 1.PDF"), App.baseName(".pdf"), App.baseName("عقد.pdf")], ["my_file_ 1", "split", "عقد"]);
+  });
+
   group("The page strip");
 
   test("short files are drawn whole", function () {
-    equal(App.planStrip([1, 12]), [{ start: 1, skipped: 0, end: 0 }, { start: 12, skipped: 0, end: 0 }]);
+    equal(App.shared.planStrip([1, 12]), [{ start: 1, skipped: 0, end: 0 }, { start: 12, skipped: 0, end: 0 }]);
   });
   test("a long file shows its first and last pages, and how many are left out", function () {
-    equal(App.planStrip([100]), [{ start: 10, skipped: 89, end: 1 }]);
+    equal(App.shared.planStrip([100]), [{ start: 10, skipped: 89, end: 1 }]);
   });
   test("many files share the room, and no page is lost from the count", function () {
     const counts = [100, 2, 50, 9, 30, 4, 7, 13];
-    const plans = App.planStrip(counts);
+    const plans = App.shared.planStrip(counts);
     equal(plans.map(function (p) { return p.start + p.skipped + p.end; }), counts);
     const sheets = plans.reduce(function (sum, p) { return sum + p.start + p.end + (p.skipped ? 1 : 0); }, 0);
     equal(sheets <= 48, true);
   });
 
-  group("The Merge screen");
-
-  // Opens the page in English, and gives helpers to use it like a person would.
-  async function openMerge() {
-    const app = await openApp("#merge");
+  // Opens a tool in English, and gives helpers to use it like a person would.
+  async function openTool(tool) {
+    const app = await openApp("#" + tool);
     const doc = app.document;
     if (doc.documentElement.lang !== "en") doc.getElementById("lang-switch").click();
-    // Keep the test from saving merged.pdf on the tester's computer.
+    // Keep the test from saving files on the tester's computer.
     doc.addEventListener("click", function (event) {
       if (event.target.closest("a[download]")) event.preventDefault();
     }, true);
-    const all = function (selector) { return Array.from(doc.querySelectorAll(selector)); };
+    const all = function (selector) {
+      return Array.from(doc.querySelectorAll(selector)).filter(function (el) { return el.closest('[data-tool="' + tool + '"]'); });
+    };
     return {
       app, doc, all,
       find: function (selector) { return doc.querySelector(selector); },
@@ -356,7 +522,7 @@
       add: async function (...files) {
         const chosen = new app.DataTransfer();
         for (const [name, bytes] of files) chosen.items.add(new app.File([bytes], name));
-        const input = doc.getElementById("merge-input");
+        const input = doc.getElementById(tool + "-input");
         input.files = chosen.files;
         input.dispatchEvent(new app.Event("change"));
         await until("the files to open", function () {
@@ -372,8 +538,10 @@
     };
   }
 
+  group("The Merge screen");
+
   test("it starts with one button, and offers merging from two files on", async function () {
-    const page = await openMerge();
+    const page = await openTool("merge");
     const shown = function () { return page.texts(".actions .button:not([hidden])"); };
     try {
       equal([shown(), page.find("#merge-empty").hidden], [["Add PDFs"], false]);
@@ -385,7 +553,7 @@
     } finally { page.close(); }
   });
   test("files can be moved and removed, and the keyboard focus stays with them", async function () {
-    const page = await openMerge();
+    const page = await openTool("merge");
     const one = await makePdf([[100, 100]]);
     const focused = function () { return page.doc.activeElement.getAttribute("aria-label").replace(/[\u2066-\u2069]/g, ""); };
     try {
@@ -407,7 +575,7 @@
     } finally { page.close(); }
   });
   test("merging gives one PDF in the shown order, and a change afterwards takes it away", async function () {
-    const page = await openMerge();
+    const page = await openTool("merge");
     try {
       await page.add(["a.pdf", await makePdf([[100, 200]])], ["b.pdf", await makePdf([[300, 200], [310, 200]])]);
       page.all(".file")[1].querySelector(".up").click();
@@ -422,7 +590,7 @@
     } finally { page.close(); }
   });
   test("a locked file asks for its password before merging", async function () {
-    const page = await openMerge();
+    const page = await openTool("merge");
     try {
       await page.add(["a.pdf", await makePdf([[100, 200]])], ["secret.pdf", await sample("locked.pdf")]);
       page.find("#merge-go").click();
@@ -442,7 +610,7 @@
     } finally { page.close(); }
   });
   test("files that aren't PDFs are left out, by name", async function () {
-    const page = await openMerge();
+    const page = await openTool("merge");
     try {
       await page.add(["photo.jpg", "not a pdf"], ["a.pdf", await makePdf([[100, 200]])]);
       equal([page.texts(".file-name"), page.texts("#merge-problems li")],
@@ -450,7 +618,7 @@
     } finally { page.close(); }
   });
   test("the files stay when the language changes, and nothing is wider than 320 px", async function () {
-    const page = await openMerge();
+    const page = await openTool("merge");
     const before = (function () { try { return localStorage.getItem(App.LANG_KEY); } catch (e) { return null; } })();
     try {
       page.app.frameElement.style.width = "322px";
@@ -469,11 +637,156 @@
     }
   });
 
+  group("The Split screen");
+
+  // Types into the field like a person, who then leaves it if "leave" is given.
+  function typePages(page, text, leave) {
+    const field = page.find("#split-pages");
+    field.value = text;
+    field.dispatchEvent(new page.app.Event("input"));
+    if (leave) field.dispatchEvent(new page.app.Event("change"));
+  }
+  const numbered = function (count) { return Array.from({ length: count }, function (_, i) { return [101 + i, 200]; }); };
+  async function finished(page) {
+    page.find("#split-go").click();
+    await until("the result", function () { return page.find("#split-status a"); });
+    const link = page.find("#split-status a");
+    return { name: link.download, bytes: new Uint8Array(await (await fetch(link.href)).arrayBuffer()) };
+  }
+
+  test("it starts with one button, and shows the file before any page is chosen", async function () {
+    const page = await openTool("split");
+    const shown = function () { return page.texts(".actions .button:not([hidden])"); };
+    try {
+      equal([shown(), page.find("#split-empty").hidden, page.find("#split-file").hidden], [["Choose a PDF"], false, true]);
+      await page.add(["a.pdf", await makePdf(numbered(24))]);
+      equal([shown(), page.find("#split-empty").hidden], [["Split and download", "Choose another PDF"], true]);
+      equal([page.texts(".caption"), page.all(".group.plain").length], [["pages 1–24"], 1]);
+    } finally { page.close(); }
+  });
+  test("the strip follows the typed pages, as one PDF or as several", async function () {
+    const page = await openTool("split");
+    try {
+      await page.add(["a.pdf", await makePdf(numbered(24))]);
+      typePages(page, "1-3, 5, 2");
+      equal([page.texts(".caption"), page.texts("#split-sum")],
+        [["pages 1–3", "page 5"], ["The new PDF will have 4 pages. Pages you typed twice are in it once."]]);
+      page.find("#split-separate").click();
+      equal([page.texts(".caption"), page.texts("#split-sum")],
+        [["1 pages 1–3", "2 page 5", "3 page 2"], ["You'll get 3 PDFs in one ZIP file."]]);
+      typePages(page, "1 2 3 4 5 6 7 8 9 10 11-14 15");
+      equal(page.texts(".caption").slice(-3), ["6 page 6", "5 more ranges", "12 page 15"]);
+      equal(page.texts(".skipped"), ["+8"]);
+    } finally { page.close(); }
+  });
+  test("splitting gives one PDF with the pages in the typed order, and a change takes it away", async function () {
+    const page = await openTool("split");
+    try {
+      await page.add(["my contract.pdf", await makePdf(numbered(10))]);
+      typePages(page, "8-9, 2");
+      page.find("#split-pages").focus();
+      const { name, bytes } = await finished(page);
+      equal([name, (await Work.openPdf(bytes)).pages.map(function (p) { return p.width; })], ["my contract-pages-8-9_2.pdf", [108, 109, 102]]);
+      equal(page.doc.activeElement.id, "split-go"); // not lost with the field that was switched off
+      typePages(page, "8-9");
+      equal(page.find("#split-status a"), null);
+    } finally { page.close(); }
+  });
+  test("one PDF for each range comes as a ZIP, or as a PDF when there is one range", async function () {
+    const page = await openTool("split");
+    try {
+      await page.add(["عقد.pdf", await makePdf(numbered(10))]);
+      page.find("#split-separate").click();
+      typePages(page, "1-3, 5, 5");
+      const zip = await finished(page);
+      await Work.makeZip([]); // loads the ZIP library in this window too
+      const files = window.fflate.unzipSync(zip.bytes);
+      const counts = [];
+      for (const file in files) counts.push(file + " " + (await Work.openPdf(files[file])).pages.length);
+      equal([zip.name, counts], ["عقد-split.zip", ["1-عقد-pages-1-3.pdf 3", "2-عقد-page-5.pdf 1", "3-عقد-page-5.pdf 1"]]);
+      equal(page.texts("#split-status")[0].startsWith("Your ZIP file is ready: 3 PDFs, "), true);
+      typePages(page, "4");
+      equal((await finished(page)).name, "عقد-page-4.pdf");
+    } finally { page.close(); }
+  });
+  test("mistakes show when the user leaves the field or splits, and go away when fixed", async function () {
+    const page = await openTool("split");
+    const wrong = function () { return page.texts("#split-wrong")[0]; };
+    const field = page.find("#split-pages");
+    try {
+      await page.add(["a.pdf", await makePdf(numbered(24))]);
+      page.find("#split-go").click();
+      equal([wrong(), page.doc.activeElement === field, field.getAttribute("aria-invalid")],
+        ["Type the pages to keep first, for example 1-3, 5, 8-10.", true, "true"]);
+      typePages(page, "3");
+      equal([wrong(), field.getAttribute("aria-invalid")], ["", "false"]);
+      typePages(page, "3, 30");
+      equal(wrong(), "");
+      typePages(page, "3, 30", true);
+      equal(wrong(), "There is no page 30. This PDF has 24 pages.");
+      typePages(page, "3, 10-8");
+      equal(wrong(), "10-8 is the wrong way around. Write 8-10 instead.");
+      page.find("#split-go").click();
+      equal([page.find("#split-status").textContent, page.doc.activeElement === field], ["", true]);
+    } finally { page.close(); }
+  });
+  test("a locked file asks for its password first", async function () {
+    const page = await openTool("split");
+    try {
+      await page.add(["secret.pdf", await sample("locked.pdf")]);
+      equal([page.texts(".caption"), page.find("#split-form").hidden, page.find("#split-go").hidden], [["locked"], true, true]);
+      const lock = page.all(".lock")[0];
+      const field = lock.querySelector("input");
+      const send = function (password) { field.value = password; lock.requestSubmit(); };
+      send("no");
+      await until("the refusal", function () { return field.getAttribute("aria-invalid") === "true"; });
+      equal(lock.querySelector(".wrong").textContent, App.TEXT.en.wrongPassword);
+      send("abc");
+      await until("the file to open", function () { return lock.hidden; });
+      equal([page.texts(".caption"), page.doc.activeElement.id, page.texts(".notes li")],
+        [["pages 1–6"], "split-pages", [App.TEXT.en.noteProtected]]);
+    } finally { page.close(); }
+  });
+  test("a file that can't be opened leaves the one before it in place", async function () {
+    const page = await openTool("split");
+    try {
+      await page.add(["a.pdf", await makePdf(numbered(5))]);
+      typePages(page, "2-3");
+      await page.add(["photo.jpg", "not a pdf"], ["b.pdf", "neither"]);
+      equal([page.texts(".file-name"), page.texts("#split-problems li"), page.texts(".caption")], [
+        ["a.pdf"], [App.TEXT.en.errorOneFile, "photo.jpg wasn't added, because it isn't a PDF."], ["pages 2–3"],
+      ]);
+      await page.add(["b.pdf", await makePdf(numbered(7))]);
+      equal([page.texts(".file-name"), page.texts("#split-problems li"), page.texts(".caption"), page.find("#split-pages").value],
+        [["b.pdf"], [], ["pages 1–7"], ""]);
+    } finally { page.close(); }
+  });
+  test("file and pages stay when the language changes, and nothing is wider than 320 px", async function () {
+    const page = await openTool("split");
+    const before = (function () { try { return localStorage.getItem(App.LANG_KEY); } catch (e) { return null; } })();
+    try {
+      page.app.frameElement.style.width = "322px";
+      await page.add(["a_very_long_file_name_without_any_spaces_in_it_at_all.pdf", await makePdf(numbered(300))]);
+      page.find("#split-separate").click();
+      typePages(page, "1-200, 5, 7-9, not_a_page_but_a_very_long_word_without_spaces_in_it", true);
+      const root = page.doc.documentElement;
+      for (const _ of [1, 2]) {
+        equal([root.scrollWidth <= root.clientWidth, page.all(".group").length], [true, 3]);
+        page.find("#lang-switch").click();
+      }
+      page.find("#lang-switch").click();
+      equal(page.texts(".caption"), ["1 صفحات 1–200", "2 صفحة 5", "3 صفحات 7–9"]);
+    } finally {
+      page.close();
+      try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}
+    }
+  });
+
   group("House rules");
 
   test("no address of another site in the app's files", async function () {
     const found = [];
-    for (const file of ["index.html", "style.css", "app.js", "pdf-work.js", "merge.js"]) {
+    for (const file of ["index.html", "style.css", "app.js", "pdf-work.js", "shared.js", "merge.js", "split.js"]) {
       for (const url of (await read(file)).match(/(https?:)?\/\/[a-z0-9-]+\.[a-z]+/gi) || []) found.push(file + ": " + url);
     }
     equal(found, []);

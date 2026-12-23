@@ -52,8 +52,33 @@
     </section>
     <section data-tool="split" hidden>
       <h1 tabindex="-1" data-i18n="splitTitle">Split a PDF</h1>
-      <p class="lead" data-i18n="splitLead">Take out the pages you need, such as 1-3, 5, 8-10.</p>
-      <p class="not-ready" data-i18n="notReady">This tool isn't built yet.</p>
+      <p class="lead" data-i18n="splitLead">Save the pages you need as a new PDF. Your file stays on this device.</p>
+
+      <!-- split.js fills these in. First the result, page by page, then the file and the pages. -->
+      <div class="empty" id="split-empty">
+        <p data-i18n="splitEmpty">No file yet. Choose a PDF, then type the pages to keep.</p>
+        <p class="drop-hint" data-i18n="splitDrop">You can also drop it here.</p>
+      </div>
+      <ul class="strip" id="split-strip" hidden></ul>
+      <p class="sum" id="split-sum" hidden></p>
+      <div class="files single" id="split-file" hidden>
+        <div class="file" id="split-about"></div>
+        <form class="pages" id="split-form" hidden>
+          <label for="split-pages" data-i18n="splitPages">Pages to keep</label>
+          <input type="text" id="split-pages" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="split-wrong split-hint">
+          <p class="wrong" id="split-wrong" role="alert"></p>
+          <p class="hint" id="split-hint" data-i18n="splitHint">For example 1-3, 5, 8-10. The pages come out in the order you type them.</p>
+          <label class="check"><input type="checkbox" id="split-separate"> <span data-i18n="splitSeparate">Make a separate PDF for each range</span></label>
+        </form>
+      </div>
+      <ul class="problems" id="split-problems" role="alert"></ul>
+      <div class="actions">
+        <button type="submit" class="button main" id="split-go" form="split-form" data-i18n="splitGo" hidden>Split and download</button>
+        <button type="button" class="button" id="split-add">Choose a PDF</button>
+        <input type="file" id="split-input" accept=".pdf,application/pdf" hidden>
+      </div>
+      <p class="status" id="split-status" role="status"></p>
+      <p class="only-heard" id="split-said" role="status"></p>
     </section>
     <section data-tool="images" hidden>
       <h1 tabindex="-1" data-i18n="imagesTitle">Images to PDF</h1>
@@ -66,6 +91,8 @@
 
   <script src="app.js"></script>
   <script src="pdf-work.js"></script>
+  <script src="shared.js"></script>
   <script src="merge.js"></script>
+  <script src="split.js"></script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 // PDF Toolbox: the page shell. Everything runs in the browser.
-// Each tool has its own file, such as merge.js. The work on the PDFs is in pdf-work.js.
+// Each tool has its own file, such as merge.js, and shared.js has what they have in common.
+// The work on the PDFs is in pdf-work.js.
 //
 // 1. Text      every word of the interface, in English and Arabic
 // 2. Language  choosing, saving and showing it
@@ -52,9 +53,9 @@
       wrongPassword: "That password didn't work. Check it and try again.",
       unlocked: "{name} is unlocked.",
       noteIncomplete: "This file is damaged. Some of its pages are missing or blank.",
-      noteProtected: "The merged PDF won't have this file's password or limits.",
-      noteSigned: "This file is signed. The signature will still show, but it won't be valid in the merged PDF.",
-      noteAttachments: "Files attached to this PDF won't be in the merged PDF.",
+      noteProtected: "The new PDF won't have this file's password or limits.",
+      noteSigned: "This file is signed. The signature may still show, but it won't be valid in the new PDF.",
+      noteAttachments: "Files attached to this PDF won't be in the new PDF.",
       errorNotPdf: "{name} wasn't added, because it isn't a PDF.",
       errorDamaged: "{name} wasn't added, because it's damaged. Try to get a new copy of it.",
       errorUnreadable: "{name} couldn't be read. It may have been moved, or be too large for this device.",
@@ -65,10 +66,37 @@
       merging: "Merging\u2026",
       mergingFile: "Merging file {n} of {total}\u2026",
       mergingEnd: "Putting the PDF together\u2026",
-      mergeDone: "Your PDF is ready: {pages}, {size}.",
+      pdfReady: "Your PDF is ready: {pages}, {size}.",
       downloadAgain: "Download it again",
       splitTitle: "Split a PDF",
-      splitLead: "Take out the pages you need, such as 1-3, 5, 8-10.",
+      splitLead: "Save the pages you need as a new PDF. Your file stays on this device.",
+      splitEmpty: "No file yet. Choose a PDF, then type the pages to keep.",
+      splitDrop: "You can also drop it here.",
+      splitStrip: "Pages you're keeping",
+      splitStripAll: "All pages of this PDF",
+      splitPages: "Pages to keep",
+      splitHint: "For example 1-3, 5, 8-10. The pages come out in the order you type them.",
+      splitSeparate: "Make a separate PDF for each range",
+      splitGo: "Split and download",
+      choosePdf: "Choose a PDF",
+      chooseOther: "Choose another PDF",
+      fileOpened: "{name} is open: {pages}.",
+      sumNothing: "Type the pages to keep, and they'll show here.",
+      sumPdf: { one: "The new PDF will have 1 page.", other: "The new PDF will have {n} pages." },
+      sumZip: { one: "You'll get 1 PDF in a ZIP file.", other: "You'll get {n} PDFs in one ZIP file." },
+      noteRepeated: "Pages you typed twice are in it once.",
+      moreRanges: { one: "1 more range", other: "{n} more ranges" },
+      errorEmpty: "Type the pages to keep first, for example 1-3, 5, 8-10.",
+      errorPages: "{text} isn't a page or a range. Write pages like this: 1-3, 5, 8-10.",
+      errorNoPage: "There is no page {page}. This PDF has {pages}.",
+      errorBackwards: "{text} is the wrong way around. Write {better} instead.",
+      errorOneFile: "Split takes one PDF at a time, so only the first file was used.",
+      errorSplit: "The PDF couldn't be split. It may be too large for this device. Try fewer pages at a time.",
+      errorNoZip: "The ZIP file couldn't be made, because part of this page didn't load. Check your connection and try again.",
+      splitting: "Splitting\u2026",
+      splittingPdf: "Making PDF {n} of {total}\u2026",
+      pdfs: { one: "1 PDF", other: "{n} PDFs" },
+      zipReady: "Your ZIP file is ready: {pdfs}, {size}.",
       imagesTitle: "Images to PDF",
       imagesLead: "Turn JPG and PNG images into one PDF, one image per page.",
       notReady: "This tool isn't built yet.",
@@ -110,9 +138,9 @@
       wrongPassword: "كلمة المرور غير صحيحة. تحقّق منها وحاول مرة أخرى.",
       unlocked: "فُتح {name}.",
       noteIncomplete: "هذا الملف تالف. بعض صفحاته مفقودة أو فارغة.",
-      noteProtected: "لن تنتقل كلمة مرور هذا الملف أو قيوده إلى الملف المدموج.",
-      noteSigned: "هذا الملف موقّع. سيبقى التوقيع ظاهرًا، لكنه لن يكون صالحًا في الملف المدموج.",
-      noteAttachments: "لن تنتقل الملفات المرفقة بهذا الملف إلى الملف المدموج.",
+      noteProtected: "لن تنتقل كلمة مرور هذا الملف أو قيوده إلى الملف الجديد.",
+      noteSigned: "هذا الملف موقّع. قد يبقى التوقيع ظاهرًا، لكنه لن يكون صالحًا في الملف الجديد.",
+      noteAttachments: "لن تنتقل الملفات المرفقة بهذا الملف إلى الملف الجديد.",
       errorNotPdf: "لم يُضف {name} لأنه ليس ملف PDF.",
       errorDamaged: "لم يُضف {name} لأنه تالف. حاول الحصول على نسخة جديدة منه.",
       errorUnreadable: "تعذّرت قراءة {name}. ربما نُقل من مكانه، أو أن حجمه أكبر مما يحتمله هذا الجهاز.",
@@ -123,11 +151,38 @@
       merging: "جارٍ الدمج\u2026",
       mergingFile: "جارٍ دمج الملف {n} من {total}\u2026",
       mergingEnd: "جارٍ تجهيز الملف\u2026",
-      mergeDone: "ملفك جاهز: {pages}، {size}.",
+      pdfReady: "ملفك جاهز: {pages}، {size}.",
       downloadAgain: "تنزيله مرة أخرى",
       splitTitle: "تقسيم ملف PDF",
-      // The marks around the range (U+2066, U+2069) keep it left-to-right.
-      splitLead: "استخرج الصفحات التي تحتاجها، مثل \u20661-3, 5, 8-10\u2069.",
+      // The marks around the examples (U+2066, U+2069) keep them left-to-right.
+      splitLead: "احفظ الصفحات التي تحتاجها في ملف PDF جديد. يبقى ملفك على هذا الجهاز.",
+      splitEmpty: "لا يوجد ملف بعد. اختر ملف PDF، ثم اكتب الصفحات التي تريد الاحتفاظ بها.",
+      splitDrop: "يمكنك أيضًا إفلاته هنا.",
+      splitStrip: "الصفحات التي ستحتفظ بها",
+      splitStripAll: "كل صفحات هذا الملف",
+      splitPages: "الصفحات المطلوبة",
+      splitHint: "مثال: \u20661-3, 5, 8-10\u2069. ستظهر الصفحات بالترتيب الذي تكتبه.",
+      splitSeparate: "إنشاء ملف PDF منفصل لكل نطاق",
+      splitGo: "تقسيم وتنزيل",
+      choosePdf: "اختيار ملف PDF",
+      chooseOther: "اختيار ملف آخر",
+      fileOpened: "فُتح {name}: {pages}.",
+      sumNothing: "اكتب الصفحات التي تريد الاحتفاظ بها، وستظهر هنا.",
+      sumPdf: { one: "سيحتوي الملف الجديد على صفحة واحدة.", two: "سيحتوي الملف الجديد على صفحتين.", few: "سيحتوي الملف الجديد على {n} صفحات.", many: "سيحتوي الملف الجديد على {n} صفحة.", other: "سيحتوي الملف الجديد على {n} صفحة." },
+      sumZip: { one: "ستحصل على ملف PDF واحد في ملف ZIP.", two: "ستحصل على ملفَّي PDF في ملف ZIP واحد.", few: "ستحصل على {n} ملفات PDF في ملف ZIP واحد.", many: "ستحصل على {n} ملف PDF في ملف ZIP واحد.", other: "ستحصل على {n} ملف PDF في ملف ZIP واحد." },
+      noteRepeated: "الصفحات التي كتبتها مرتين ستظهر فيه مرة واحدة.",
+      moreRanges: { one: "نطاق آخر", two: "نطاقان آخران", few: "{n} نطاقات أخرى", many: "{n} نطاقًا آخر", other: "{n} نطاق آخر" },
+      errorEmpty: "اكتب أولًا الصفحات التي تريد الاحتفاظ بها، مثل \u20661-3, 5, 8-10\u2069.",
+      errorPages: "{text} ليس رقم صفحة ولا نطاقًا. اكتب الصفحات هكذا: \u20661-3, 5, 8-10\u2069.",
+      errorNoPage: "لا توجد صفحة رقم {page}. في هذا الملف {pages}.",
+      errorBackwards: "النطاق {text} معكوس. اكتب {better} بدلًا منه.",
+      errorOneFile: "التقسيم يعمل على ملف واحد في كل مرة، لذلك استُخدم الملف الأول فقط.",
+      errorSplit: "تعذّر تقسيم الملف. ربما حجمه أكبر مما يحتمله هذا الجهاز. جرّب عددًا أقل من الصفحات.",
+      errorNoZip: "تعذّر إنشاء ملف ZIP لأن جزءًا من هذه الصفحة لم يُحمّل. تحقّق من اتصالك وحاول مرة أخرى.",
+      splitting: "جارٍ التقسيم\u2026",
+      splittingPdf: "جارٍ إنشاء الملف {n} من {total}\u2026",
+      pdfs: { one: "ملف PDF واحد", two: "ملفا PDF", few: "{n} ملفات PDF", many: "{n} ملف PDF", other: "{n} ملف PDF" },
+      zipReady: "ملف ZIP جاهز: {pdfs}، {size}.",
       imagesTitle: "تحويل الصور إلى PDF",
       imagesLead: "حوّل صور JPG وPNG إلى ملف PDF واحد، صورة في كل صفحة.",
       notReady: "هذه الأداة غير جاهزة بعد.",
@@ -169,8 +224,9 @@
       text = text[new Intl.PluralRules(lang).select(values.n)] || text.other;
     }
     return text.replace(/\{(\w+)\}/g, function (all, name) {
-      // The marks keep a file name in one piece inside a sentence of the other direction.
-      return name === "name" ? "\u2068" + values.name + "\u2069" : values[name];
+      // The marks keep a file name, or what the user typed, in one piece inside a sentence of
+      // the other direction.
+      return ["name", "text", "better"].includes(name) ? "\u2068" + values[name] + "\u2069" : values[name];
     });
   }
 

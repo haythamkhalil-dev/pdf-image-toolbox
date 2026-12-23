@@ -1,38 +1,41 @@
 // PDF Toolbox: the work on the PDFs themselves. No interface code here.
 //
-// 1. Library   loading lib/pdf-lib.min.js the first time it's needed
-// 2. Opening   reading a PDF, and finding what the user should know about it
-// 3. Joining   making one PDF out of several
+// 1. Libraries  loading them from lib/ the first time they're needed
+// 2. Opening    reading a PDF, and finding what the user should know about it
+// 3. Building   making one PDF out of several, or out of some pages
+// 4. ZIP        putting several PDFs in one file
 //
 // The library's own copyPages() copies what a page looks like, but breaks links between
-// pages and drops bookmarks, form fields and layers. joinPdfs() keeps them.
+// pages and drops bookmarks, form fields and layers. buildPdf() keeps them.
 
 (function () {
   "use strict";
 
   // ---------------------------------------------------------------------------
-  // 1. Library
+  // 1. Libraries
   // ---------------------------------------------------------------------------
 
-  let library = null;
+  const loading = {};
 
-  // Gives the library, and loads it the first time. A failed load can be tried again.
-  function loadLibrary() {
-    if (!library) {
-      library = new Promise(function (done, failed) {
+  // Loads a script the first time, and gives the global variable it makes. A failed load can
+  // be tried again.
+  function load(src, variable) {
+    if (!loading[src]) {
+      loading[src] = new Promise(function (done, failed) {
         const script = document.createElement("script");
-        script.src = "lib/pdf-lib.min.js";
-        script.onload = function () { done(window.PDFLib); };
+        script.src = src;
+        script.onload = function () { done(window[variable]); };
         script.onerror = function () {
-          library = null;
+          delete loading[src];
           script.remove();
           failed(problem("noLibrary"));
         };
         document.head.append(script);
       });
     }
-    return library;
+    return loading[src];
   }
+  function loadLibrary() { return load("lib/pdf-lib.min.js", "PDFLib"); }
 
   // An error with a code. The interface turns the code into words.
   function problem(code) {
@@ -123,12 +126,23 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 3. Joining
+  // 3. Building
   // ---------------------------------------------------------------------------
 
   // Joins open PDFs, in order, and gives the bytes of the new one. onStep(i) is called before
   // file i is added, and once more, with docs.length, before the result is put together.
-  async function joinPdfs(docs, onStep) {
+  function joinPdfs(docs, onStep) {
+    return buildPdf(docs.map(function (doc) { return { doc }; }), onStep);
+  }
+
+  // Gives the bytes of a new PDF with some pages of an open one: takePages(doc, [1, 2, 5]).
+  // Each page can be in it once. Nothing of the other pages goes along, not even hidden.
+  function takePages(doc, numbers) {
+    return buildPdf([{ doc, numbers }], function () {});
+  }
+
+  // Each part is { doc, numbers }: an open PDF and the pages to take, or all without numbers.
+  async function buildPdf(parts, onStep) {
     const Lib = await loadLibrary();
     const { PDFDocument, PDFObjectCopier, PDFPage } = Lib;
     // No title, author or dates: the result says nothing its pages don't.
@@ -136,27 +150,37 @@
     const bookmarks = [];
     const forms = [];
     const layers = [];
+    let paused = Date.now();
 
-    for (let i = 0; i < docs.length; i++) {
+    for (let i = 0; i < parts.length; i++) {
       await onStep(i);
-      const doc = docs[i];
+      const { doc, numbers } = parts[i];
       const copier = PDFObjectCopier.for(doc.context, out.context);
+      const all = doc.getPages();
+      const pages = numbers ? numbers.map(function (n) { return all[n - 1]; }) : all;
 
       // Tell the copier where every page will be before copying any of them. Links and
       // bookmarks then point to the new pages, not to hidden copies of the old ones.
       // traversedObjects is internal to the library: check this when updating it.
-      const pages = doc.getPages();
       for (const page of pages) copier.traversedObjects.set(page.ref, out.context.nextRef());
-      const findTarget = targetFinder(Lib, doc);
+      leaveOutData(Lib, doc, copier, pages);
+      if (numbers) leaveOutPages(Lib, doc, copier, pages);
+
+      const source = { doc, copier, findTarget: targetFinder(Lib, doc) };
       for (const page of pages) {
         const ref = copier.traversedObjects.get(page.ref);
-        const node = copier.copy(page.node);
+        const node = copier.copy(numbers ? trimPage(Lib, page.node, copier) : page.node);
         out.context.assign(ref, node);
         out.addPage(PDFPage.of(node, ref, out));
-        fixAnnotations(Lib, node, copier, findTarget);
+        fixAnnotations(Lib, node, source);
+        // In long PDFs, let the browser react now and then, so the page doesn't seem stuck.
+        if (Date.now() - paused > 100) {
+          await new Promise(function (done) { setTimeout(done, 0); });
+          paused = Date.now();
+        }
       }
 
-      bookmarks.push(...copyBookmarks(Lib, doc, copier, findTarget));
+      bookmarks.push(...copyBookmarks(Lib, source, Boolean(numbers)));
       forms.push(copyForm(Lib, doc, copier));
       layers.push(copyLayers(Lib, doc, copier));
     }
@@ -165,8 +189,175 @@
     addForms(Lib, out, forms.filter(Boolean));
     addLayers(Lib, out, layers.filter(Boolean));
 
-    await onStep(docs.length);
+    await onStep(parts.length);
     return out.save({ useObjectStreams: true, updateFieldAppearances: false, objectsPerTick: 1500 });
+  }
+
+  // ---- Leaving things out ----
+
+  // The copier follows every reference, so a single link or form field can bring along pages
+  // nobody asked for. What is marked here becomes "null" (nothing) wherever it's mentioned.
+  function leaveOut(Lib, copier, thing) {
+    if (thing) copier.traversedObjects.set(thing, Lib.PDFNull);
+  }
+
+  function itemsOn(page) {
+    const annotations = page.node.Annots();
+    return annotations ? annotations.asArray() : [];
+  }
+
+  // What the result never has: the data of signatures (only valid in the PDF that was signed),
+  // and accessibility tags, which hold the text of the whole PDF.
+  function leaveOutData(Lib, doc, copier, pages) {
+    const { PDFName, PDFDict } = Lib;
+    leaveOut(Lib, copier, doc.context.trailerInfo.Root);
+    leaveOut(Lib, copier, doc.catalog.get(PDFName.of("StructTreeRoot")));
+    for (const page of pages) {
+      for (const value of itemsOn(page)) {
+        const item = doc.context.lookup(value);
+        if (!(item instanceof PDFDict)) continue;
+        leaveOutTags(Lib, copier, item);
+        if (item.lookup(PDFName.of("Subtype")) !== PDFName.of("Widget") || !isSignature(Lib, item)) continue;
+        for (const holder of [item, item.lookup(PDFName.of("Parent"))]) {
+          if (holder instanceof PDFDict) leaveOut(Lib, copier, holder.get(PDFName.of("V")));
+        }
+      }
+    }
+  }
+
+  // A link or bookmark can point to a tag as well as to a page.
+  function leaveOutTags(Lib, copier, holder) {
+    const action = holder.lookup(Lib.PDFName.of("A"));
+    if (action instanceof Lib.PDFDict) leaveOut(Lib, copier, action.get(Lib.PDFName.of("SD")));
+  }
+
+  // The pages that weren't chosen, and the links, comments and form fields on them.
+  function leaveOutPages(Lib, doc, copier, pages) {
+    const { PDFName, PDFDict, PDFArray } = Lib;
+    const kept = new Set(pages.map(function (page) { return page.ref; }));
+    for (const page of pages) {
+      for (let item of itemsOn(page)) {
+        // A form field can have parts on several pages. Keep what is above the part we need.
+        while (item && !kept.has(item)) {
+          kept.add(item);
+          const field = doc.context.lookup(item);
+          item = field instanceof PDFDict && field.get(PDFName.of("Parent"));
+        }
+      }
+    }
+    const check = function (thing) { if (!kept.has(thing)) leaveOut(Lib, copier, thing); };
+
+    for (const page of doc.getPages()) {
+      check(page.ref);
+      if (!kept.has(page.ref)) itemsOn(page).forEach(check);
+    }
+
+    const seen = new Set();
+    const checkFields = function (fields) {
+      if (!(fields instanceof PDFArray) || seen.has(fields)) return;
+      seen.add(fields);
+      fields.asArray().forEach(function (value) {
+        check(value);
+        const field = doc.context.lookup(value);
+        if (field instanceof PDFDict) checkFields(field.lookup(PDFName.of("Kids")));
+      });
+    };
+    const form = doc.catalog.lookup(PDFName.of("AcroForm"));
+    if (form instanceof PDFDict) checkFields(form.lookup(PDFName.of("Fields")));
+  }
+
+  // ---- Fonts and images ----
+
+  // Many programs give all pages one shared list of fonts and images. Copied as it is, a PDF
+  // of one page would still hold the images of all pages: a large file, and not what someone
+  // expects who shares only that page. So each page gets its own list, of what it uses.
+  function trimPage(Lib, page, copier) {
+    const { PDFName, PDFDict, PDFArray } = Lib;
+    const trimmed = page.clone();
+    // These lead to other pages: the order to read articles in, and the parts of a print job.
+    for (const key of ["B", "DPart"]) trimmed.delete(PDFName.of(key));
+
+    const name = PDFName.of("Resources");
+    const resources = page.context.lookup(page.getInheritableAttribute(name));
+    const contents = page.lookup(PDFName.of("Contents"));
+    const streams = contents instanceof PDFArray
+      ? contents.asArray().map(function (part) { return page.context.lookup(part); })
+      : [contents];
+    if (resources instanceof PDFDict) {
+      trimmed.set(name, trimResources(Lib, copier, resources, streams.filter(Boolean)));
+    }
+    return trimmed;
+  }
+
+  // Gives the resources without what the streams (drawing instructions) don't mention. When in
+  // doubt, everything stays.
+  function trimResources(Lib, copier, resources, streams) {
+    const { PDFName, PDFDict, PDFStream } = Lib;
+    const own = PDFName.of("Resources");
+    const groups = resources.entries().map(function ([kind]) { return [kind, resources.lookup(kind)]; })
+      .filter(function (pair) { return pair[1] instanceof PDFDict; });
+
+    const used = new Set();
+    const waiting = streams.slice();
+    while (waiting.length) {
+      const names = namesIn(Lib, waiting.pop());
+      if (!names) return resources;
+      for (const name of names) {
+        if (used.has(name)) continue;
+        used.add(name);
+        for (const [, group] of groups) {
+          const thing = group.lookup(name);
+          // Drawings without their own list use this one.
+          if (thing instanceof PDFStream && !thing.dict.has(own) && isDrawing(thing.dict)) waiting.push(thing);
+          if (thing instanceof PDFDict && thing.has(PDFName.of("CharProcs")) && !thing.has(own)) return resources;
+        }
+      }
+    }
+    function isDrawing(dict) {
+      return dict.lookup(PDFName.of("Subtype")) === PDFName.of("Form") || dict.has(PDFName.of("PatternType"));
+    }
+
+    const trimmed = resources.clone();
+    for (const [kind, group] of groups) {
+      const less = group.clone();
+      for (const [name, value] of group.entries()) {
+        // Names such as DefaultRGB are used without being mentioned.
+        if (used.has(name) || name.decodeText().startsWith("Default")) trimDrawing(Lib, copier, value);
+        else less.delete(name);
+      }
+      trimmed.set(kind, less);
+    }
+    return trimmed;
+  }
+
+  // A drawing inside a page can have its own list, with the same trouble.
+  function trimDrawing(Lib, copier, ref) {
+    if (!(ref instanceof Lib.PDFRef) || copier.traversedObjects.has(ref)) return;
+    const name = Lib.PDFName.of("Resources");
+    const drawing = copier.src.lookup(ref);
+    const resources = drawing instanceof Lib.PDFStream && drawing.dict.lookup(name);
+    if (!(resources instanceof Lib.PDFDict)) return;
+    const newRef = copier.dest.nextRef();
+    copier.traversedObjects.set(ref, newRef); // first, because a drawing could contain itself
+    const trimmed = drawing.clone();
+    trimmed.dict.set(name, trimResources(Lib, copier, resources, [drawing]));
+    copier.dest.assign(newRef, copier.copy(trimmed));
+  }
+
+  // Every /Name in a stream, or null if it can't be read. It may find a few too many, in text
+  // or image data, which only means that something unused stays.
+  function namesIn(Lib, stream) {
+    if (!(stream instanceof Lib.PDFRawStream)) return null;
+    const names = new Set();
+    try {
+      const bytes = Lib.decodePDFRawStream(stream).decode();
+      let text = "";
+      for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      for (const [, name] of text.matchAll(/\/([^\0\t\n\f\r ()<>[\]{}\/%]+)/g)) names.add(Lib.PDFName.of(name));
+    } catch (error) {
+      return null;
+    }
+    return names;
   }
 
   // ---- Links ----
@@ -214,45 +405,75 @@
     };
   }
 
-  // Replaces named targets in "holder", a copied link or bookmark.
-  function fixTarget(Lib, holder, copier, findTarget) {
-    const { PDFName, PDFDict, PDFArray } = Lib;
+  // Makes the target of "holder", a copied link or bookmark, point to its new page. Gives
+  // false when it leads nowhere, for example to a page that was left out.
+  function fixTarget(Lib, holder, source) {
+    const { PDFName, PDFDict, PDFArray, PDFNumber } = Lib;
+    const { doc, copier, findTarget } = source;
+    let works = true;
     const fix = function (dict, key) {
-      const value = dict.lookup(key);
-      if (!value || value instanceof PDFArray) return;
-      const target = findTarget(value);
-      if (target) dict.set(key, copier.copy(target));
+      let target = dict.lookup(key);
+      if (!target) return;
+      if (!(target instanceof PDFArray)) {
+        const found = findTarget(target);
+        if (!found) { works = false; return; }
+        target = copier.copy(found);
+        dict.set(key, target);
+      }
+      if (!target.size()) return;
+      // Some programs write a page's position instead of the page itself. It may be another now.
+      const first = target.get(0);
+      const page = first instanceof PDFNumber && doc.getPages()[first.asNumber()];
+      if (page) target.set(0, copier.traversedObjects.get(page.ref));
+      if (target.get(0) === Lib.PDFNull) works = false;
     };
     fix(holder, PDFName.of("Dest"));
     const action = holder.lookup(PDFName.of("A"));
     if (action instanceof PDFDict && action.lookup(PDFName.of("S")) === PDFName.of("GoTo")) {
       fix(action, PDFName.of("D"));
     }
+    return works;
   }
 
   // "Annotations" are what lies on top of a page: links, comments, form fields, signatures.
-  function fixAnnotations(Lib, page, copier, findTarget) {
-    const { PDFName, PDFDict, PDFRef } = Lib;
+  function fixAnnotations(Lib, page, source) {
+    const { PDFName, PDFDict } = Lib;
     const annotations = page.Annots();
     if (!annotations) return;
-    for (let i = 0; i < annotations.size(); i++) {
+    for (let i = annotations.size() - 1; i >= 0; i--) {
       const item = annotations.lookup(i);
       if (!(item instanceof PDFDict)) continue;
-      fixTarget(Lib, item, copier, findTarget);
-
-      // A signature is only valid in the PDF that was signed. Keep how it looks, as a stamp,
-      // and drop the signature data.
-      if (item.lookup(PDFName.of("Subtype")) === PDFName.of("Widget") && isSignature(Lib, item)) {
-        const parent = item.lookup(PDFName.of("Parent"));
-        for (const holder of [item, parent]) {
-          if (!(holder instanceof PDFDict)) continue;
-          const data = holder.get(PDFName.of("V"));
-          if (data instanceof PDFRef) page.context.delete(data);
-          holder.delete(PDFName.of("V"));
+      const kind = item.lookup(PDFName.of("Subtype"));
+      if (!fixTarget(Lib, item, source)) {
+        if (kind === PDFName.of("Link")) {
+          annotations.remove(i);
+          continue;
         }
-        for (const key of ["FT", "T", "Ff", "Lock", "SV", "MK", "Parent"]) item.delete(PDFName.of(key));
-        item.set(PDFName.of("Subtype"), PDFName.of("Stamp"));
+        item.delete(PDFName.of("A"));
       }
+      if (kind !== PDFName.of("Widget")) continue;
+
+      // A signature is only valid in the PDF that was signed. Keep how it looks, as a stamp.
+      // Its data was left out already.
+      if (isSignature(Lib, item)) {
+        const parent = item.lookup(PDFName.of("Parent"));
+        if (parent instanceof PDFDict) parent.delete(PDFName.of("V"));
+        for (const key of ["V", "FT", "T", "Ff", "Lock", "SV", "MK", "Parent"]) item.delete(PDFName.of(key));
+        item.set(PDFName.of("Subtype"), PDFName.of("Stamp"));
+      } else {
+        dropEmptyKids(Lib, item);
+      }
+    }
+  }
+
+  // Parts of a form field that were on a page left out.
+  function dropEmptyKids(Lib, field) {
+    for (let depth = 0; field instanceof Lib.PDFDict && depth < 50; depth++) {
+      const kids = field.lookup(Lib.PDFName.of("Kids"));
+      if (kids instanceof Lib.PDFArray) {
+        for (let i = kids.size() - 1; i >= 0; i--) if (kids.get(i) === Lib.PDFNull) kids.remove(i);
+      }
+      field = field.lookup(Lib.PDFName.of("Parent"));
     }
   }
 
@@ -270,7 +491,9 @@
   // ---- Bookmarks ----
 
   // Gives a list of { item, kids, open }, where item is the new bookmark, not linked up yet.
-  function copyBookmarks(Lib, doc, copier, findTarget) {
+  // onlyUseful leaves out bookmarks that lead nowhere, unless there is a useful one below them.
+  function copyBookmarks(Lib, source, onlyUseful) {
+    const { doc, copier } = source;
     const { PDFName, PDFDict, PDFNumber } = Lib;
     const seen = new Set();
 
@@ -280,13 +503,16 @@
       while (old instanceof PDFDict && !seen.has(old)) {
         seen.add(old);
         const item = copier.dest.obj({});
+        leaveOutTags(Lib, copier, old);
         for (const key of ["Title", "Dest", "A", "C", "F"]) {
           const value = old.get(PDFName.of(key));
           if (value) item.set(PDFName.of(key), copier.copy(value));
         }
-        fixTarget(Lib, item, copier, findTarget);
+        if (!fixTarget(Lib, item, source)) for (const key of ["Dest", "A"]) item.delete(PDFName.of(key));
+        const kids = copyLevel(old);
         const count = old.lookup(PDFName.of("Count"));
-        level.push({ item, kids: copyLevel(old), open: count instanceof PDFNumber && count.asNumber() > 0 });
+        const useful = kids.length || item.has(PDFName.of("Dest")) || item.has(PDFName.of("A"));
+        if (useful || !onlyUseful) level.push({ item, kids, open: count instanceof PDFNumber && count.asNumber() > 0 });
         old = old.lookup(PDFName.of("Next"));
       }
       return level;
@@ -338,7 +564,9 @@
     const refs = [];
     for (let i = 0; i < fields.size(); i++) {
       const field = fields.lookup(i);
-      if (field instanceof PDFDict && !isSignature(Lib, field)) refs.push(copier.copy(fields.get(i)));
+      if (!(field instanceof PDFDict) || isSignature(Lib, field)) continue;
+      const copied = copier.copy(fields.get(i));
+      if (copied !== Lib.PDFNull) refs.push(copied); // else it was on a page left out
     }
     if (!refs.length) return null;
 
@@ -428,5 +656,16 @@
     }));
   }
 
-  window.PdfWork = { loadLibrary, openPdf, joinPdfs };
+  // ---------------------------------------------------------------------------
+  // 4. ZIP
+  // ---------------------------------------------------------------------------
+
+  // Puts files, given as [name, bytes], in one ZIP file and gives its bytes. PDFs are
+  // compressed inside already, so this doesn't try to make them smaller.
+  async function makeZip(files) {
+    const fflate = await load("lib/fflate.js", "fflate");
+    return fflate.zipSync(Object.fromEntries(files), { level: 0 });
+  }
+
+  window.PdfWork = { loadLibrary, openPdf, joinPdfs, takePages, makeZip };
 })();
