@@ -17,7 +17,8 @@ site.
 - Passwords: files locked with RC4 (40 and 128 bit), AES-128 and AES-256 all open.
 - Size: ten files of 30 MB (300 MB) merged in 1 second but used about 950 MB of memory. 15,000 pages took
   6 seconds, with the page frozen for up to 2 seconds.
-- Not tested: real phones, Safari, screen readers, keyboard use in Firefox. The Arabic wording is not
+- The maintainer merged two small PDFs of their own by hand, and the result was fine.
+- Not tested: real phones (planned from the live link, after the first push), Safari, screen readers, keyboard use in Firefox. The Arabic wording is not
   reviewed yet.
 
 **Next step:** Split (step 4 below).
