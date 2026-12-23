@@ -10,7 +10,7 @@
 
   // ---------------------------------------------------------------------------
   // 1. Text. Both languages must have the same keys (tests.js checks this).
-  //    The Arabic is a draft until the maintainer has reviewed it.
+  //    The Arabic is a draft until it has been reviewed.
   // ---------------------------------------------------------------------------
 
   const TEXT = {
