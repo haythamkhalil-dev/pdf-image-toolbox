@@ -28,8 +28,8 @@ that is still step 7.
   pages in the result.
 - Split and size: one page out of 150 MB took less than 0.1 seconds, and 100 pages as 100 PDFs 1 second. All
   of 15,000 pages took 8 seconds, with the page frozen for up to 0.3 seconds.
-- Not tested: Split on a phone, iPhone and Safari, screen readers, keyboard use in Firefox, much larger files on a phone. The
-  Arabic looked fine to the maintainer; the full wording review is still to do, before the first release.
+- Not tested: Split on a phone, iPhone and Safari, screen readers, keyboard use in Firefox, much larger files
+  on a phone. The Arabic looked fine to the maintainer; the full wording review is still to do, before the first release.
 
 **Next step:** the maintainer tries Split on the phone, then Images to PDF (step 5 below).
 
@@ -90,7 +90,8 @@ watermark, metadata remover.
 - **Split must leave nothing behind.** Many programs give all pages one shared list of images, and links or
   form fields can lead to any page, so a plain copy of one page can hide the whole file in it. `buildPdf()`
   marks what to leave out and gives each page its own list. The test "nothing of the other pages is left in
-  the file" checks it.
+  the file" checks it. Two exceptions, so don't promise more: the names of all layers stay, and a page whose
+  drawing instructions can't be read keeps its whole list, to be safe.
 - **ZIP:** `fflate` 0.8.4, loaded only when Split makes several PDFs.
 - When saving, pass `updateFieldAppearances: false`, or the library redraws form fields in a font
   without Arabic.
@@ -101,7 +102,8 @@ watermark, metadata remover.
 - **Structure:** one page, with a link per tool such as `#merge`. The PDF library loads when a tool
   first needs it, so the first screen stays fast. Beside the files all family projects have:
   `pdf-work.js` opens, joins and splits PDFs and has no interface code, each tool's screen has its own file
-  (`merge.js`, `split.js`), `shared.js` has what the screens have in common (sheets, file, password, messages), and `test-files/` holds small sample PDFs for the tests.
+  (`merge.js`, `split.js`), `shared.js` has what the screens have in common
+  (sheets, file, password, messages), and `test-files/` holds small sample PDFs for the tests.
 - **Arabic page numbers and watermarks** need care: the built-in PDF fonts have no Arabic, and a
   font alone doesn't join or order the letters. Drawing the text as an image is the simple way.
 - **Metadata remover:** the library writes its own metadata when saving, so check the saved file.

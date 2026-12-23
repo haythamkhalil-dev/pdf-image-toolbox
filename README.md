@@ -11,7 +11,7 @@ Everyday PDF jobs in your browser, with no upload and no account.
 - **Merge** several PDFs into one, in the order you choose. It keeps links, bookmarks and form fields, and
   opens locked PDFs if you know the password.
 - **Split** a PDF: type the pages to keep, such as `1-3, 5, 8-10`, and get one PDF, or one for each range in a
-  ZIP file. Nothing of the other pages stays hidden in the new file.
+  ZIP file. It also removes what the other pages would leave hidden in the new file, such as images.
 
 Planned next:
 
