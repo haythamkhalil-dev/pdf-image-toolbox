@@ -293,7 +293,8 @@ unless the page must fetch its own files.
 **Offline and install**
 
 - A small hand-written service worker, with no library. It saves all files in `FILES` and answers from that copy
-  first, so a page never gets a mix of two versions.
+  first, so a page opens with files of one version. One exception: a tab that is still open when another tab takes
+  the new version gets its PDF library from the new copy.
 - **After changing any file of the app, change `VERSION` in `sw.js`**, or people keep the old version. It's a
   fingerprint of the files: `tests.html` fails when it's wrong, and says what to write. The service worker checks it
   too, because GitHub Pages can give old files for some minutes after a push. Then it tries again on the next visit.
