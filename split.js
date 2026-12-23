@@ -77,12 +77,6 @@
   // 2. Names
   // ---------------------------------------------------------------------------
 
-  // "contract.pdf" gives "contract", without characters that a file name can't have everywhere.
-  function baseName(name) {
-    const base = name.replace(/\.pdf$/i, "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim();
-    return Array.from(base).slice(0, 80).join("") || "split";
-  }
-
   // "contract-pages-1-3_5.pdf"
   function nameForPages(base, ranges) {
     const pages = ranges.map(function ({ from, to }) { return from === to ? from : from + "-" + to; }).join("_");
@@ -97,7 +91,7 @@
   }
 
   // For tests.js. tests.html has no Split screen, so nothing starts there.
-  Object.assign(App, { readPages, withoutRepeats, nameForPages, nameInZip, baseName });
+  Object.assign(App, { readPages, withoutRepeats, nameForPages, nameInZip });
   if (!document.getElementById("split-form")) return;
 
   // ---------------------------------------------------------------------------
@@ -106,7 +100,7 @@
 
   const {
     make, planStrip, makeSheets, makeSheetRow, makeSkipped, makeUnknownSheet, newFile, openFile, tryPassword,
-    drawFile, sizeText, sayAgain, drawErrors, makeResult, drawResult, takeDrops,
+    drawFile, sizeText, baseName, sayAgain, drawErrors, makeResult, drawResult, takeDrops,
   } = App.shared;
 
   const section = document.querySelector('[data-tool="split"]');
@@ -312,7 +306,7 @@
     const started = Date.now();
     let paused = 0;
     try {
-      const base = baseName(file.name);
+      const base = baseName(file.name, "split");
       const made = [];
       for (let i = 0; i < pdfs.length; i++) {
         // Let the browser show how far it is. Only long work needs to count.

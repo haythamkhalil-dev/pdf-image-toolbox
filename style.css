@@ -159,7 +159,7 @@ h1 {
 h1:lang(ar) { line-height: 1.4; }
 .lead { margin: 4px 0 0; color: var(--muted); }
 
-.not-ready, .empty {
+.empty {
   margin: 24px 0 0;
   padding: 28px 20px;
   border: 2px dashed var(--edge);
@@ -223,7 +223,7 @@ input[type="password"], input[type="text"] {
 }
 input[aria-invalid="true"] { border: 2px solid var(--danger); }
 
-input[type="checkbox"] { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--accent); }
+:is(input[type="checkbox"], input[type="radio"]) { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--accent); }
 
 a { color: var(--accent); text-underline-offset: 4px; }
 
@@ -283,6 +283,12 @@ a { color: var(--accent); text-underline-offset: 4px; }
 }
 .strip.pointing .group:not(.pointed) .sheets { opacity: 0.3; }
 
+/* Images to PDF: every page as it will be, with its picture. Paper is white in dark mode too. */
+.strip.pictures { --sheet: 72px; }
+.pictures .sheets i { display: grid; place-items: center; min-width: 4px; background: #ffffff; }
+.pictures .sheets i.unknown { background: none; }
+.pictures canvas { display: block; }
+
 /* What the strip shows, in a sentence. */
 .sum { margin: 12px 0 0; }
 
@@ -318,6 +324,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
 }
 .dragged .grip { cursor: grabbing; }
 .number { min-width: 1.2em; color: var(--accent); font-size: 1.25rem; font-weight: 600; }
+.picture { flex: none; width: 44px; height: 44px; object-fit: contain; }
 .file-text { flex: 1 1 96px; min-width: 0; }
 .file-name { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .facts { color: var(--muted); font-size: 0.9375rem; }
@@ -371,7 +378,13 @@ a { color: var(--accent); text-underline-offset: 4px; }
 [dir="rtl"] .pages input[type="text"] { text-align: end; }
 .pages p { margin: 2px 0 0; }
 .hint { color: var(--muted); font-size: 0.9375rem; }
-.pages > .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-block-start: 8px; font-weight: 400; }
+.pages > .check, .options .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
+.pages > .check { margin-block-start: 8px; }
+
+/* ---- Images to PDF: the page size, under the pages it changes ---- */
+
+.options { display: flex; flex-wrap: wrap; column-gap: 24px; margin: 12px 0 0; padding: 0; border: 0; }
+.options legend { padding: 0; font-weight: 600; }
 
 /* ---- Messages ---- */
 
@@ -393,5 +406,7 @@ footer { padding-block: 16px 24px; color: var(--muted); font-size: 0.9375rem; }
   main { padding-block: 40px 56px; }
   h1 { font-size: 2.5rem; }
   .strip { --sheet: 50px; margin-block-start: 32px; }
+  .strip.pictures { --sheet: 128px; }
   .files:not(.single) :is(.lock, .notes) { padding-inline-start: 60px; } /* in line with the file name */
+  .files:not(.single) .picture ~ .notes { padding-inline-start: 116px; }
 }

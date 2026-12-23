@@ -33,7 +33,7 @@
       <h1 tabindex="-1" data-i18n="mergeTitle">Merge PDFs</h1>
       <p class="lead" data-i18n="mergeLead">Join several PDFs into one. Your files stay on this device.</p>
 
-      <!-- merge.js fills these in. First the result, page by page, then the files. -->
+      <!-- merge.js and file-list.js fill these in. First the result, page by page, then the files. -->
       <div class="empty" id="merge-empty">
         <p data-i18n="mergeEmpty">No files yet. Add two or more PDFs, then put them in order.</p>
         <p class="drop-hint" data-i18n="mergeDrop">You can also drop them here.</p>
@@ -82,8 +82,30 @@
     </section>
     <section data-tool="images" hidden>
       <h1 tabindex="-1" data-i18n="imagesTitle">Images to PDF</h1>
-      <p class="lead" data-i18n="imagesLead">Turn JPG and PNG images into one PDF, one image per page.</p>
-      <p class="not-ready" data-i18n="notReady">This tool isn't built yet.</p>
+      <p class="lead" data-i18n="imagesLead">Turn JPG and PNG images into one PDF, one image per page. Your images stay on this device.</p>
+
+      <!-- images.js and file-list.js fill these in. First the result, page by page, then the images. -->
+      <div class="empty" id="images-empty">
+        <p data-i18n="imagesEmpty">No images yet. Add JPG or PNG images, and each one becomes a page.</p>
+        <p class="drop-hint" data-i18n="mergeDrop">You can also drop them here.</p>
+      </div>
+      <ul class="strip pictures" id="images-strip" aria-label="Pages of the new PDF" data-i18n-label="imagesStrip" hidden></ul>
+      <fieldset class="options" id="images-options" hidden>
+        <legend data-i18n="pageSize">Page size</legend>
+        <label class="check"><input type="radio" name="page-size" value="a4" checked> <span>A4</span></label>
+        <label class="check"><input type="radio" name="page-size" value="letter"> <span>Letter</span></label>
+        <label class="check"><input type="radio" name="page-size" value="image"> <span data-i18n="sizeOfImage">Same shape as the image</span></label>
+      </fieldset>
+      <ol class="files" id="images-files" aria-label="Images, in order" data-i18n-label="imagesList" hidden></ol>
+      <ul class="problems" id="images-problems" role="alert"></ul>
+      <div class="actions">
+        <button type="button" class="button main" id="images-go" data-i18n="imagesGo" hidden>Make PDF and download</button>
+        <button type="button" class="button" id="images-add" data-i18n="addImages">Add images</button>
+        <button type="button" class="button quiet" id="images-clear" data-i18n="removeAll" hidden>Remove all</button>
+        <input type="file" id="images-input" accept="image/jpeg,image/png" multiple hidden>
+      </div>
+      <p class="status" id="images-status" role="status"></p>
+      <p class="only-heard" id="images-said" role="status"></p>
     </section>
   </main>
 
@@ -91,8 +113,11 @@
 
   <script src="app.js"></script>
   <script src="pdf-work.js"></script>
+  <script src="image-work.js"></script>
   <script src="shared.js"></script>
+  <script src="file-list.js"></script>
   <script src="merge.js"></script>
   <script src="split.js"></script>
+  <script src="images.js"></script>
 </body>
 </html>

@@ -80,7 +80,8 @@
 
   // A file on a screen: { name, size, bytes, state, doc, pages, notes, wrong, about }. The state
   // is "opening", "locked" or "ready". "about" holds the elements that show the file: its name
-  // and facts, the password form and the notes. unlock() is called when a password is sent.
+  // and facts, the notes and, for tools that open PDFs, the password form. unlock() is called
+  // when a password is sent.
   function newFile(source, unlock) {
     const file = { name: source.name, size: source.size, state: "opening", pages: [], notes: [], wrong: false };
     const text = make("div", "file-text");
@@ -88,7 +89,7 @@
     name.dir = "auto";
     const facts = make("div", "facts");
     text.append(make("div", "file-name", name), facts);
-    file.about = { text, facts, lock: makeLock(unlock), notes: make("ul", "notes") };
+    file.about = { text, facts, lock: unlock && makeLock(unlock), notes: make("ul", "notes") };
     return file;
   }
 
@@ -162,19 +163,29 @@
       : say("sizeMB", { size: mb.toFixed(1) });
   }
 
+  // "contract.pdf" gives "contract", without characters that a file name can't have everywhere.
+  // "other" is for when nothing is left.
+  function baseName(name, other) {
+    const base = name.replace(/\.(pdf|png|jpe?g)$/i, "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim();
+    return Array.from(base).slice(0, 80).join("") || other;
+  }
+
   // Fills in the elements in file.about.
   function drawFile(file) {
     const { facts, lock, notes } = file.about;
-    const pages = file.state === "opening" ? say("opening") : file.state === "ready" && say("pages", { n: file.pages.length });
+    // An image has no pages to count.
+    const pages = file.state === "opening" ? say("opening") : file.pages.length && say("pages", { n: file.pages.length });
     facts.textContent = pages ? say("fileFacts", { pages: pages, size: sizeText(file.size) }) : sizeText(file.size);
 
-    const get = function (selector) { return lock.querySelector(selector); };
-    lock.hidden = file.state !== "locked";
-    get(".lock-about").textContent = say("lockedFile");
-    get(".lock-label").textContent = say("password");
-    get(".button").textContent = say("unlock");
-    get(".wrong").textContent = file.wrong ? say("wrongPassword") : "";
-    get("input").setAttribute("aria-invalid", String(file.wrong));
+    if (lock) {
+      const get = function (selector) { return lock.querySelector(selector); };
+      lock.hidden = file.state !== "locked";
+      get(".lock-about").textContent = say("lockedFile");
+      get(".lock-label").textContent = say("password");
+      get(".button").textContent = say("unlock");
+      get(".wrong").textContent = file.wrong ? say("wrongPassword") : "";
+      get("input").setAttribute("aria-invalid", String(file.wrong));
+    }
 
     notes.replaceChildren(...file.notes.map(function (note) {
       return make("li", "", say("note" + note[0].toUpperCase() + note.slice(1)));
@@ -199,10 +210,11 @@
     list.replaceChildren(...messages.map(function (message) { return make("li", "", message); }));
   }
 
-  // A finished file, ready to download: { url, name, size }.
+  // A finished file, ready to download: { url, name, size }. "bytes" can also be a Blob.
   function makeResult(bytes, name) {
     const type = name.endsWith(".zip") ? "application/zip" : "application/pdf";
-    return { url: URL.createObjectURL(new Blob([bytes], { type })), name: name, size: bytes.length };
+    const file = new Blob([bytes], { type });
+    return { url: URL.createObjectURL(file), name: name, size: file.size };
   }
 
   // Shows a text with the download link after it.
@@ -236,7 +248,7 @@
 
   App.shared = {
     make, planStrip, makeSheets, makeSheetRow, makeSkipped, makeUnknownSheet,
-    newFile, openFile, tryPassword, drawFile, sizeText,
+    newFile, openFile, tryPassword, drawFile, sizeText, baseName,
     sayAgain, drawErrors, makeResult, drawResult, takeDrops,
   };
 })();

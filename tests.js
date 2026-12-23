@@ -35,7 +35,7 @@
   }
   function closeApp(app) { app.frameElement.remove(); }
 
-  // The sample PDFs in test-files/. The password of locked.pdf is "abc".
+  // The samples in test-files/. The password of locked.pdf is "abc".
   async function sample(name) {
     const response = await fetch("test-files/" + name);
     if (!response.ok) throw new Error(name + ": " + response.status);
@@ -480,7 +480,138 @@
     equal([name("1-3, 5"), name("5"), name("1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18")],
       ["a-pages-1-3_5.pdf", "a-page-5.pdf", "a-pages.pdf"]);
     equal(App.nameInZip("a", readFor24("5").ranges, 1, 12), "02-a-page-5.pdf");
-    equal([App.baseName("my/file: 1.PDF"), App.baseName(".pdf"), App.baseName("عقد.pdf")], ["my_file_ 1", "split", "عقد"]);
+    const base = App.shared.baseName;
+    equal([base("my/file: 1.PDF"), base(".pdf", "split"), base("عقد.pdf"), base("IMG_1.jpeg")], ["my_file_ 1", "split", "عقد", "IMG_1"]);
+  });
+
+  group("Reading images");
+
+  const Images = window.ImageWork;
+
+  async function openSample(name) { return Images.openImage(new Uint8Array(await sample(name))); }
+  async function packed(bytes, Stream) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new Stream("deflate"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  // Makes a PNG from its pixels, given as rows of bytes. "more" is for other chunks: { tRNS: [0] }.
+  async function makePng(width, depth, type, rows, more) {
+    const four = function (n) { return [n >> 24 & 255, n >> 16 & 255, n >> 8 & 255, n & 255]; };
+    const chunk = function (name, data) {
+      return [...four(data.length), ...new TextEncoder().encode(name), ...data, 0, 0, 0, 0]; // nobody checks the sum here
+    };
+    const raw = new Uint8Array(rows.flatMap(function (row) { return [0, ...row]; }));
+    return new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 13, 10, 0x1a, 10, ...chunk("IHDR", [...four(width), ...four(rows.length), depth, type, 0, 0, 0]),
+      ...Object.entries(more || {}).flatMap(function (pair) { return chunk(...pair); }),
+      ...chunk("IDAT", await packed(raw, CompressionStream)), ...chunk("IEND", []),
+    ]);
+  }
+  // The pixels of an image that is ready for a PDF, as rows of bytes.
+  async function pixelsOf(image) {
+    const step = image.color === "Gray" || image.palette ? 1 : 3;
+    const full = image.width * step + 1;
+    const rows = Images.unfilter(await packed(image.data, DecompressionStream), full - 1, step);
+    return Array.from({ length: image.height }, function (_, y) { return Array.from(rows.subarray(y * full + 1, (y + 1) * full)); });
+  }
+
+  test("a photo keeps its picture, colors and orientation, but nothing hidden around it", async function () {
+    const image = await openSample("photo.jpg");
+    equal([image.width, image.height, image.turns, image.mirrored, image.color], [32, 24, 1, false, "RGB"]);
+    equal(new TextDecoder().decode(image.profile.subarray(16, 19)), "RGB");
+    const before = new TextDecoder("latin1").decode(await sample("photo.jpg"));
+    const after = new TextDecoder("latin1").decode(await image.data.arrayBuffer());
+    const hidden = ["Exif", "SecretCamera", "SecretComment", "SecretVideo", "JFIF"];
+    equal(hidden.filter(function (text) { return before.includes(text); }), hidden);
+    equal(hidden.filter(function (text) { return after.includes(text); }), []);
+  });
+  test("a photo that was cut short is noticed", async function () {
+    const bytes = new Uint8Array(await sample("photo.jpg"));
+    const end = bytes.lastIndexOf(0xd9) - 1;
+    equal([(await openSample("photo.jpg")).incomplete, (await Images.openImage(bytes.slice(0, end - 20))).incomplete], [false, true]);
+  });
+  test("a simple PNG goes in as it is", async function () {
+    const rows = [[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]];
+    const image = await Images.openImage(await makePng(2, 8, 2, rows));
+    equal([image.color, image.bits, await pixelsOf(image)], ["RGB", 8, rows]);
+    const few = await Images.openImage(await makePng(2, 1, 3, [[0b01000000]], { PLTE: [0, 0, 0, 255, 0, 0] }));
+    equal([few.bits, Array.from(few.palette)], [1, [0, 0, 0, 255, 0, 0]]);
+  });
+  test("alpha that isn't used is dropped, and 16 bits become 8", async function () {
+    const image = await Images.openImage(await makePng(2, 8, 6, [[1, 2, 3, 255, 4, 5, 6, 255]]));
+    equal(await pixelsOf(image), [[1, 2, 3, 4, 5, 6]]);
+    const deep = await Images.openImage(await makePng(2, 16, 0, [[1, 200, 2, 200]]));
+    equal([deep.bits, await pixelsOf(deep)], [8, [[1, 2]]]);
+  });
+  test("see-through pixels are put on white, and what they hide is gone", async function () {
+    const color = await Images.openImage(await makePng(3, 8, 6, [[10, 20, 30, 0, 10, 20, 30, 255, 0, 55, 255, 51]]));
+    equal(await pixelsOf(color), [[255, 255, 255, 10, 20, 30, 204, 215, 255]]);
+    const gray = await Images.openImage(await makePng(2, 8, 4, [[0, 51, 7, 255]]));
+    equal(await pixelsOf(gray), [[204, 7]]);
+    const palette = await Images.openImage(await makePng(4, 2, 3, [[0b00011011]], { PLTE: [9, 9, 9, 0, 0, 0, 5, 6, 7, 8, 8, 8], tRNS: [0, 51] }));
+    equal([palette.palette, await pixelsOf(palette)], [undefined, [[255, 255, 255, 204, 204, 204, 5, 6, 7, 8, 8, 8]]]);
+    const oneColor = await Images.openImage(await makePng(2, 8, 2, [[1, 2, 3, 1, 2, 4]], { tRNS: [0, 1, 0, 2, 0, 3] }));
+    equal(await pixelsOf(oneColor), [[255, 255, 255, 1, 2, 4]]);
+  });
+  test("an interlaced PNG gives the right pixels", async function () {
+    const wanted = Array.from({ length: 11 }, function (_, y) {
+      return Array.from({ length: 9 }, function (_, x) { return [x * 20, y * 20, 100]; }).flat();
+    });
+    equal(await pixelsOf(await openSample("interlaced.png")), wanted);
+  });
+  test("other files are told apart, whatever their name says", async function () {
+    const codeFor = async function (start) {
+      const bytes = new Uint8Array(40);
+      bytes.set(Array.from(start, function (letter) { return letter.charCodeAt(0); }));
+      try { await Images.openImage(bytes); } catch (error) { return error.kind || error.code; }
+    };
+    const starts = ["RIFF1234WEBP", "\0\0\0\x18ftypheic", "\0\0\0\x18ftypavif", "GIF89a", "BM", "II*\0", "%PDF-1.7", "", "\xff\xd8\xff\xe0", "\x89PNG\r\n\x1a\n"];
+    const codes = [];
+    for (const start of starts) codes.push(await codeFor(start));
+    equal(codes, ["WebP", "HEIC", "AVIF", "GIF", "BMP", "TIFF", "notImage", "notImage", "damaged", "damaged"]);
+  });
+
+  group("Making a PDF of images");
+
+  const round = function (place) { return Object.values(place).map(Math.round); };
+
+  test("the picture is as large as the page allows, and wide ones get a wide page", function () {
+    const photo = { width: 4000, height: 3000, turns: 0 };
+    equal(round(Images.placeImage(photo, "a4")), [842, 595, 794, 595]);
+    equal(round(Images.placeImage({ ...photo, turns: 3 }, "a4")), [595, 842, 595, 794]);
+    equal(round(Images.placeImage(photo, "letter")), [792, 612, 792, 594]);
+  });
+  test("a small picture isn't blown up", function () {
+    equal(round(Images.placeImage({ width: 200, height: 100, turns: 0 }, "a4")), [842, 595, 200, 100]);
+  });
+  test("a page can have the shape of its picture, also for very long ones", function () {
+    const place = function (width, height) { return round(Images.placeImage({ width, height, turns: 0 }, "image")); };
+    equal([place(3000, 4000), place(200, 100), place(1080, 10800), place(100, 90000), place(1, 1)],
+      [[595, 794, 595, 794], [200, 100, 200, 100], [595, 5953, 595, 5953], [16, 14400, 16, 14400], [3, 3, 1, 1]]);
+  });
+  test("the PDF has one page for each image, in order, and says nothing about its maker", async function () {
+    const images = [await openSample("photo.jpg"), await openSample("interlaced.png"), await openSample("photo.jpg")];
+    const bytes = await Images.makeImagePdf(images, "image").arrayBuffer();
+    const { doc, pages, notes } = await Work.openPdf(bytes);
+    equal([pages, notes], [[{ width: 24, height: 32 }, { width: 9, height: 11 }, { width: 24, height: 32 }], []]);
+    equal([doc.context.trailerInfo.Info === undefined, doc.catalog.has(window.PDFLib.PDFName.of("Metadata"))], [true, false]);
+    const text = new TextDecoder("latin1").decode(bytes);
+    equal([text.includes("/DCTDecode"), text.includes("/ICCBased"), text.includes("Secret")], [true, true, false]);
+  });
+  test("pictures are turned and mirrored the way their orientation says", async function () {
+    // Where the stored top left and top right corners must come out, for the orientations 1 to 8.
+    const image = await openSample("photo.jpg");
+    const corners = [];
+    for (const [turns, mirrored] of [[0, false], [0, true], [2, false], [2, true], [3, true], [1, false], [1, true], [3, false]]) {
+      const pdf = await Images.makeImagePdf([{ ...image, turns, mirrored }], "image").text();
+      const [a, b, c, d, e, f] = pdf.match(/q ([-\d. ]+) cm/)[1].split(" ").map(Number);
+      const height = Number(pdf.match(/MediaBox \[0 0 \S+ (\S+)\]/)[1]);
+      const at = function (x, y) {
+        return (d * y + b * x + f === height ? "top" : "bottom") + (a * x + c * y + e === 0 ? "Left" : "Right");
+      };
+      corners.push(at(0, 1) + " " + at(1, 1));
+    }
+    equal(corners, ["topLeft topRight", "topRight topLeft", "bottomRight bottomLeft", "bottomLeft bottomRight",
+      "topLeft bottomLeft", "topRight bottomRight", "bottomRight topRight", "bottomLeft topLeft"]);
   });
 
   group("The page strip");
@@ -782,11 +913,120 @@
     }
   });
 
+  group("The Images screen");
+
+  // A real image of this size, as the bytes of a PNG.
+  async function picture(width, height) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext("2d").fillRect(0, 0, width / 2, height / 2);
+    return (await new Promise(function (done) { canvas.toBlob(done); })).arrayBuffer();
+  }
+  // The shape of every page in the strip: "wide", "tall" or "square".
+  function shapes(page) {
+    return page.all(".sheets i").map(function (sheet) {
+      const shape = sheet.style.getPropertyValue("--w") - sheet.style.getPropertyValue("--h");
+      return shape > 0 ? "wide" : shape < 0 ? "tall" : "square";
+    });
+  }
+  function chooseSize(page, size) { page.find('#images-options input[value="' + size + '"]').click(); }
+  async function madePdf(page) {
+    page.find("#images-go").click();
+    await until("the result", function () { return page.find("#images-status a"); });
+    const link = page.find("#images-status a");
+    const { pages } = await Work.openPdf(await (await fetch(link.href)).arrayBuffer());
+    return { name: link.download, pages: pages.map(function (p) { return Math.round(p.width) + "x" + Math.round(p.height); }) };
+  }
+
+  test("it starts with one button, and one image is enough", async function () {
+    const page = await openTool("images");
+    const shown = function () { return page.texts(".actions .button:not([hidden])"); };
+    try {
+      equal([shown(), page.find("#images-empty").hidden, page.find("#images-options").hidden], [["Add images"], false, true]);
+      await page.add(["a.png", await picture(40, 30)]);
+      equal([shown(), page.find("#images-empty").hidden, page.find("#images-options").hidden], [["Make PDF and download", "Add images"], true, false]);
+      await page.add(["photo.jpg", await sample("photo.jpg")]);
+      equal([shown(), page.texts(".caption"), shapes(page)], [["Make PDF and download", "Add images", "Remove all"], ["1", "2"], ["wide", "tall"]]);
+    } finally { page.close(); }
+  });
+  test("the PDF has the pages in the shown order, and is named after a single image", async function () {
+    const page = await openTool("images");
+    try {
+      await page.add(["my photo.JPG", await sample("photo.jpg")]);
+      equal(await madePdf(page), { name: "my photo.pdf", pages: ["595x842"] });
+      await page.add(["b.png", await picture(40, 30)], ["c.png", await picture(50, 50)]);
+      equal(page.find("#images-status a"), null); // out of date
+      page.all(".file")[2].querySelector(".up").click();
+      chooseSize(page, "image");
+      equal(await madePdf(page), { name: "images.pdf", pages: ["24x32", "50x50", "40x30"] });
+      page.all(".file")[0].querySelector(".remove").click();
+      chooseSize(page, "letter");
+      equal(await madePdf(page), { name: "images.pdf", pages: ["612x792", "792x612"] });
+    } finally { page.close(); }
+  });
+  test("an image can be rotated, and the strip and the PDF follow", async function () {
+    const page = await openTool("images");
+    try {
+      await page.add(["a.png", await picture(40, 30)], ["b.png", await picture(40, 30)]);
+      const button = page.all(".file")[1].querySelector(".rotate");
+      button.focus();
+      button.click();
+      equal([shapes(page), page.doc.activeElement === button, page.texts("#images-said")], [["wide", "tall"], true, ["b.png is rotated."]]);
+      chooseSize(page, "image");
+      equal((await madePdf(page)).pages, ["40x30", "30x40"]);
+      button.click();
+      equal([page.find("#images-status a"), shapes(page)], [null, ["wide", "wide"]]);
+    } finally { page.close(); }
+  });
+  test("files that can't be used are left out, with the reason", async function () {
+    const page = await openTool("images");
+    try {
+      const heic = new Uint8Array(40);
+      heic.set(new TextEncoder().encode("\0\0\0\x18ftypheic"));
+      await page.add(["IMG_1.HEIC", heic], ["a.pdf", await makePdf([[9, 9]])], ["cut.png", (await picture(40, 30)).slice(0, 60)], ["ok.png", await picture(40, 30)]);
+      equal([page.texts(".file-name"), page.texts("#images-problems li")], [["ok.png"], [
+        "IMG_1.HEIC wasn't added, because it's a HEIC image. Save it as JPG or PNG first.",
+        "a.pdf wasn't added, because it isn't a JPG or PNG image.",
+        "cut.png wasn't added, because it's damaged. Try to get a new copy of it.",
+      ]]);
+    } finally { page.close(); }
+  });
+  test("with many images the strip shows the first ones and the last", async function () {
+    const page = await openTool("images");
+    try {
+      const one = await picture(30, 40);
+      await page.add(...Array.from({ length: 25 }, function (_, i) { return [i + 1 + ".png", one]; }));
+      equal([page.all(".group").length, page.texts(".skipped"), page.texts(".caption").slice(-3)], [12, ["+14"], ["10", "pages 11–24", "25"]]);
+      page.all(".file")[24].querySelector(".remove").click();
+      equal([page.texts(".skipped"), page.texts(".caption").slice(-1)], [["+13"], ["24"]]);
+    } finally { page.close(); }
+  });
+  test("the images stay when the language changes, and nothing is wider than 320 px", async function () {
+    const page = await openTool("images");
+    const before = (function () { try { return localStorage.getItem(App.LANG_KEY); } catch (e) { return null; } })();
+    try {
+      page.app.frameElement.style.width = "322px";
+      await page.add(["a_very_long_file_name_without_any_spaces_in_it_at_all.png", await picture(400, 30)], ["صورة.jpg", await sample("photo.jpg")]);
+      chooseSize(page, "image");
+      const root = page.doc.documentElement;
+      for (const _ of [1, 2]) {
+        equal([root.scrollWidth <= root.clientWidth, page.all(".file").length, page.all("canvas").length], [true, 2, 4]);
+        page.find("#lang-switch").click();
+      }
+      page.find("#lang-switch").click();
+      equal(page.texts("#images-go"), ["إنشاء ملف PDF وتنزيله"]);
+    } finally {
+      page.close();
+      try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}
+    }
+  });
+
   group("House rules");
 
   test("no address of another site in the app's files", async function () {
     const found = [];
-    for (const file of ["index.html", "style.css", "app.js", "pdf-work.js", "shared.js", "merge.js", "split.js"]) {
+    for (const file of ["index.html", "style.css", "app.js", "pdf-work.js", "image-work.js", "shared.js", "file-list.js", "merge.js", "split.js", "images.js"]) {
       for (const url of (await read(file)).match(/(https?:)?\/\/[a-z0-9-]+\.[a-z]+/gi) || []) found.push(file + ": " + url);
     }
     equal(found, []);

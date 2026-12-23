@@ -1,6 +1,6 @@
 // PDF Toolbox: the page shell. Everything runs in the browser.
 // Each tool has its own file, such as merge.js, and shared.js has what they have in common.
-// The work on the PDFs is in pdf-work.js.
+// The work itself is in pdf-work.js and image-work.js.
 //
 // 1. Text      every word of the interface, in English and Arabic
 // 2. Language  choosing, saving and showing it
@@ -98,8 +98,21 @@
       pdfs: { one: "1 PDF", other: "{n} PDFs" },
       zipReady: "Your ZIP file is ready: {pdfs}, {size}.",
       imagesTitle: "Images to PDF",
-      imagesLead: "Turn JPG and PNG images into one PDF, one image per page.",
-      notReady: "This tool isn't built yet.",
+      imagesLead: "Turn JPG and PNG images into one PDF, one image per page. Your images stay on this device.",
+      imagesEmpty: "No images yet. Add JPG or PNG images, and each one becomes a page.",
+      imagesStrip: "Pages of the new PDF",
+      imagesList: "Images, in order",
+      addImages: "Add images",
+      imagesGo: "Make PDF and download",
+      pageSize: "Page size",
+      sizeOfImage: "Same shape as the image",
+      rotate: "Rotate {name} to the right",
+      rotated: "{name} is rotated.",
+      makingPdf: "Making the PDF\u2026",
+      noteCut: "This image is damaged. Part of it may be missing.",
+      errorNotImage: "{name} wasn't added, because it isn't a JPG or PNG image.",
+      errorOtherImage: "{name} wasn't added, because it's a {kind} image. Save it as JPG or PNG first.",
+      errorImages: "The PDF couldn't be made. The images may be too large for this device. Try fewer at a time.",
       footer: "No sign-up, no tracking, no ads.",
     },
     ar: {
@@ -184,8 +197,21 @@
       pdfs: { one: "ملف PDF واحد", two: "ملفا PDF", few: "{n} ملفات PDF", many: "{n} ملف PDF", other: "{n} ملف PDF" },
       zipReady: "ملف ZIP جاهز: {pdfs}، {size}.",
       imagesTitle: "تحويل الصور إلى PDF",
-      imagesLead: "حوّل صور JPG وPNG إلى ملف PDF واحد، صورة في كل صفحة.",
-      notReady: "هذه الأداة غير جاهزة بعد.",
+      imagesLead: "حوّل صور JPG وPNG إلى ملف PDF واحد، صورة في كل صفحة. تبقى صورك على هذا الجهاز.",
+      imagesEmpty: "لا توجد صور بعد. أضف صور JPG أو PNG، وستصبح كل صورة صفحة.",
+      imagesStrip: "صفحات الملف الجديد",
+      imagesList: "الصور بالترتيب",
+      addImages: "إضافة صور",
+      imagesGo: "إنشاء ملف PDF وتنزيله",
+      pageSize: "حجم الصفحة",
+      sizeOfImage: "بنفس شكل الصورة",
+      rotate: "تدوير {name} إلى اليمين",
+      rotated: "تم تدوير {name}.",
+      makingPdf: "جارٍ إنشاء الملف\u2026",
+      noteCut: "هذه الصورة تالفة. قد يكون جزء منها مفقودًا.",
+      errorNotImage: "لم يُضف {name} لأنه ليس صورة JPG أو PNG.",
+      errorOtherImage: "لم يُضف {name} لأنه صورة {kind}. احفظه أولًا بصيغة JPG أو PNG.",
+      errorImages: "تعذّر إنشاء الملف. ربما حجم الصور أكبر مما يحتمله هذا الجهاز. جرّب عددًا أقل من الصور.",
       footer: "بلا تسجيل، ولا تتبّع، ولا إعلانات.",
     },
   };
