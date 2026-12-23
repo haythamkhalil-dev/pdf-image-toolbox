@@ -4,18 +4,23 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-23: the page shell exists, no tool works yet.** The shell has the header, tool links, language
-switch, light and dark mode, and the test page. Each tool's screen says it isn't built yet. There is no
-live site.
+**2026-12-23: Merge works.** Split and Images to PDF still say they aren't built yet. There is no live
+site.
 
 **Tested on 2026-12-23** on a Linux laptop, in Brave (Chromium 159) and Firefox 162:
 
-- All 16 tests in `tests.html` pass.
-- The page works when `index.html` is opened from the folder, fonts and language switch included.
-- By keyboard, the header can be reached with a visible outline, and Enter switches the language.
-- Not tested: real phones, Safari, screen readers. The Arabic wording is not reviewed yet.
+- All 39 tests in `tests.html` pass in both.
+- Merge works in both when `index.html` is opened from the folder.
+- In Brave only: keyboard only, dragging with mouse and touch, dropping files, 320 px and 200% zoom.
+- Merged pages looked exactly like the originals when 167 pages from 12 sample files were compared as
+  images. Links, bookmarks, form fields and hidden layers were checked too.
+- Passwords: files locked with RC4 (40 and 128 bit), AES-128 and AES-256 all open.
+- Size: ten files of 30 MB (300 MB) merged in 1 second but used about 950 MB of memory. 15,000 pages took
+  6 seconds, with the page frozen for up to 2 seconds.
+- Not tested: real phones, Safari, screen readers, keyboard use in Firefox. The Arabic wording is not
+  reviewed yet.
 
-**Next step:** Merge (step 3 below).
+**Next step:** Split (step 4 below).
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -40,10 +45,12 @@ watermark, metadata remover.
 
 **Limits to expect** (check each one while building, and tell the user in plain words):
 
-- Files are held in memory, so very large PDFs may fail, especially on phones.
-- Password-protected PDFs need the password. At minimum, detect them and say so.
-- Changing a signed PDF breaks its digital signature.
-- Merging may lose bookmarks, and may break form fields and links between pages.
+- Files are held in memory, about three times their size, so very large PDFs may fail, especially on phones.
+- Password-protected PDFs need the password. Merge asks for it, and the result has no password.
+- Changing a signed PDF breaks its digital signature. Merge says so, and keeps only the signature's look.
+- Merge keeps bookmarks, links between pages, form fields and layers. It drops attached files (and says
+  so), and also page labels, scripts and accessibility tags (it doesn't say so).
+- A damaged PDF may open with pages missing. Merge warns when it can tell.
 - Phone photos often store their rotation as metadata, which PDF viewers ignore. Apply the
   rotation first, or photos come out sideways.
 - iPhone HEIC photos only open in some browsers.
@@ -52,7 +59,7 @@ watermark, metadata remover.
 
 1. **Visual directions**: done, "Page strip" chosen.
 2. **Page shell**: layout, language switch, light and dark mode, test page. Done.
-3. **Merge**
+3. **Merge**: done.
 4. **Split**
 5. **Images to PDF**
 6. **Offline and install**
@@ -63,14 +70,21 @@ watermark, metadata remover.
 
 - **PDF library, recommended: [`@cantoo/pdf-lib`](https://www.npmjs.com/package/@cantoo/pdf-lib)**
   2.11.1 (MIT, 602 KB minified, released 2026-09-15). It's a maintained fork of `pdf-lib`, whose
-  last release (1.17.1, 513 KB) was in November 2021. The fork's README says it can open
-  password-protected PDFs when given the password. Not tested here yet; confirm it in step 3.
+  last release (1.17.1, 513 KB) was in November 2021. It opens password-protected PDFs when given the
+  password.
+- **Don't use its `copyPages()`**: it breaks links between pages and leaves hidden copies of pages in the
+  file. `joinPdfs()` in `pdf-work.js` does it right, using one internal part of the library
+  (`traversedObjects`). Run the tests after any update of the library.
+- When saving, pass `updateFieldAppearances: false`, or the library redraws form fields in a font
+  without Arabic.
 - **Showing pages** (thumbnails, PDF to images) needs Mozilla's `pdfjs-dist` (6.5.438, Apache-2.0).
   It's about 1.7 MB in two files and only ships as ES modules, so it needs the `Blob` URL method
   described below to work from disk. Its worker is a module too, which Chromium blocks there, so test
   that part first. Leave it out until a tool needs it, and load it only when that tool opens.
-- **Structure:** one page, with a link per tool such as `#merge`. Load the PDF library
-  when a tool first needs it, so the first screen stays fast.
+- **Structure:** one page, with a link per tool such as `#merge`. The PDF library loads when a tool
+  first needs it, so the first screen stays fast. Beside the files all family projects have:
+  `pdf-work.js` opens and joins PDFs and has no interface code, each tool's screen has its own file
+  (`merge.js`), and `test-files/` holds small sample PDFs for the tests.
 - **Arabic page numbers and watermarks** need care: the built-in PDF fonts have no Arabic, and a
   font alone doesn't join or order the letters. Drawing the text as an image is the simple way.
 - **Metadata remover:** the library writes its own metadata when saving, so check the saved file.
@@ -79,11 +93,11 @@ watermark, metadata remover.
 
 - Should Split give one PDF, one PDF per range, or both? Several files at once would need a small
   ZIP library (`fflate`, MIT, 33 KB). Suggestion: one PDF by default, one per range as an option.
-- Do Merge and Split need page thumbnails in the first version? They're friendlier, but add 1.7 MB.
-  Suggestion: no, the page strip with file names and page numbers is enough.
 - Images to PDF: is A4 the right default, with Letter and "same size as the image" as options?
   Suggestion: yes.
-- Arabic names: drafts are in `app.js`. They need a review before the first release.
+- Arabic wording: drafts are in `app.js`. They need a review before the first release.
+
+**Decided:** no page thumbnails in the first version (1.7 MB). The page strip is enough.
 
 ## Rules
 
@@ -129,8 +143,9 @@ install it: `/plugin install frontend-design@claude-plugins-official`, then `/re
 - **Main idea: show the result first, then the controls.** Merge draws every page of
   the finished PDF as a small sheet at the top, grouped by file. Under each group is a line with the
   file's number and its page range ("2 pages 7–8"). The file list and buttons come below. Files alternate
-  between solid and soft sheets, and always have a number. Long PDFs need a shortened strip, such as the
-  first and last pages with a count between them. That isn't designed yet; do it as part of Merge.
+  between solid and soft sheets, and always have a number. Long PDFs are
+  shortened: the first pages, a count such as "+109", and the last page. One file gets up to 12 sheets and
+  all files together about 48 (`planStrip` in `merge.js`). A locked file is one dashed sheet.
 - **The result is the only decoration.** Everything around it stays quiet: no gradients or shadows.
 - **Colors** are the tokens at the top of `style.css`. Purple (light mode) or lilac (dark mode) is the
   only accent. Don't swap them: purple on dark (2.6:1) and lilac on light (2.3:1) are too faint.
