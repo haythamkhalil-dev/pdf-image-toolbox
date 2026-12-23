@@ -28,8 +28,8 @@ that is still step 7.
   pages in the result.
 - Split and size: one page out of 150 MB took less than 0.1 seconds, and 100 pages as 100 PDFs 1 second. All
   of 15,000 pages took 8 seconds, with the page frozen for up to 0.3 seconds.
-- The live site: its files match the repo, all 80 tests pass there (Brave on the laptop), and splitting and
-  making a PDF of images contacted no other site.
+- The live site: its files match the repo, and all 86 tests pass there in both browsers on the laptop. Without internet,
+  it opened and merged two PDFs in Brave. Opening it, splitting and making a PDF of images contacted no other site.
 - Split on the maintainer's Android phone, from the live site: one PDF, a ZIP that was unpacked there with its
   PDFs opened, a page that doesn't exist, one page out of a big file (quick), typing on the phone's normal
   keyboard, and Arabic. All fine.
