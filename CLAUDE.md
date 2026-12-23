@@ -30,10 +30,13 @@ that is still step 7.
   of 15,000 pages took 8 seconds, with the page frozen for up to 0.3 seconds.
 - The live site: its files match the repo, all 62 tests pass there (Brave on the laptop), and splitting
   contacted no other site.
-- Not tested: Split on a phone, iPhone and Safari, screen readers, keyboard use in Firefox, much larger files
-  on a phone. The Arabic looked fine to the maintainer; the full wording review is still to do, before the first release.
+- Split on the maintainer's Android phone, from the live site: one PDF, a ZIP that was unpacked there with its
+  PDFs opened, a page that doesn't exist, one page out of a big file (quick), typing on the phone's normal
+  keyboard, and Arabic. All fine.
+- Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much larger files on a phone. The
+  Arabic looked fine to the maintainer; the full wording review is still to do, before the first release.
 
-**Next step:** the maintainer tries Split on the phone, then Images to PDF (step 5 below).
+**Next step:** Images to PDF (step 5 below).
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
