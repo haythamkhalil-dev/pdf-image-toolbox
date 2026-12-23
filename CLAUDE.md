@@ -28,6 +28,8 @@ that is still step 7.
   pages in the result.
 - Split and size: one page out of 150 MB took less than 0.1 seconds, and 100 pages as 100 PDFs 1 second. All
   of 15,000 pages took 8 seconds, with the page frozen for up to 0.3 seconds.
+- The live site: its files match the repo, all 62 tests pass there (Brave on the laptop), and splitting
+  contacted no other site.
 - Not tested: Split on a phone, iPhone and Safari, screen readers, keyboard use in Firefox, much larger files
   on a phone. The Arabic looked fine to the maintainer; the full wording review is still to do, before the first release.
 
