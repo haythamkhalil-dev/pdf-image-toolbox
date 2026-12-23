@@ -49,8 +49,8 @@
     if (!response.ok) throw new Error(name + ": " + response.status);
     return response.arrayBuffer();
   }
-  async function until(what, check) {
-    for (let i = 0; i < 100; i++) {
+  async function until(what, check, seconds = 3) {
+    for (let i = 0; i < seconds * 33; i++) {
       if (check()) return;
       await new Promise(function (done) { setTimeout(done, 30); });
     }
@@ -1079,7 +1079,8 @@
     const frame = document.createElement("iframe");
     try {
       const worker = registration.installing || registration.waiting || registration.active;
-      await until("the copy", function () { return ["activated", "redundant"].includes(worker.state); });
+      // It downloads all the files, which takes a while on a slow connection.
+      await until("the copy", function () { return ["activated", "redundant"].includes(worker.state); }, 60);
       equal(worker.state, "activated");
       const copy = await caches.open(CACHE);
       equal((await copy.keys()).map(function (request) { return fileFor(request.url); }).sort(), [...FILES].sort());
