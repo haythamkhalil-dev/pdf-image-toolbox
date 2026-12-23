@@ -33,8 +33,8 @@ Later, one at a time: rotate, delete and reorder pages, PDF to images, page numb
   `index.html`.
 - After the first visit it also works without internet. When there is a new version, it says so at the bottom of the
   page.
-- In Brave, "Install as an app" at the bottom of the page is meant to add it to your device. This hasn't been tried on
-  a real device yet.
+- It can be installed: press "Install as an app" at the bottom of the page, if your browser shows it. This was tested in
+  Brave on an Android phone. If no icon appears there, allow "Home screen shortcuts" for Brave in the phone's settings.
 
 It lives at <https://haythamkhalil.dev/pdf-toolbox/>. The full plan is in
 [CLAUDE.md](CLAUDE.md).

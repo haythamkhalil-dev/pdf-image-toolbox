@@ -52,15 +52,14 @@ that is still step 7.
   the app everywhere is enough too. A half-finished release isn't saved. The copies of other projects stay.
 - With storage blocked (Brave), and opened from the folder (both), all three tools still work.
 - Offline on the maintainer's Android phone, from the live site, in airplane mode: works.
-- **Installing** doesn't work on that phone yet. Brave asks, says "Installing PDF Toolbox", and then no icon appears.
-  Others report the same for other sites, where Android's "Home screen shortcuts" permission for Brave was off. Not
-  confirmed here yet. On the laptop, Brave finds nothing missing in the app.
+- **Installing** on that phone, with Brave: works, after allowing "Home screen shortcuts" for Brave in the phone's
+  settings. Without it, Brave says "Installing PDF Toolbox" and no icon appears. The page can't notice that, so the
+  README has the tip. The installed app made an A4 PDF of two photos with the Wi-Fi off.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone. The Arabic looked fine to the maintainer before Images to PDF was added; the full wording
   review is still to do, before the first release.
 
-**Next step:** find out why installing fails on the Android phone (the permission, another site, Chrome). Then the first
-release (step 7 below), which starts with the review of the Arabic wording.
+**Next step:** the first release (step 7 below), which starts with the review of the Arabic wording.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -105,7 +104,7 @@ watermark, metadata remover.
 3. **Merge**: done.
 4. **Split**: done.
 5. **Images to PDF**: done.
-6. **Offline and install**: built. Installing on a phone still has to be tried.
+6. **Offline and install**: done.
 7. **First release**: update the README, publish, then test the live site on a real phone.
 8. **Later tools**, one at a time, in the order listed above.
 
