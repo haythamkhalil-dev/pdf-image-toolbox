@@ -6,6 +6,14 @@
 (async function () {
   "use strict";
 
+  // The files on the server are tested, not the copy that sw.js made of them earlier.
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (registration) await registration.unregister();
+    location.reload();
+    return;
+  }
+
   const App = window.PdfToolbox;
   const tests = [];
   let groupName = "";
@@ -1022,11 +1030,95 @@
     }
   });
 
+  group("Offline and installing");
+
+  // FILES, VERSION and the functions used here are in sw.js.
+  const OWN_FILES = FILES.filter(function (file) { return /\.(html|css|js|webmanifest)$/.test(file) && !file.startsWith("lib/"); });
+
+  test("the offline copy has every file the app needs, and no others", async function () {
+    const page = new DOMParser().parseFromString(await read("index.html"), "text/html");
+    const needed = ["index.html", "manifest.webmanifest"];
+    for (const el of page.querySelectorAll("script[src], link[href]")) needed.push(el.getAttribute("src") || el.getAttribute("href"));
+    for (const found of (await read("style.css")).matchAll(/url\("([^"]+)"\)/g)) needed.push(found[1]);
+    for (const icon of JSON.parse(await read("manifest.webmanifest")).icons) needed.push(icon.src);
+    for (const file of OWN_FILES.filter(function (file) { return file.endsWith(".js"); })) {
+      for (const found of (await read(file)).matchAll(/"(lib\/[^"]+)"/g)) needed.push(found[1]);
+    }
+    equal([...FILES].sort(), Array.from(new Set(needed)).sort());
+  });
+  test("the version in sw.js belongs to these files", async function () {
+    const contents = await Promise.all(FILES.map(async function (file) {
+      return (await fetch(file, { cache: "no-store" })).arrayBuffer();
+    }));
+    const right = await fingerprint(contents);
+    if (VERSION !== right) throw new Error('A file changed. In sw.js, write: const VERSION = "' + right + '";');
+  });
+  test("only the app's own files are answered from the copy", function () {
+    const at = function (address) { return fileFor(new URL(address, location.href).href); };
+    equal(["./", "./?from=home", "index.html#split", "lib/fflate.js"].map(at), ["index.html", "index.html", "index.html", "lib/fflate.js"]);
+    equal(["tests.html", "sw.js", "lib/", "nothing.js", "/elsewhere/app.js", "https://example.invalid/app.js"].map(at), Array(6).fill(null));
+  });
+  test("old copies are removed, and those of the other sites stay", async function () {
+    const names = ["pdf-toolbox-old-test", "image-toolkit-test"];
+    const left = async function () {
+      const all = await caches.keys();
+      return names.filter(function (name) { return all.includes(name); });
+    };
+    try {
+      for (const name of names) await caches.open(name);
+      equal(await left(), names);
+      await removeOld();
+      equal(await left(), ["image-toolkit-test"]);
+    } finally {
+      for (const name of names) await caches.delete(name);
+    }
+  });
+  test("the browser installs sw.js, and a page then gets the files from the copy", async function () {
+    // Only for the folder with the samples, so that it doesn't take over this page.
+    const registration = await navigator.serviceWorker.register("sw.js", { scope: "test-files/" });
+    const frame = document.createElement("iframe");
+    try {
+      const worker = registration.installing || registration.waiting || registration.active;
+      await until("the copy", function () { return ["activated", "redundant"].includes(worker.state); });
+      equal(worker.state, "activated");
+      const copy = await caches.open(CACHE);
+      equal((await copy.keys()).map(function (request) { return fileFor(request.url); }).sort(), [...FILES].sort());
+
+      // A mark in the copy shows where an answer came from.
+      await copy.put("app.js", new Response("from the copy"));
+      const loaded = new Promise(function (done) { frame.onload = done; });
+      frame.title = "A page that uses the copy";
+      frame.src = "test-files/photo.jpg";
+      document.body.append(frame);
+      await loaded;
+      const get = async function (file) { return (await frame.contentWindow.fetch(new URL(file, location.href))).text(); };
+      equal([await get("app.js"), (await get("tests.html")).includes("<title>")], ["from the copy", true]);
+    } finally {
+      frame.remove();
+      await registration.unregister();
+      await caches.delete(CACHE);
+    }
+  });
+  test("the installed app has the names of the tools, in both languages, and icons of the right size", async function () {
+    const manifest = JSON.parse(await read("manifest.webmanifest"));
+    const names = function (item) { return [item.name, item.name_localized.ar.value]; };
+    const texts = function (key) { return [App.TEXT.en[key], App.TEXT.ar[key]]; };
+    equal(names(manifest), texts("appName"));
+    equal(manifest.shortcuts.map(names), App.TOOLS.map(function (tool) { return texts(tool + "Title"); }));
+    equal(manifest.shortcuts.map(function (item) { return item.url; }), App.TOOLS.map(function (tool) { return "./#" + tool; }));
+    for (const icon of manifest.icons) {
+      const image = new Image();
+      image.src = icon.src;
+      await image.decode();
+      equal(image.naturalWidth + "x" + image.naturalHeight, icon.sizes);
+    }
+  });
+
   group("House rules");
 
   test("no address of another site in the app's files", async function () {
     const found = [];
-    for (const file of ["index.html", "style.css", "app.js", "pdf-work.js", "image-work.js", "shared.js", "file-list.js", "merge.js", "split.js", "images.js"]) {
+    for (const file of [...OWN_FILES, "sw.js"]) {
       for (const url of (await read(file)).match(/(https?:)?\/\/[a-z0-9-]+\.[a-z]+/gi) || []) found.push(file + ": " + url);
     }
     equal(found, []);

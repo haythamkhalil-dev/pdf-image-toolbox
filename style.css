@@ -127,7 +127,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tabs a:hover { border-color: var(--edge); }
 .tabs a[aria-current] { border-color: var(--accent); font-weight: 600; }
 
-.lang {
+/* A button that looks like a link. */
+.lang, .link {
   min-height: 44px;
   padding: 0 4px;
   background: none;
@@ -400,7 +401,20 @@ a { color: var(--accent); text-underline-offset: 4px; }
 /* A file is held over the page. */
 .dropping { outline: 3px dashed var(--accent); outline-offset: 12px; border-radius: var(--radius); }
 
-footer { padding-block: 16px 24px; color: var(--muted); font-size: 0.9375rem; }
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  padding-block: 8px 16px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+footer p { margin: 8px 0; }
+.link { margin-inline: -4px; color: var(--accent); } /* in line with the text above it */
+.update { flex-basis: 100%; color: var(--text); }
+.update .link { margin: 0; }
+.update:empty { display: none; }
 
 @media (min-width: 760px) {
   main { padding-block: 40px 56px; }

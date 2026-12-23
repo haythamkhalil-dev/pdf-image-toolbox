@@ -114,6 +114,10 @@
       errorOtherImage: "{name} wasn't added, because it's a {kind} image. Save it as JPG or PNG first.",
       errorImages: "The PDF couldn't be made. The images may be too large for this device. Try fewer at a time.",
       footer: "No sign-up, no tracking, no ads.",
+      offlineReady: "Works without internet too.",
+      newVersion: "A new version is ready.",
+      reload: "Reload",
+      install: "Install as an app",
     },
     ar: {
       appName: "أدوات PDF",
@@ -213,6 +217,10 @@
       errorOtherImage: "لم يُضف {name} لأنه صورة {kind}. احفظه أولًا بصيغة JPG أو PNG.",
       errorImages: "تعذّر إنشاء الملف. ربما حجم الصور أكبر مما يحتمله هذا الجهاز. جرّب عددًا أقل من الصور.",
       footer: "بلا تسجيل، ولا تتبّع، ولا إعلانات.",
+      offlineReady: "تعمل أيضًا دون إنترنت.",
+      newVersion: "يتوفر إصدار جديد.",
+      reload: "إعادة التحميل",
+      install: "تثبيت كتطبيق",
     },
   };
 

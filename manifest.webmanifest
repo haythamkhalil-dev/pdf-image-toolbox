@@ -1,0 +1,39 @@
+{
+  "name": "PDF Toolbox",
+  "name_localized": { "ar": { "value": "أدوات PDF", "dir": "rtl" } },
+  "short_name": "PDF Toolbox",
+  "short_name_localized": { "ar": { "value": "أدوات PDF", "dir": "rtl" } },
+  "description": "Merge and split PDFs, and turn images into a PDF. Your files stay on this device.",
+  "description_localized": {
+    "ar": { "value": "ادمج ملفات PDF وقسّمها، وحوّل الصور إلى PDF. تبقى ملفاتك على هذا الجهاز.", "dir": "rtl" }
+  },
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f2f2",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Merge PDFs",
+      "name_localized": { "ar": { "value": "دمج ملفات PDF", "dir": "rtl" } },
+      "url": "./#merge"
+    },
+    {
+      "name": "Split a PDF",
+      "name_localized": { "ar": { "value": "تقسيم ملف PDF", "dir": "rtl" } },
+      "url": "./#split"
+    },
+    {
+      "name": "Images to PDF",
+      "name_localized": { "ar": { "value": "تحويل الصور إلى PDF", "dir": "rtl" } },
+      "url": "./#images"
+    }
+  ]
+}

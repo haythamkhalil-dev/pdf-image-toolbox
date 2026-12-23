@@ -200,6 +200,7 @@
     // moment, because it has the focus or is being dragged: the other rows move around it.
     function draw(still) {
       const some = files.length > 0;
+      App.setInUse(tool, some);
       empty.hidden = some;
       strip.hidden = list.hidden = !some;
       if (options) options.hidden = !some;

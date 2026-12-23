@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The app's icon when it's installed: the page strip of favicon.svg, on the accent color.
+       The PNG files here are made from this one. In icon-maskable-512.png the square has no
+       round corners and the strip is smaller, scale(1.25), because phones cut their own shape. -->
+  <rect width="64" height="64" rx="14" fill="#6a35c9" />
+  <g transform="translate(32 32) scale(1.5) translate(-16 -16)">
+    <path fill="#ffffff" d="M2 6h8v14H2zM22 6h8v14h-8zM2 23h28v3H2z" />
+    <path fill="#d9caf5" d="M12 6h8v14h-8z" />
+  </g>
+</svg>

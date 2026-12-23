@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8">
   <!-- Only files from this site may load, and the page can't send data anywhere. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#212121" media="(prefers-color-scheme: dark)">
   <title>PDF Toolbox</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -109,12 +111,18 @@
     </section>
   </main>
 
-  <footer data-i18n="footer">No sign-up, no tracking, no ads.</footer>
+  <footer>
+    <!-- offline.js offers a new version here, and shows what else applies. -->
+    <p class="update" id="update" role="status"></p>
+    <p><span data-i18n="footer">No sign-up, no tracking, no ads.</span> <span id="offline-ready" data-i18n="offlineReady" hidden>Works without internet too.</span></p>
+    <button type="button" class="link" id="install" data-i18n="install" hidden>Install as an app</button>
+  </footer>
 
   <script src="app.js"></script>
   <script src="pdf-work.js"></script>
   <script src="image-work.js"></script>
   <script src="shared.js"></script>
+  <script src="offline.js"></script>
   <script src="file-list.js"></script>
   <script src="merge.js"></script>
   <script src="split.js"></script>

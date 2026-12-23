@@ -193,6 +193,7 @@
 
   function draw() {
     const ready = Boolean(file) && file.state === "ready";
+    App.setInUse("split", Boolean(file));
     empty.hidden = Boolean(file);
     strip.hidden = panel.hidden = !file;
     sum.hidden = form.hidden = goButton.hidden = !ready;
