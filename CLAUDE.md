@@ -63,6 +63,8 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   320 px in both languages.
 - **Version 1.0** (2026-12-24): all 86 tests pass in both browsers. The reviewed texts fit at 320 px in both languages
   (Brave), and the update from the version before was taken and works offline (Brave).
+- The live site at the new address (2026-12-24): its files match the repo, and all 86 tests pass there in both browsers.
+  In Brave, all three tools work there without internet, and opening it contacts no other site.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone.
 

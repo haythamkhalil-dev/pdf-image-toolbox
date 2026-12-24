@@ -788,7 +788,8 @@
   const numbered = function (count) { return Array.from({ length: count }, function (_, i) { return [101 + i, 200]; }); };
   async function finished(page) {
     page.find("#split-go").click();
-    await until("the result", function () { return page.find("#split-status a"); });
+    // The first ZIP downloads its library, which takes a while on a slow connection.
+    await until("the result", function () { return page.find("#split-status a"); }, 20);
     const link = page.find("#split-status a");
     return { name: link.download, bytes: new Uint8Array(await (await fetch(link.href)).arrayBuffer()) };
   }
