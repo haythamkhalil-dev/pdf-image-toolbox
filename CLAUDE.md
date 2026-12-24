@@ -124,6 +124,8 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   language switch would have moved below them, so they now get their own line up to 900 px.
 - The shared code changed: screenshots of Merge, Split and Images to PDF are identical, except that sizes under 1 MB now show
   as KB everywhere ("814 KB" instead of "0.8 MB").
+- The live site with Resize images (2026-12-24): its files match the repo, and all 143 tests pass there in both browsers. In
+  Brave, the tool also works there without internet, and it contacts no other site.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone, Resize images on a phone.
 
