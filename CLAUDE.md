@@ -4,15 +4,13 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-24: version 1.0** is on the live site: Merge, Split and Images to PDF, in English and Arabic, also offline, with
-the reviewed Arabic, the new name and the new icon. The maintainer tested it on the phone: all fine. The maintainer
-made the tag `v1.0.0` on GitHub. It's on the commit "docs: version 1.0" (`2f250ce`).
+**2026-12-24, evening: version 1.1** is on the live site, with five tools: Merge, Split, Images to PDF, **Resize images** and
+**File details** (for PDFs and photos), in English and Arabic, also offline. The maintainer tested all of it on the phone and
+reviewed all the Arabic: all fine. The tag is `v1.1.0`, on the commit "docs: version 1.1".
 
-**The same day, after version 1.0:** the leftovers in Merge and Split are fixed, and **File details for PDFs** is built
-(step 10). The maintainer tested it on the phone and reviewed its Arabic texts: all fine, with one text changed. Later that
-day came **File details for photos** (step 11). The maintainer tested that on the phone too and reviewed its Arabic: all
-fine, with one text changed. In the evening came **Resize images** (step 12), tested on the laptop. All three will be part of
-version 1.1.
+**Version 1.0** came out the same day, with Merge, Split and Images to PDF, the new name and the new icon. Its tag is `v1.0.0`,
+on the commit "docs: version 1.0" (`2f250ce`). New since then: Resize images, File details, and no leftovers of the old files in
+the results of Merge and Split.
 
 The app was called PDF Toolbox until that day. It's now **PDF & Image Toolbox**, because the tools planned for
 `image-toolkit` are built here instead. That project had no tools yet, so there was nothing to move. The repo was renamed
@@ -126,10 +124,15 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   as KB everywhere ("814 KB" instead of "0.8 MB").
 - The live site with Resize images (2026-12-24): its files match the repo, and all 143 tests pass there in both browsers. In
   Brave, the tool also works there without internet, and it contacts no other site.
+- **Resize images on the maintainer's Android phone** (2026-12-24), from the live site: photos from the gallery and the camera, all
+  the choices, a typed size, one image and a ZIP, screenshots, about 20 photos at once, Arabic, airplane mode, and the links at
+  the top. All fine.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
-  larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone, Resize images on a phone.
+  larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** the maintainer tests Resize images on the phone and reviews its Arabic. After that comes release 1.1 (step 13).
+**Next step:** the first of the later tools, "Rotate pages" (step 14). Before building it, decide whether rotating, deleting and
+reordering pages should be one screen. They work on the same pages, and a sixth, seventh and eighth link at the top would be too
+many on phones.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -201,11 +204,12 @@ watermark.
 9. **Release 1.0**: done (for the tag, see Status).
 10. **File details for PDFs**: done.
 11. **File details for photos**: done.
-12. **Resize images**: built, waiting for the phone test and the Arabic review.
-13. **Release 1.1**: as soon as both are back and what they find is fixed. No new tool before that. The maintainer makes the
-    tag `v1.1.0` on GitHub.
-14. **Later tools**, one at a time, in the order listed above. Each finished tool is a release (1.2, 1.3 and so on). A small
-    one such as 1.1.1 is only for a fix that people need right away.
+12. **Resize images**: done.
+13. **Release 1.1**: done.
+14. **Later tools**, one at a time, in the order listed above. Each finished tool is a release (1.2, 1.3 and so on), once the
+    maintainer tested it on the phone and reviewed its Arabic. A small one such as 1.1.1 is only for a fix that people need
+    right away. For a release: update the README and the Status section, commit "docs: version 1.2", push, and put the tag
+    `v1.2.0` on that commit.
 
 ## Technical notes
 

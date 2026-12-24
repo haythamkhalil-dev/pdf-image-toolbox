@@ -4,10 +4,9 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 
 **[Open the app](https://haythamkhalil.dev/pdf-image-toolbox/)**
 
-> **Status: version 1.0, and two tools more since then.** Merge, Split, Images to PDF and File details were tested in Brave
-> and Firefox on a Linux laptop, and in Brave on an Android phone. Resize images is new and was tested on the laptop only.
-> The two new tools will be part of version 1.1. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for
-> screen readers, but nobody has tried it with one.
+> **Status: version 1.1.** All five tools were tested in Brave and Firefox on a Linux laptop, and in Brave on an Android
+> phone. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for screen
+> readers, but nobody has tried it with one.
 
 ## Features
 
