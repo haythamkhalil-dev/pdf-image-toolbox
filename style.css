@@ -212,7 +212,7 @@ h1:lang(ar) { line-height: 1.4; }
 }
 .button.quiet:disabled { border-color: transparent; }
 
-input[type="password"], input[type="text"] {
+:is(input[type="password"], input[type="text"], input[type="datetime-local"], textarea) {
   min-height: 44px;
   min-width: 0;
   padding: 4px 12px;
@@ -343,7 +343,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
 }
 .controls button:hover:not(:disabled) { background: var(--ground); }
 .controls button:disabled { opacity: 0.3; cursor: default; }
-.file svg {
+:is(.file, .field) svg {
   width: 20px;
   height: 20px;
   fill: none;
@@ -387,6 +387,38 @@ a { color: var(--accent); text-underline-offset: 4px; }
 .options { display: flex; flex-wrap: wrap; column-gap: 24px; margin: 12px 0 0; padding: 0; border: 0; }
 .options legend { padding: 0; font-weight: 600; }
 
+/* ---- File details ---- */
+
+/* The caption is what PDF programs show for the file: its title and author. */
+.group.titled { min-width: min(100%, 280px); }
+.titled .caption { white-space: normal; overflow-wrap: anywhere; }
+.titled .caption > * { display: block; }
+
+.details { padding: 14px 16px 16px; border-block-start: 1px solid var(--ground); }
+.details :is(input, textarea, button, summary) { scroll-margin: 12px; } /* room for the focus outline */
+.details .all { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.details .all .button { min-height: 44px; padding-block: 4px; }
+.fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 32px; margin-block: 16px 0; }
+.field label { font-weight: 600; }
+.field .entry { display: flex; margin-block-start: 4px; margin-inline-end: -8px; } /* as close to the edge as in the file list */
+.field :is(input, textarea) { flex: 1; width: 100%; min-width: 0; max-width: 480px; }
+.field input[type="datetime-local"] { max-width: 280px; padding-inline: 8px; }
+/* Grows with its text. Browsers that don't know this let the user pull the corner. */
+.field textarea { field-sizing: content; max-height: 14em; padding-block: 8px; line-height: 1.6; resize: vertical; }
+@supports (field-sizing: content) { .field textarea { resize: none; } }
+.field .controls { margin: 0; }
+.details .hint { margin: 4px 0 0; overflow-wrap: anywhere; }
+
+.rest { min-width: 0; margin: 20px 0 16px; padding: 0; border: 0; }
+.rest legend { padding: 0; font-weight: 600; }
+.rest .check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.rest .found { padding-block-end: 6px; }
+.rest .found > :not(.check) { margin: 0; padding-inline-start: 32px; }
+.rest .fixed { padding-block-start: 10px; }
+.rest ul { list-style: none; color: var(--muted); font-size: 0.9375rem; overflow-wrap: anywhere; }
+.rest summary { display: flex; align-items: center; min-height: 44px; width: fit-content; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+.rest details ul { padding: 0; margin: 0; }
+
 /* ---- Messages ---- */
 
 .problems li {
@@ -423,4 +455,5 @@ footer p { margin: 8px 0; }
   .strip.pictures { --sheet: 128px; }
   .files:not(.single) :is(.lock, .notes) { padding-inline-start: 60px; } /* in line with the file name */
   .files:not(.single) .picture ~ .notes { padding-inline-start: 116px; }
+  .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

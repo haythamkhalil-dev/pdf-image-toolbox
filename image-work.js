@@ -137,34 +137,53 @@
     };
   }
 
-  // For a JPG that is in a PDF already: takes out the same hidden data, and changes nothing else.
-  // Gives the bytes it got when there is nothing to take out, or when it isn't a JPG.
-  function cleanJpg(bytes) {
+  // For a JPG that is in a PDF already: finds the same hidden data. Gives a list of
+  // { from, to, exif }, which is empty when there is none or when it isn't a JPG.
+  function findHidden(bytes) {
     const first = textAt(bytes, 0, 1024).indexOf("\xff\xd8\xff"); // PDF programs skip what is before it
-    if (first < 0) return bytes;
+    if (first < 0) return [];
+    const hidden = first ? [{ from: 0, to: first }] : [];
     const jpg = bytes.subarray(first);
-    const kept = [];
-    let from = 0, last = jpg.length; // everything between these two is kept
     for (const segment of readSegments(jpg)) {
       const { marker, at, start, end } = segment;
       const extra = findExtra(jpg, segment);
-      // Without the first two, some programs would show other colors. A long JFIF has a preview.
-      const fine = !extra || extra === "Adobe" || extra === "ICC_PROFILE" || (extra === "JFIF" && end - start <= 14);
-      if (!fine) {
-        kept.push(jpg.subarray(from, at));
-        from = end;
+      // Without these, some programs would show other colors. But a long JFIF has a preview.
+      const needed = extra === "Adobe" || extra === "ICC_PROFILE" || (extra === "JFIF" && end - start <= 14);
+      if (extra && !needed) {
+        hidden.push({ from: first + at, to: first + end, exif: extra === "Exif" ? jpg.subarray(start + 6, end) : null });
       }
-      if (marker === END_OF_IMAGE && jpg.length - end > 2) last = end; // else it's just a line break
+      // What comes after the picture, such as a video. One or two bytes are just a line break.
+      if (marker === END_OF_IMAGE && jpg.length - end > 2) hidden.push({ from: first + end, to: bytes.length });
     }
-    if (!first && !kept.length && last === jpg.length) return bytes;
-    if (from < last) kept.push(jpg.subarray(from, last));
-    const clean = new Uint8Array(kept.reduce(function (sum, part) { return sum + part.length; }, 0));
+    return hidden;
+  }
+
+  // Takes the hidden data out of a JPG and changes nothing else. Gives the same bytes when there
+  // is none.
+  function cleanJpg(bytes) {
+    const hidden = findHidden(bytes);
+    if (!hidden.length) return bytes;
+    const kept = [];
     let at = 0;
+    for (const { from, to } of hidden) {
+      kept.push(bytes.subarray(at, from));
+      at = to;
+    }
+    kept.push(bytes.subarray(at));
+    const clean = new Uint8Array(kept.reduce(function (sum, part) { return sum + part.length; }, 0));
+    at = 0;
     for (const part of kept) {
       clean.set(part, at);
       at += part.length;
     }
     return clean;
+  }
+
+  // Tells what the hidden data of a JPG says: { place, time, camera, name }, or null without any.
+  function readHidden(bytes) {
+    const hidden = findHidden(bytes);
+    const found = hidden.find(function (part) { return part.exif; });
+    return hidden.length ? readExif(found ? found.exif : new Uint8Array(0)) : null;
   }
 
   // The picture itself has no length. It ends at the next marker that isn't part of it.
@@ -185,20 +204,67 @@
     { turns: 3, mirrored: true }, { turns: 1, mirrored: false }, { turns: 1, mirrored: true }, { turns: 3, mirrored: false },
   ];
 
-  // Finds that number in Exif data, which is a small TIFF file. Without a good one it's 1.
+  // Exif data is a small TIFF file: lists of entries, each with a number that says what it is.
+  // Gives { tag, type, count, at } for each entry of one list, where its value begins at "at".
+  function* readEntries(view, list, little) {
+    for (let i = 0; i < view.getUint16(list, little); i++) {
+      const entry = list + 2 + i * 12;
+      const type = view.getUint16(entry + 2, little), count = view.getUint32(entry + 4, little);
+      const size = count * ({ 3: 2, 4: 4, 5: 8, 9: 4, 10: 8 }[type] || 1);
+      yield { tag: view.getUint16(entry, little), type, count, at: size > 4 ? view.getUint32(entry + 8, little) : entry + 8 };
+    }
+  }
+  function openExif(exif) {
+    const view = new DataView(exif.buffer, exif.byteOffset, exif.length);
+    const little = view.getUint16(0) === 0x4949;
+    return { view, little, first: view.getUint32(4, little) };
+  }
+
+  // Finds the number for how to show a photo. Without a good one it's 1.
   function findOrientation(exif) {
     try {
-      const view = new DataView(exif.buffer, exif.byteOffset, exif.length);
-      const little = view.getUint16(0) === 0x4949;
-      const list = view.getUint32(4, little);
-      for (let i = 0; i < view.getUint16(list, little); i++) {
-        const entry = list + 2 + i * 12;
-        if (view.getUint16(entry, little) !== 0x0112) continue;
-        const value = view.getUint16(entry + 8, little);
+      const { view, little, first } = openExif(exif);
+      for (const { tag, at } of readEntries(view, first, little)) {
+        if (tag !== 0x0112) continue;
+        const value = view.getUint16(at, little);
         return ORIENTATIONS[value] ? value : 1;
       }
     } catch (error) { /* cut off */ }
     return 1;
+  }
+
+  // Finds what Exif data tells about the person: { place, time, camera, name }, each a text or "".
+  function readExif(exif) {
+    const texts = {}, places = {};
+    try {
+      const { view, little, first } = openExif(exif);
+      const text = function ({ at, count }) { return new TextDecoder().decode(exif.subarray(at, at + count)).split("\0")[0].trim(); };
+      const number = function (at) { return view.getUint32(at, little) / view.getUint32(at + 4, little); };
+      const lists = [first];
+      while (lists.length) {
+        for (const entry of readEntries(view, lists.pop(), little)) {
+          const { tag, type, at } = entry;
+          if (tag === 0x8769) lists.push(view.getUint32(at, little)); // more about the photo
+          else if (tag === 0x8825) { // the place: a list of its own
+            for (const part of readEntries(view, view.getUint32(at, little), little)) {
+              if (part.tag === 1 || part.tag === 3) places[part.tag] = text(part);
+              if ((part.tag === 2 || part.tag === 4) && part.count === 3) {
+                places[part.tag] = number(part.at) + number(part.at + 8) / 60 + number(part.at + 16) / 3600;
+              }
+            }
+          } else if (type === 2) texts[tag] = text(entry);
+        }
+      }
+    } catch (error) { /* cut off: keep what was found */ }
+
+    const maker = texts[0x010f] || "", model = texts[0x0110] || "";
+    const north = places[2] * (places[1] === "S" ? -1 : 1), east = places[4] * (places[3] === "W" ? -1 : 1);
+    return {
+      place: Math.abs(north) + Math.abs(east) > 0 ? north.toFixed(5) + ", " + east.toFixed(5) : "",
+      time: (texts[0x9003] || texts[0x0132] || "").replace(/^(\d{4}):(\d\d):(\d\d)/, "$1-$2-$3"),
+      camera: model.toLowerCase().startsWith(maker.toLowerCase()) ? model : (maker + " " + model).trim(),
+      name: texts[0xa430] || texts[0x013b] || "",
+    };
   }
 
   // A color profile says exactly which red "red" is. It must fit the colors of the picture.
@@ -514,5 +580,5 @@
   }
   function short(number) { return String(Number(number.toFixed(3))); }
 
-  window.ImageWork = { openImage, cleanJpg, placeImage, makeImagePdf, unfilter }; // the last one for tests.js
+  window.ImageWork = { openImage, cleanJpg, readHidden, placeImage, makeImagePdf, unfilter }; // the last one for tests.js
 })();

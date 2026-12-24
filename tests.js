@@ -534,6 +534,166 @@
     equal(["JFIF", "ICC_PROFILE"].map(function (part) { return inside.includes(part); }), [true, true]);
   });
 
+  group("Details of a PDF");
+
+  const Details = window.PdfDetails;
+  const NO_FIELDS = { title: "", author: "", subject: "", keywords: "", creator: "", producer: "", created: "", changed: "" };
+  const EVERYTHING = ["extra", "comments", "photos", "programs", "files"];
+
+  // An XMP list as programs write it. "inside" goes into its only description.
+  function xmpWith(inside) {
+    const at = "http:" + "//"; // the addresses are only names, nothing is loaded from them
+    return '<?xpacket begin="\ufeff" id="x"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="' + at + 'www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+      '<rdf:Description rdf:about="" xmlns:dc="' + at + 'purl.org/dc/elements/1.1/" xmlns:xmp="' + at + 'ns.adobe.com/xap/1.0/"' +
+      ' xmlns:pdf="' + at + 'ns.adobe.com/pdf/1.3/" xmlns:pdfaid="' + at + 'www.aiim.org/pdfa/ns/id/" xmlns:e="' + at + 'ns.adobe.com/e#" ' +
+      inside + '</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>';
+  }
+  // Makes a PDF with details in both lists, and with everything else that can be found.
+  async function makeDetailed() {
+    const photo = new Uint8Array(await sample("photo.jpg"));
+    return makePdf([[100, 100], [100, 100]], function (doc, Lib) {
+      const context = doc.context, name = Lib.PDFName.of, text = Lib.PDFString.of;
+      const [first, second] = doc.getPages();
+      const info = {
+        Title: "SecretTitle", Author: "SecretAuthor", Keywords: "one; two", CreationDate: "D:20240311140533+02'00'",
+        ModDate: "Tuesday, SecretDay", Company: "SecretCompany", SourceModified: "D:20240311120000",
+      };
+      const list = context.obj({ Trapped: "False" });
+      for (const key in info) list.set(name(key), text(info[key]));
+      context.trailerInfo.Info = context.register(list);
+      const xmp = xmpWith('xmp:CreatorTool="SecretWriter" pdfaid:part="2">' +
+        "<dc:title><rdf:Alt><rdf:li>SecretTitle</rdf:li></rdf:Alt></dc:title><dc:creator><rdf:Seq><rdf:li>SecretOther</rdf:li></rdf:Seq></dc:creator>" +
+        "<dc:subject><rdf:Bag><rdf:li>one</rdf:li><rdf:li>two</rdf:li></rdf:Bag></dc:subject><xmp:CreateDate>2024-03-11T12:05:33Z</xmp:CreateDate>" +
+        '<e:History><rdf:Seq><rdf:li e:action="saved" e:when="2024-03-10T10:00:00Z"/><rdf:li rdf:parseType="Resource"><e:agent>SecretAgent</e:agent></rdf:li></rdf:Seq></e:History>');
+      const metadata = { Type: "Metadata", Subtype: "XML" };
+      doc.catalog.set(name("Metadata"), context.register(context.stream(new TextEncoder().encode(xmp), metadata)));
+
+      const file = function (title, data) {
+        const holder = context.register(context.stream(data, { Type: "EmbeddedFile", Params: { Size: data.length } }));
+        return context.register(context.obj({ Type: "Filespec", F: text(title), EF: { F: holder } }));
+      };
+      const invoice = file("SecretInvoice.xml", "SecretInvoiceData"), clip = file("SecretClip.txt", "SecretClipData");
+      doc.catalog.set(name("Names"), context.obj({ EmbeddedFiles: { Kids: [{ Names: [text("a"), invoice] }] } }));
+      doc.catalog.set(name("AF"), context.obj([invoice]));
+      const comment = { Type: "Annot", Subtype: "Text", Rect: [0, 0, 9, 9], T: text("SecretSara") };
+      const paperClip = context.register(context.obj({ ...comment, Subtype: "FileAttachment", FS: clip, Contents: text("SecretClip") }));
+      first.node.set(name("Annots"), context.obj([
+        { ...comment, Contents: text("check this") }, { ...comment, T: text("SecretOmar"), StateModel: text("Review"), Contents: text("Accepted by SecretOmar") },
+        { Type: "Annot", Subtype: "Widget", FT: "Tx", T: text("fieldname"), Rect: [0, 0, 9, 9] }, paperClip,
+      ]));
+      // Accessibility tags mention the paper clip too.
+      doc.catalog.set(name("StructTreeRoot"), context.obj({ Type: "StructTreeRoot", K: { S: "Annot", K: { Type: "OBJR", Obj: paperClip } } }));
+      doc.catalog.set(name("PageLabels"), context.obj({ Nums: [0, { S: "r" }] }));
+      const image = context.register(context.stream(photo, { Type: "XObject", Subtype: "Image", Width: 32, Height: 24, ColorSpace: "DeviceRGB", BitsPerComponent: 8, Filter: "DCTDecode" }));
+      second.node.set(name("Resources"), context.obj({ XObject: { Im: image } }));
+      second.node.set(name("PieceInfo"), context.obj({ InDesign: { Private: text("SecretDrawing") } }));
+      context.register(context.obj({ Author: text("SecretOldVersion") })); // nothing uses it
+    });
+  }
+  async function readAll(bytes) { return Details.readDetails((await Work.openPdf(bytes)).doc); }
+  async function change(bytes, fields, remove = [], password) {
+    const now = Details.readDetails((await Work.openPdf(bytes, password)).doc);
+    const same = Object.fromEntries(Object.entries(now.fields).map(function ([key, field]) { return [key, field.value]; }));
+    return Details.changeDetails(bytes, password, { fields: { ...same, ...fields }, remove }, function () {});
+  }
+
+  test("dates are read in every way that programs write them, and written back", function () {
+    const read = function (text) {
+      const date = Details.readDate(text);
+      return date && date.time + date.zone;
+    };
+    equal([
+      "D:20240312093000+02'00'", "D:20240312093000+02'00", "D:20240312093000Z", "D:20240312093000Z00'00'", "D:20240312", "20240312093000-0530",
+      "2024-03-12T09:30:00.123+02:00", "2024-03-12T09:30Z", "2024-03", "Tue Mar 12 2024", "D:20240230", "",
+    ].map(read), [
+      "2024-03-12T09:30:00+02:00", "2024-03-12T09:30:00+02:00", "2024-03-12T09:30:00+00:00", "2024-03-12T09:30:00+00:00", "2024-03-12T00:00:00", "2024-03-12T09:30:00-05:30",
+      "2024-03-12T09:30:00+02:00", "2024-03-12T09:30:00+00:00", "2024-03-01T00:00:00", null, null, null,
+    ]);
+    equal([Details.writeDate({ time: "2024-03-12T09:30:00", zone: "-05:30" }), Details.writeDate({ time: "2024-03-12T09:30:00", zone: "" })],
+      ["D:20240312093000-05'30'", "D:20240312093000"]);
+  });
+  test("everything a PDF says about itself is found, in both lists", async function () {
+    const details = await readAll(await makeDetailed());
+    const field = function (value, other = "") { return { value, other }; };
+    equal(details.fields, {
+      title: field("SecretTitle"), author: field("SecretAuthor", "SecretOther"), subject: field(""), keywords: field("one; two"),
+      creator: field("SecretWriter"), producer: field(""), created: field("2024-03-11T14:05:33+02:00"), changed: field("Tuesday, SecretDay"),
+    });
+    equal(details.extra, [["Company", "SecretCompany"], ["SourceModified", "2024-03-11 12:00:00"]]);
+    equal([details.xmp, details.marks], [[["History", "saved, 2024-03-10 10:00:00, SecretAgent"]], ["archive"]]);
+    equal([details.comments, details.programs], [["SecretSara", "SecretOmar"], ["InDesign"]]);
+    equal(details.files, [{ name: "SecretInvoice.xml", size: 17 }, { name: "SecretClip.txt", size: 14 }]);
+    equal([details.photos.length, details.photos[0].camera], [1, "SecretCamera"]);
+  });
+  test("a PDF without details has none", async function () {
+    const nothing = { value: "", other: "" };
+    equal(await readAll(await makePdf([[9, 9]])), {
+      fields: Object.fromEntries(Object.keys(NO_FIELDS).map(function (key) { return [key, nothing]; })),
+      extra: [], xmp: null, marks: [], photos: [], programs: null, comments: [], files: [],
+    });
+  });
+  test("details that are only in XMP are kept, and a broken XMP does no harm", async function () {
+    const withXmp = function (bytes) {
+      return makePdf([[9, 9]], function (doc, Lib) {
+        doc.catalog.set(Lib.PDFName.of("Metadata"), doc.context.register(doc.context.stream(bytes, { Type: "Metadata", Subtype: "XML" })));
+      });
+    };
+    const xmp = xmpWith("><dc:title><rdf:Alt><rdf:li>عقد &amp; more</rdf:li></rdf:Alt></dc:title><xmp:ModifyDate>2024-03-12T09:30:00+02:00</xmp:ModifyDate>");
+    const wide = new Uint8Array(Uint16Array.from("\ufeff" + xmp, function (letter) { return letter.charCodeAt(0); }).buffer);
+    for (const bytes of [new TextEncoder().encode(xmp), wide]) {
+      const after = await readAll(await change(await withXmp(bytes), { author: "me" }));
+      equal([after.fields.title.value, after.fields.author.value, after.fields.changed.value, after.xmp],
+        ["عقد & more", "me", "2024-03-12T09:30:00+02:00", null]);
+    }
+    const broken = await withXmp("<x:xmpmeta <<<");
+    equal([(await readAll(broken)).xmp, (await readAll(await change(broken, {}))).xmp], [[], null]);
+  });
+  test("one detail can be changed, and the rest stays as it was", async function () {
+    const before = await makeDetailed();
+    const bytes = await change(before, { title: "عنوان جديد", created: "2025-01-02T03:04:05+02:00" });
+    const [old, now] = [await readAll(before), await readAll(bytes)];
+    equal([now.fields.title.value, now.fields.created.value], ["عنوان جديد", "2025-01-02T03:04:05+02:00"]);
+    // The second list is gone, so nothing says something else anymore.
+    equal([now.xmp, now.marks, now.fields.author], [null, [], { value: "SecretAuthor", other: "" }]);
+    equal([now.fields.changed.value, now.fields.creator.value], ["Tuesday, SecretDay", "SecretWriter"]);
+    for (const what of EVERYTHING) equal(now[what], old[what]);
+  });
+  test("removing everything leaves nothing, not even in unused parts of the file", async function () {
+    const before = await makeDetailed();
+    equal(everythingIn((await Work.openPdf(before)).doc).includes("SecretOldVersion"), true);
+    const { doc, pages } = await Work.openPdf(await change(before, NO_FIELDS, EVERYTHING));
+    equal(everythingIn(doc).match(/Secret[A-Za-z]*/g), null);
+    equal([doc.context.trailerInfo.Info === undefined, pages.length], [true, 2]);
+    // What isn't about a person is still there.
+    const name = window.PDFLib.PDFName.of;
+    const items = doc.getPage(0).node.Annots();
+    equal(["StructTreeRoot", "PageLabels"].map(function (key) { return doc.catalog.has(name(key)); }), [true, true]);
+    equal([items.size(), items.lookup(0).lookup(name("Contents")).decodeText(), items.lookup(2).lookup(name("T")).decodeText()], [3, "check this", "fieldname"]);
+  });
+  test("each kind can be removed by itself", async function () {
+    const before = await makeDetailed();
+    for (const what of EVERYTHING) {
+      const now = await readAll(await change(before, {}, [what]));
+      equal([what, ...EVERYTHING.filter(function (other) { return !now[other] || !now[other].length; })], [what, what]);
+    }
+  });
+  test("a signature becomes a picture, and the other fields can still be filled in", async function () {
+    const { doc, notes } = await Work.openPdf(await change(await sample("signed.pdf"), {}));
+    const item = doc.getPage(0).node.Annots().lookup(0), name = window.PDFLib.PDFName.of;
+    equal([notes, String(item.lookup(name("Subtype"))), item.has(name("AP")), item.has(name("V"))], [[], "/Stamp", true, false]);
+    equal(doc.getForm().getFields().map(function (field) { return field.getName(); }), ["note"]);
+  });
+  test("a locked PDF needs its password, and the new one has none", async function () {
+    const locked = await sample("locked.pdf");
+    equal(await codeOf(change(locked, {})), "locked");
+    const { pages, notes } = await Work.openPdf(await change(locked, { title: "open" }, [], "abc"));
+    equal([pages.length, notes], [6, []]);
+  });
+  test("a PDF that doesn't say what was wished isn't given out", async function () {
+    const wish = { fields: { ...NO_FIELDS, title: " the spaces are lost " }, remove: [] };
+    equal(await codeOf(Details.changeDetails(await makePdf([[9, 9]]), "", wish, function () {})), "notClean");
+  });
+
   group("The pages to keep");
 
   const readFor24 = function (typed) { return App.readPages(typed, 24); };
@@ -1103,6 +1263,145 @@
       }
       page.find("#lang-switch").click();
       equal(page.texts("#images-go"), ["إنشاء ملف PDF وتنزيله"]);
+    } finally {
+      page.close();
+      try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}
+    }
+  });
+
+  group("The File details screen");
+
+  function fill(page, key, text) {
+    const field = page.find("#details-field-" + key);
+    field.value = text;
+    field.dispatchEvent(new page.app.Event("input"));
+  }
+  const press = function (page, key) { page.find("#details-field-" + key).parentNode.querySelector("button").click(); };
+  const tick = function (page, group) { page.find('#details-rest input[value="' + group + '"]').click(); };
+  async function saved(page) {
+    page.find("#details-go").click();
+    await until("the result", function () { return page.find("#details-status a") || page.find("#details-problems li"); }, 10);
+    equal(page.texts("#details-problems li"), []);
+    const link = page.find("#details-status a");
+    return { name: link.download, details: await readAll(await (await fetch(link.href)).arrayBuffer()) };
+  }
+
+  test("it starts with one button, and shows what the file says", async function () {
+    const page = await openTool("details");
+    const shown = function () { return page.texts(".actions .button:not([hidden])"); };
+    const value = function (key) { return page.find("#details-field-" + key).value; };
+    try {
+      equal([shown(), page.find("#details-empty").hidden, page.find("#details-file").hidden], [["Choose a PDF"], false, true]);
+      await page.add(["a.pdf", await makeDetailed()]);
+      equal([shown(), page.texts(".caption"), page.texts("#details-sum")],
+        [["Save and download", "Choose another PDF"], ["SecretTitleSecretAuthor"], ["Nothing is changed yet."]]);
+      equal([value("title"), value("created").slice(0, 16), value("changed"), page.find("#details-undo").hidden], ["SecretTitle", "2024-03-11T14:05", "", true]);
+      equal([page.texts("#details-field-author-hint"), page.texts("#details-field-created-hint"), page.texts("#details-field-changed-hint")], [
+        ["Another place in the file says SecretOther."], ["Time zone in the file: UTC+02:00"],
+        ["The file says Tuesday, SecretDay, which isn't a proper date."],
+      ]);
+      equal(page.texts("#details-rest .check").map(function (text) { return text.trim(); }),
+        ["restComments", "restPhotos", "restFiles", "restExtra", "restPrograms"].map(function (key) { return App.TEXT.en[key]; }));
+      equal(page.texts(".notes li"), [App.TEXT.en.noteArchive]);
+    } finally { page.close(); }
+  });
+  test("details are changed and removed one by one, and the page says what stays", async function () {
+    const page = await openTool("details");
+    try {
+      await page.add(["my contract.pdf", await makeDetailed()]);
+      fill(page, "title", "New title");
+      press(page, "author");
+      equal([page.texts(".caption"), page.doc.activeElement.id], [["New title"], "details-field-author"]);
+      for (const key of ["keywords", "creator", "changed"]) press(page, key);
+      for (const group of ["photos", "files", "extra", "programs"]) tick(page, group);
+      equal(page.texts("#details-sum"), ["The new PDF will still have: Title, Date created, and Names on comments."]);
+      const { name, details } = await saved(page);
+      equal(name, "my contract-new.pdf");
+      equal(Object.values(details.fields).map(function (field) { return field.value; }), ["New title", "", "", "", "", "", "2024-03-11T14:05:33+02:00", ""]);
+      equal([details.comments.length, details.photos, details.files, details.extra, details.programs], [2, [], [], [], null]);
+      equal(page.texts("#details-status")[0].includes(App.TEXT.en.detailsGone), true);
+      fill(page, "created", "2025-01-02T03:04");
+      equal(page.find("#details-status a"), null); // out of date
+      equal((await saved(page)).details.fields.created.value, "2025-01-02T03:04:00+02:00");
+    } finally { page.close(); }
+  });
+  test("everything can be removed at once, and brought back", async function () {
+    const page = await openTool("details");
+    try {
+      await page.add(["a.pdf", await makeDetailed()]);
+      page.find("#details-clear").click();
+      equal([page.texts("#details-sum"), page.texts(".caption"), page.all("#details-rest input:not(:checked)").length], [[App.TEXT.en.sumNoDetails], ["No title"], 0]);
+      page.find("#details-undo").click();
+      equal([page.texts("#details-sum"), page.texts(".caption"), page.all("#details-rest input:checked").length], [["Nothing is changed yet."], ["SecretTitleSecretAuthor"], 0]);
+      equal(page.texts("#details-field-changed-hint").length, 1);
+      page.find("#details-clear").click();
+      const { details } = await saved(page);
+      equal([Object.values(details.fields).some(function (field) { return field.value; }), details.comments, details.files], [false, [], []]);
+    } finally { page.close(); }
+  });
+  test("a file without details says so, and saving it promises nothing", async function () {
+    const page = await openTool("details");
+    try {
+      await page.add(["a.pdf", await makePdf([[100, 200]])]);
+      equal([page.texts("#details-sum"), page.texts("#details-rest .hint")], [[App.TEXT.en.sumNoDetails], [App.TEXT.en.restNothing]]);
+      await saved(page);
+      equal(page.texts("#details-status")[0].includes(App.TEXT.en.detailsGone), false);
+    } finally { page.close(); }
+  });
+  test("long lists open with a click, and each line is there", async function () {
+    const page = await openTool("details");
+    try {
+      await page.add(["a.pdf", await makePdf([[9, 9]], function (doc, Lib) {
+        const info = doc.context.obj({});
+        for (let i = 1; i <= 6; i++) info.set(Lib.PDFName.of("Entry" + i), Lib.PDFString.of("text " + i));
+        doc.context.trailerInfo.Info = doc.context.register(info);
+      })]);
+      const lines = function () { return page.texts("#details-rest li").filter(function (_, i) { return page.all("#details-rest li")[i].checkVisibility(); }); };
+      equal(lines(), ["Entry1: text 1", "Entry2: text 2", "Entry3: text 3"]);
+      page.find("#details-rest summary").click();
+      await until("the short list to go", function () { return lines().length === 6; });
+      equal([page.texts("#details-rest summary"), lines()[5]], [["Show all 6"], "Entry6: text 6"]);
+    } finally { page.close(); }
+  });
+  test("a locked file asks for its password first, and a wrong file changes nothing", async function () {
+    const page = await openTool("details");
+    try {
+      await page.add(["secret.pdf", await sample("locked.pdf")]);
+      equal([page.texts(".caption"), page.find("#details-form").hidden, page.find("#details-go").hidden], [["locked"], true, true]);
+      const lock = page.all(".lock")[0];
+      lock.querySelector("input").value = "abc";
+      lock.requestSubmit();
+      await until("the file to open", function () { return lock.hidden; });
+      equal([page.doc.activeElement.id, page.texts(".notes li")], ["details-field-title", [App.TEXT.en.noteProtected]]);
+      fill(page, "title", "mine");
+      await page.add(["photo.jpg", "not a pdf"]);
+      equal([page.texts(".file-name"), page.find("#details-field-title").value, page.texts("#details-problems li")],
+        [["secret.pdf"], "mine", ["photo.jpg wasn't added, because it isn't a PDF."]]);
+      equal((await saved(page)).details.fields.title.value, "mine");
+    } finally { page.close(); }
+  });
+  test("the work stays when the language changes, and nothing is cut off at 320 px", async function () {
+    const page = await openTool("details");
+    const before = (function () { try { return localStorage.getItem(App.LANG_KEY); } catch (e) { return null; } })();
+    try {
+      page.app.frameElement.style.width = "322px";
+      await page.add(["a_very_long_file_name_without_any_spaces_in_it_at_all.pdf", await makeDetailed()]);
+      fill(page, "title", "a_very_long_title_without_any_spaces_in_it_at_all_and_even_longer");
+      tick(page, "photos");
+      for (const el of page.all("details")) el.open = true;
+      const root = page.doc.documentElement;
+      for (const _ of [1, 2]) {
+        const panel = page.find("#details-file").getBoundingClientRect();
+        const cut = page.all("#details-file *").filter(function (el) {
+          const box = el.getBoundingClientRect();
+          return box.width && (box.left < panel.left - 1 || box.right > panel.right + 1);
+        });
+        equal([root.scrollWidth <= root.clientWidth, cut.map(function (el) { return el.tagName; })], [true, []]);
+        page.find("#lang-switch").click();
+      }
+      page.find("#lang-switch").click();
+      equal([page.texts("#details-go"), page.find("#details-field-title").value.length, page.find('#details-rest input[value="photos"]').checked],
+        [["حفظ وتنزيل"], 65, true]);
     } finally {
       page.close();
       try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}

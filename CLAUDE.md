@@ -6,7 +6,10 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 **2026-12-24: version 1.0** is on the live site: Merge, Split and Images to PDF, in English and Arabic, also offline, with
 the reviewed Arabic, the new name and the new icon. The maintainer tested it on the phone: all fine. The tag `v1.0.0`
-belongs on the commit that changed the status in the README to version 1.0. The maintainer makes it on GitHub.
+belongs on the commit "docs: version 1.0" (`2f250ce`). The maintainer makes it on GitHub.
+
+**The same day, after version 1.0:** the leftovers in Merge and Split are fixed, and **File details for PDFs** is built
+(step 10). The maintainer still has to test it on the phone and review its Arabic texts.
 
 The app was called PDF Toolbox until that day. It's now **PDF & Image Toolbox**, because the tools planned for
 `image-toolkit` are built here instead. That project had no tools yet, so there was nothing to move. The repo was renamed
@@ -70,13 +73,26 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   name and icon, all three tools, airplane mode, and the three screens in Arabic. All fine.
 - **Hidden data in Merge and Split** (2026-12-24): all 89 tests pass in both browsers. Files from ReportLab, Ghostscript,
   LibreOffice, ImageMagick and qpdf with photos full of data (RGB, gray, CMYK, progressive, with a video behind the
-  picture): ExifTool finds nothing in the photos of the result, and all pages look exactly the same. So do those of 12
-  real PDFs with 440 pages. It costs 0.6 seconds more for 15,000 pages, and 0.2 for 150 MB of photos.
+  picture): ExifTool finds nothing in the photos of the result, and all pages look exactly the same. So do those of 13
+  real PDFs with 436 pages. It costs 0.6 seconds more for 15,000 pages, and 0.2 for 150 MB of photos.
 - **Locked files from LibreOffice** (RC4 and AES-256, 300 pages): the text of the result is the same as with qpdf.
+- **File details** (2026-12-24): all 106 tests pass in both browsers, and it works in both when opened from the folder. In
+  Brave only: keyboard only, dropping files, 320 px and 200% zoom, light and dark, and the update from the version before,
+  which then works offline.
+- 38 PDFs went through it in both browsers, once with a new title and author, and once with everything removed. They came
+  from LibreOffice, Ghostscript, ReportLab, ImageMagick, qpdf and other programs, or were made for this: all kinds of
+  details, an old version inside the file, broken dates, broken XMP, locked, signed, a portfolio, XFA forms, tags. ExifTool,
+  qpdf, Poppler and pikepdf found nothing of what was removed. Pages and texts were the same as before, except for the
+  paper clips of removed files. Tags, page labels, form fields, layers and files that weren't ticked were still there.
+- File details and size: 155 MB opened in 0.6 seconds and was saved in 2, with about 640 MB of memory more. 15,000 pages took
+  2 and 11 seconds, with the page frozen for up to 0.8 seconds.
+- Moving Split's screen to `one-file.js` changed nothing: screenshots of Merge, Split and Images to PDF are identical.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
-  larger files on a phone.
+  larger files on a phone, File details on a phone.
 
-**Next step:** "File details" for PDFs (step 10 below). Nothing of it is built yet.
+**Next step:** what the maintainer finds on the phone and in the Arabic texts of File details. Then "File details" for
+photos (step 11 below). Nothing of that is built yet, but `readHidden()` in `image-work.js` reads the place, time, camera
+and name already.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -95,13 +111,15 @@ saves the upload, which matters on a slow connection.
 - **Images to PDF**: turn JPG and PNG images into one PDF, one image per page. Images can be put in order and
   rotated, and the page is A4, Letter or the shape of the image.
 
+- **File details**: see what a file says about itself, change it, or remove it. PDFs only so far (after version 1.0).
+  Title, author, subject, keywords, the program it was written with, the program that made the PDF, and the dates. All of
+  them can be changed, one by one or removed all at once. Below that, what else is in the file: extra entries from
+  programs such as Word, names on comments, hidden data in photos, attached files, data that programs left on pages.
+
 **Next**
 
-- **File details**: see what a file says about itself, change it, or remove it. One screen for PDFs and photos.
-  - PDFs first: title, author, subject, keywords, the program it was written with, the program that made the PDF, and
-    the dates. All of them can be changed, one by one or removed all at once. Below that, what else is in the file:
-    extra entries from programs such as Word, names on comments, photos with a location, attached files.
-  - Then photos (JPG and PNG): show the place, time and camera, and remove them. The picture itself stays exactly the
+- **File details for photos**, on the same screen.
+  - JPG and PNG: show the place, time and camera, and remove them. The picture itself stays exactly the
     same. Several at once, as a ZIP.
 - **Resize images** (planned for `image-toolkit` before): change the size, the quality and the format (JPG, PNG, WebP)
   on one screen, and see the size before and after. Several at once, as a ZIP.
@@ -113,13 +131,15 @@ watermark.
 
 **Limits to expect** (check each one while building, and tell the user in plain words):
 
-- Files are held in memory, about three times their size (less than twice for images), so very large PDFs may
-  fail, especially on phones.
-- Password-protected PDFs need the password. Both tools ask for it, and the result has no password.
-- Changing a signed PDF breaks its digital signature. Both tools say so, and keep only the signature's look.
+- Files are held in memory, about three times their size (four in File details, less than twice for images), so very
+  large PDFs may fail, especially on phones.
+- Password-protected PDFs need the password. All PDF tools ask for it, and the result has no password.
+- Changing a signed PDF breaks its digital signature. All PDF tools say so, and keep only the signature's look.
 - Merge and Split keep bookmarks, links between pages, form fields and layers. They drop attached files (and
   say so), and also page labels, scripts and accessibility tags (they don't say so).
-- A damaged PDF may open with pages missing. Both tools warn when they can tell.
+- A damaged PDF may open with pages missing. All PDF tools warn when they can tell.
+- File details always drops the second list of details (XMP), and with it the marks for archives (PDF/A) and accessibility
+  (PDF/UA). It says so. The accessibility tags themselves stay.
 - In one PDF, Split has each page once, even if it was typed twice (and says so).
 - Images to PDF keeps the images as they are, so the PDF is about as large as they are together.
 - Images to PDF takes JPG and PNG only. For HEIC (iPhone), WebP and others it names the kind and says to save it as
@@ -136,7 +156,7 @@ watermark.
 7. **Arabic wording review**: done.
 8. **New name**: done.
 9. **Release 1.0**: done (for the tag, see Status).
-10. **File details for PDFs.** Start with the leftovers in Merge and Split (see Technical notes).
+10. **File details for PDFs**: done, except for the phone test and the review of its Arabic.
 11. **File details for photos**, on the same screen.
 12. **Resize images.** With five tools, check that the links at the top still work well on phones.
 13. **Release 1.1**, with a short review of the new Arabic texts.
@@ -179,16 +199,18 @@ watermark.
 - **The library can lose the last byte of a stream** when its length is written after it, as LibreOffice does. In files
   locked with AES that cost the last words of about 1 page in 150, also in version 1.0. `fixStreamEnds()` in `pdf-work.js`
   corrects it from outside, using an internal part (`findEndOfStreamFallback`). Check it when updating the library.
-- **File details for PDFs** needs no new library: tried on 2026-12-24, it opened a PDF, changed the title (to Arabic) and
-  author and removed the XMP in 0.1 seconds, and nothing of the old values was left in the file.
-  - Open and save the whole document, instead of copying its pages like Merge does. Then tags, attached files and
+- **File details for PDFs** is in `pdf-details.js` and needs no new library.
+  - It opens and saves the whole document, instead of copying its pages like Merge does. So tags, attached files and
     page labels stay.
-  - The same details are often in two places, the Info list and XMP, and programs read either. After a change both must
-    say the same, or the XMP must be gone. Removing it also ends the PDF/A mark (for archives): say so.
-  - Load with `updateMetadata: false`, or the library writes its own name and dates. Read the saved file again
-    before saying that something is gone.
-  - A signature becomes invalid, and a password is gone after saving, as in the other tools.
-  - Say what it can't do: names in the text of the pages stay, and so do the file's name and its dates on the device.
+  - The same details are often in two places, the Info list and XMP, and programs read either. The new PDF only has Info,
+    so they can't say different things. What was only in XMP is taken over. When the two differ, the screen shows both.
+  - The file is opened again for every save, so "Undo all changes" always works, and the first open copy is dropped to
+    save memory.
+  - `changeDetails()` reads the new PDF again before giving it out, and fails with "notClean" when it isn't as wished.
+  - Attached files are emptied, not only taken off the list: accessibility tags can mention them too.
+  - The number in every PDF (`ID`) is replaced, because it shows that two files belong together.
+  - Dates keep their time zone, and the screen shows it. A date that is none stays as it is until it's changed.
+  - It says what it can't do: names in the text of the pages stay, and so do the file's name and its dates on the device.
     Don't promise that nobody could find out that a file was changed.
 - **File details for photos:** `openJpg()` and the PNG reader in `image-work.js` already leave the hidden data out, without
   touching the picture. To save a photo, put back two things they keep apart: the color profile, and how to turn the
@@ -203,13 +225,15 @@ watermark.
   It's about 1.7 MB in two files and only ships as ES modules, so it needs the `Blob` URL method
   described below to work from disk. Its worker is a module too, which Chromium blocks there, so test
   that part first. Leave it out until a tool needs it, and load it only when that tool opens.
-- **Structure:** one page, with a link per tool such as `#merge`. The PDF library loads when a tool
-  first needs it, so the first screen stays fast. Beside the files all family projects have:
-  `pdf-work.js` opens, joins and splits PDFs and `image-work.js` reads images and makes a PDF of them, both without
-  interface code. Each tool's screen has its own file (`merge.js`, `split.js`, `images.js`), `shared.js` has what
-  the screens have in common (sheets, file, password, messages), `file-list.js` is the list of files that Merge and
-  Images to PDF share, and `test-files/` holds small samples for the tests. `offline.js` is the page's side of
-  `sw.js`: the new version message and the install button.
+- **Structure:** one page, with a link per tool such as `#merge`. The PDF library loads when a tool first needs it, so the
+  first screen stays fast. Beside the files all family projects have:
+  - The work, without interface code: `pdf-work.js` opens, joins and splits PDFs, `pdf-details.js` reads and changes what
+    a PDF says about itself, and `image-work.js` reads images and makes a PDF of them.
+  - The screens: each tool has its own file (`merge.js`, `split.js`, `images.js`, `details.js`). `shared.js` has what they
+    have in common (sheets, file, password, messages). `file-list.js` is the list of files that Merge and Images to PDF
+    share, and `one-file.js` the screen for one file that Split and File details share.
+  - `offline.js` is the page's side of `sw.js`: the new version message and the install button. `test-files/` holds small
+    samples for the tests.
 - **Arabic page numbers and watermarks** need care: the built-in PDF fonts have no Arabic, and a
   font alone doesn't join or order the letters. Drawing the text as an image is the simple way.
 
@@ -285,6 +309,9 @@ install it: `/plugin install frontend-design@claude-plugins-official`, then `/re
 - **In Images to PDF** the sheets are larger and white, with the picture on them as in the PDF, also in dark mode.
   Each has its page number, and there is no soft color. Up to 12 are drawn. The page size is right below them,
   because it changes them.
+- **In File details** the strip shows all pages, and the caption under them is the title and author, as PDF programs show
+  them. It follows the typing. The sentence below says what the new PDF will still have, not what changes. "Remove all
+  details" comes first in the list, because most people come for that.
 - **The result is the only decoration.** Everything around it stays quiet: no gradients or shadows.
 - **Colors** are the tokens at the top of `style.css`. Purple (light mode) or lilac (dark mode) is the
   only accent. Don't swap them: purple on dark (2.6:1) and lilac on light (2.3:1) are too faint.

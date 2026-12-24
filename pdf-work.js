@@ -387,6 +387,31 @@
     return names;
   }
 
+  // A PDF keeps lists of named things, such as the targets of links ("Dests") and attached files
+  // ("EmbeddedFiles"), as a tree. Gives all of them as [name, thing].
+  function readNames(Lib, doc, kind) {
+    const { PDFName, PDFDict, PDFArray, PDFString, PDFHexString } = Lib;
+    const found = [];
+    const names = doc.catalog.lookup(PDFName.of("Names"));
+    const branches = [names instanceof PDFDict && names.lookup(PDFName.of(kind))];
+    const seen = new Set();
+    while (branches.length) {
+      const branch = branches.pop();
+      if (!(branch instanceof PDFDict) || seen.has(branch)) continue;
+      seen.add(branch);
+      const pairs = branch.lookup(PDFName.of("Names"));
+      if (pairs instanceof PDFArray) {
+        for (let i = 0; i + 1 < pairs.size(); i += 2) {
+          const name = pairs.lookup(i);
+          if (name instanceof PDFString || name instanceof PDFHexString) found.push([name.decodeText(), pairs.lookup(i + 1)]);
+        }
+      }
+      const kids = branch.lookup(PDFName.of("Kids"));
+      if (kids instanceof PDFArray) for (let i = 0; i < kids.size(); i++) branches.push(kids.lookup(i));
+    }
+    return found;
+  }
+
   // ---- Links ----
 
   // A link names its target ("chapter2") or gives it directly: [page, position]. Names belong
@@ -401,23 +426,7 @@
       if (old instanceof PDFDict) {
         for (const [name] of old.entries()) targets.set(name.decodeText(), old.lookup(name));
       }
-      const names = doc.catalog.lookup(PDFName.of("Names"));
-      const branches = [names instanceof PDFDict && names.lookup(PDFName.of("Dests"))];
-      const seen = new Set();
-      while (branches.length) {
-        const branch = branches.pop();
-        if (!(branch instanceof PDFDict) || seen.has(branch)) continue;
-        seen.add(branch);
-        const pairs = branch.lookup(PDFName.of("Names"));
-        if (pairs instanceof PDFArray) {
-          for (let i = 0; i + 1 < pairs.size(); i += 2) {
-            const name = pairs.lookup(i);
-            if (isText(name)) targets.set(name.decodeText(), pairs.lookup(i + 1));
-          }
-        }
-        const kids = branch.lookup(PDFName.of("Kids"));
-        if (kids instanceof PDFArray) for (let i = 0; i < kids.size(); i++) branches.push(kids.lookup(i));
-      }
+      for (const [name, target] of readNames(Lib, doc, "Dests")) targets.set(name, target);
     }
     function isText(value) { return value instanceof PDFString || value instanceof PDFHexString; }
 
@@ -480,17 +489,18 @@
       }
       if (kind !== PDFName.of("Widget")) continue;
 
-      // A signature is only valid in the PDF that was signed. Keep how it looks, as a stamp.
-      // Its data was left out already.
-      if (isSignature(Lib, item)) {
-        const parent = item.lookup(PDFName.of("Parent"));
-        if (parent instanceof PDFDict) parent.delete(PDFName.of("V"));
-        for (const key of ["V", "FT", "T", "Ff", "Lock", "SV", "MK", "Parent"]) item.delete(PDFName.of(key));
-        item.set(PDFName.of("Subtype"), PDFName.of("Stamp"));
-      } else {
-        dropEmptyKids(Lib, item);
-      }
+      if (isSignature(Lib, item)) makeStamp(Lib, item);
+      else dropEmptyKids(Lib, item);
     }
+  }
+
+  // A signature is only valid in the PDF that was signed. Keeps how it looks, without its data.
+  function makeStamp(Lib, item) {
+    const name = Lib.PDFName.of;
+    const parent = item.lookup(name("Parent"));
+    if (parent instanceof Lib.PDFDict) parent.delete(name("V"));
+    for (const key of ["V", "FT", "T", "Ff", "Lock", "SV", "MK", "Parent"]) item.delete(name(key));
+    item.set(name("Subtype"), name("Stamp"));
   }
 
   // Parts of a form field that were on a page left out.
@@ -788,5 +798,9 @@
     return fflate.zipSync(Object.fromEntries(files), { level: 0 });
   }
 
-  window.PdfWork = { loadLibrary, openPdf, joinPdfs, takePages, makeZip };
+  window.PdfWork = {
+    loadLibrary, openPdf, joinPdfs, takePages, makeZip, problem, pause,
+    // For pdf-details.js. The first argument of each is the library.
+    tools: { itemsOn, readNames, isSignature, makeStamp, visitAll, removeUnused, removeProgramData, cleanPhotos, readJpg },
+  };
 })();

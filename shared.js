@@ -101,12 +101,12 @@
   // 2. File
   // ---------------------------------------------------------------------------
 
-  // A file on a screen: { name, size, bytes, state, doc, pages, notes, wrong, about }. The state
-  // is "opening", "locked" or "ready". "about" holds the elements that show the file: its name
+  // A file on a screen: { name, size, source, password, bytes, state, doc, pages, notes, wrong,
+  // about }. The state is "opening", "locked" or "ready". "about" holds the elements that show the file: its name
   // and facts, the notes and, for tools that open PDFs, the password form. unlock() is called
   // when a password is sent.
   function newFile(source, unlock) {
-    const file = { name: source.name, size: source.size, state: "opening", pages: [], notes: [], wrong: false };
+    const file = { name: source.name, size: source.size, source: source, state: "opening", pages: [], notes: [], wrong: false };
     const text = make("div", "file-text");
     const name = make("bdi", "", file.name);
     name.dir = "auto";
@@ -153,7 +153,7 @@
 
   async function openBytes(file, password) {
     try {
-      Object.assign(file, await window.PdfWork.openPdf(file.bytes, password), { state: "ready", bytes: null });
+      Object.assign(file, await window.PdfWork.openPdf(file.bytes, password), { state: "ready", bytes: null, password });
     } catch (error) {
       if (error.code === "wrongPassword") return "locked";
       if (error.code === "locked") {

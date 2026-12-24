@@ -19,20 +19,21 @@
   //   texts                the text keys for { working, manyFiles }
   //   field                the first field, for the keyboard after a password
   //   typeFirst            put the cursor there after opening a file too
-  //   opened(file)         a file was opened: get the fields ready. Gives an error's key if it can't
+  //   opened(file)         a file was opened: get the fields ready. If this fails, the file is refused
   //   draw(file)           draws the strip and the fields. Only called when a file is open
   //   findStop(file)       shows what must be fixed first, and gives the field for it
   //   make(file, onStep)   gives { bytes, name } and what the message needs. onStep(text key, values)
   //                        shows progress
   //   ready(result)        gives the message for a finished result
   //   failed(error)        gives the text key when it didn't work
-  // Gives what the tool needs to change something itself: { changed, draw, tell, isBusy }.
+  // Gives what the tool needs to change something itself: { changed, draw, tell, isBusy }. isBusy()
+  // is also true while the result shows, so that nothing talks over its message.
   function startOneFile(tool, own) {
     const section = document.querySelector('[data-tool="' + tool + '"]');
     const find = function (name) { return document.getElementById(tool + "-" + name); };
     const empty = find("empty"), strip = find("strip"), sum = find("sum"), panel = find("file"), about = find("about");
     const form = find("form"), problems = find("problems"), status = find("status"), said = find("said");
-    const goButton = find("go"), addButton = find("add"), input = find("input"), more = find("more");
+    const goButton = find("go"), addButton = find("add"), input = find("input");
 
     let file = null;     // as newFile() in shared.js makes it
     let errors = [];     // [text key, values], shown until the next change
@@ -119,7 +120,6 @@
       empty.hidden = Boolean(file);
       strip.hidden = panel.hidden = !file;
       sum.hidden = form.hidden = goButton.hidden = !ready;
-      if (more) more.hidden = !ready;
       addButton.classList.toggle("main", !file);
       addButton.textContent = say(file ? "chooseOther" : "choosePdf");
       if (file) {
@@ -136,7 +136,6 @@
 
     function drawStatus() {
       panel.inert = addButton.disabled = busy;
-      if (more) more.inert = busy;
       goButton.setAttribute("aria-disabled", String(busy));
       if (busy) status.textContent = say(progress[0], progress[1]);
       else if (result) drawResult(status, own.ready(result), result);

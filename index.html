@@ -24,6 +24,7 @@
         <a href="#merge" data-i18n="mergeTab">Merge</a>
         <a href="#split" data-i18n="splitTab">Split</a>
         <a href="#images" data-i18n="imagesTab">Images to PDF</a>
+        <a href="#details" data-i18n="detailsTab">File details</a>
       </nav>
       <button type="button" class="lang" id="lang-switch" lang="ar">العربية</button>
     </div>
@@ -109,6 +110,40 @@
       <p class="status" id="images-status" role="status"></p>
       <p class="only-heard" id="images-said" role="status"></p>
     </section>
+    <section data-tool="details" hidden>
+      <h1 tabindex="-1" data-i18n="detailsTitle">File details</h1>
+      <p class="lead" data-i18n="detailsLead">See who made a PDF, when and with which program, then change or remove it. Your file is safe and never leaves this device.</p>
+
+      <!-- details.js fills these in. First what the new PDF says about itself, then what can be changed. -->
+      <div class="empty" id="details-empty">
+        <p data-i18n="detailsEmpty">No file yet. Choose a PDF to see its details.</p>
+        <p class="drop-hint" data-i18n="splitDrop">You can also drag and drop it here.</p>
+      </div>
+      <ul class="strip" id="details-strip" aria-label="All pages of this PDF" data-i18n-label="splitStripAll" hidden></ul>
+      <p class="sum" id="details-sum" hidden></p>
+      <div class="files single" id="details-file" hidden>
+        <div class="file" id="details-about"></div>
+        <form class="details" id="details-form" hidden>
+          <div class="all">
+            <button type="button" class="button" id="details-clear" data-i18n="detailsClear">Remove all details</button>
+            <button type="button" class="button quiet" id="details-undo" data-i18n="detailsUndo">Undo all changes</button>
+          </div>
+          <div class="fields" id="details-fields"></div>
+          <fieldset class="rest" id="details-rest">
+            <legend data-i18n="restTitle">Also in this file</legend>
+          </fieldset>
+          <p class="hint" data-i18n="detailsLimits">What stays as it is: names in the text of the pages, the name of the file, and its dates on your device.</p>
+        </form>
+      </div>
+      <ul class="problems" id="details-problems" role="alert"></ul>
+      <div class="actions">
+        <button type="submit" class="button main" id="details-go" form="details-form" data-i18n="detailsGo" hidden>Save and download</button>
+        <button type="button" class="button" id="details-add">Choose a PDF</button>
+        <input type="file" id="details-input" accept=".pdf,application/pdf" hidden>
+      </div>
+      <p class="status" id="details-status" role="status"></p>
+      <p class="only-heard" id="details-said" role="status"></p>
+    </section>
   </main>
 
   <footer>
@@ -120,6 +155,7 @@
 
   <script src="app.js"></script>
   <script src="pdf-work.js"></script>
+  <script src="pdf-details.js"></script>
   <script src="image-work.js"></script>
   <script src="shared.js"></script>
   <script src="offline.js"></script>
@@ -128,5 +164,6 @@
   <script src="merge.js"></script>
   <script src="split.js"></script>
   <script src="images.js"></script>
+  <script src="details.js"></script>
 </body>
 </html>
