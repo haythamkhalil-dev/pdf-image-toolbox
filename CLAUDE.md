@@ -4,6 +4,11 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
+**2026-12-24, late night: a new look**, after version 1.2 and without a version of its own yet. It's still "Page strip", in the brand's
+colors, with a colored area for the title and the result, the icon at the top, a drawing for each tool on its first screen, and all
+tool links in one line that can be swiped on phones. The tools work as before, and no text was changed. The maintainer hasn't tried it
+on the phone yet.
+
 **2026-12-24, night: version 1.2** is on the live site, with a sixth tool: **Pages** (rotate, delete and move the pages of a PDF, on
 one screen). The maintainer tested it on the phone and reviewed its Arabic: all fine. The tag is `v1.2.0`, on the commit
 "docs: version 1.2". Also new: Merge and Split leave out files that are attached to a single page.
@@ -148,12 +153,16 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - **Pages on the maintainer's Android phone** (2026-12-24), from the live site: the pictures, also when scrolling quickly, selecting,
   rotating, deleting and undoing, dragging a page by holding it, also to the bottom edge, typing a place, saving and opening the new
   PDF, a PDF with 1,252 pages, Arabic, and airplane mode. All fine.
-- Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
+- **The new look** (2026-12-24, on the laptop): all 162 tests pass in both browsers, and it works in both when opened from the folder. In
+  Brave only: keyboard only, dragging with mouse and touch, dropping files, 320 px and 200% zoom, light and dark, both languages, and the
+  update from version 1.2, which then works offline. Also looked at: locked files, a wrong password, 13 files, mistakes in the fields.
+- Not tested: the new look on a phone and with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
 **Next step:** the next of the later tools, "PDF to images" (step 15). The library that
-draws pages (`pdf-pictures.js`) is there now, so it's mostly a screen. A seventh link at the top won't fit in two lines on phones, and
-compress PDF, page numbers and watermark come after it. So decide first where the links go, with room for all of them.
+draws pages (`pdf-pictures.js`) is there now, so it's mostly a screen. The line of links at the top has room for more of them. Ten links
+are about 1040 px wide in English, so with more than six, let the line stay under the name on laptops too (`min-width: 960px` in
+`style.css`). There it fits from about 1120 px on.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -364,6 +373,9 @@ saves the upload, which matters on a slow connection.
 
 **Decided:**
 
+- The tool links are one line that can be swiped on phones (2026-12-24), instead of two lines or a menu. It has room for all planned
+  tools, saves space, and nothing is hidden behind a button. The chosen link moves to the middle, and the line fades out where more
+  links are.
 - Rotating, deleting and moving pages are one screen, "Pages" (2026-12-24). All three work on the same pages, people often need two of
   them for one scan, and it's one link at the top instead of three.
 - Pages has real pictures, although the library for them is large: without them, nobody can see which page is sideways or blank.
@@ -430,12 +442,13 @@ on the same origin, with its own look. Its storage keys start with `ccb-`.
 Load the `frontend-design` skill before any interface work (Anthropic's plugin for Claude Code). To
 install it: `/plugin install frontend-design@claude-plugins-official`, then `/reload-plugins`.
 
-**The family look is "Page strip"**, chosen on 2026-12-23 from three directions.
+**The family look is "Page strip"**, chosen on 2026-12-23 from three directions, and refreshed on 2026-12-24. The refresh is only in this
+project so far: the other tools of the family need it too (colors, colored area, icon at the top, controls).
 
 - **Main idea: show the result first, then the controls.** Merge draws every page of
   the finished PDF as a small sheet at the top, grouped by file. Under each group is a line with the
   file's number and its page range ("2 pages 7–8"). The file list and buttons come below. Files alternate
-  between solid and soft sheets, and always have a number. Long PDFs are
+  between solid and white sheets, and always have a number, which is a small sheet of the same kind in the list. Long PDFs are
   shortened: the first pages, a count such as "+109", and the last page. One file gets up to 12 sheets and
   all files together about 48 (`planStrip` in `shared.js`). A locked file is one dashed sheet.
 - **In Split** the strip shows the pages being kept, with their page numbers in the original, and follows the
@@ -454,12 +467,18 @@ install it: `/plugin install frontend-design@claude-plugins-official`, then `/re
 - **In Resize images** the strip shows the new images. The line above each number stands for the old file, and its thick part
   for the new one, with the new size beside the number. The sentence below says how much smaller all are together. Then come the
   choices, and the list with "Before" and "After".
-- **The result is the only decoration.** Everything around it stays quiet: no gradients or shadows.
-- **Colors** are the tokens at the top of `style.css`. Purple (light mode) or lilac (dark mode) is the
+- **The colored area** (`.stage`) has the title and the result, from edge to edge, and the chosen link at the top is its tab. The work
+  is below it. In Pages it has everything, because there the result is what people work on.
+- **The first screen** of a tool has a drawing of what it does, made of the same sheets and line as the strip. A new tool needs one
+  too. The button is in the drop area. In the page it comes later, because the files go between them, and `style.css` moves it.
+- **The result is the only decoration**, with the drawing that stands for it. Everything around it stays quiet: no gradients or shadows.
+- **Colors** are the tokens at the top of `style.css`. They are the maintainer's brand colors, the same as on haythamkhalil.dev:
+  ink `#141414`, paper `#F2F2F2`, white, purple `#6A35C9` (the most important one) and, for dark mode, lilac `#AE91E8`. The other
+  tones are mixed from these, so don't tint the grays. Purple (light mode) or lilac (dark mode) is the
   only accent. Don't swap them: purple on dark (2.6:1) and lilac on light (2.3:1) are too faint.
 - **Light and dark** follow the device. There is no switch.
 - **Type:** IBM Plex Sans and IBM Plex Sans Arabic, which are made to match. Weights 400 and 600 only.
-- **Shapes:** white (or dark gray) lists on the page background, 6 px corners, a dashed outline for
+- **Shapes:** white (or dark gray) lists on the page background, 10 px corners (2 px for sheets), a dashed outline for
   empty areas. The main button is filled, the second one is outlined.
 
 **Easy to use**
