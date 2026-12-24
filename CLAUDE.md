@@ -4,9 +4,9 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-24: everything for version 1.0 is on the live site**: Merge, Split and Images to PDF, in English and Arabic,
-also offline, with the reviewed Arabic, the new name and the new icon. **It isn't released yet:** the maintainer tests it
-on the phone first. Make the tag `v1.0.0` only when the maintainer says so, and change the status in the README then.
+**2026-12-24: version 1.0 is ready and on the live site**: Merge, Split and Images to PDF, in English and Arabic, also
+offline, with the reviewed Arabic, the new name and the new icon. The maintainer tested it on the phone: all fine. **Only
+the release itself is left:** make the tag `v1.0.0` when the maintainer says so, and change the status in the README then.
 
 The app was called PDF Toolbox until that day. It's now **PDF & Image Toolbox**, because the tools planned for
 `image-toolkit` are built here instead. That project had no tools yet, so there was nothing to move. The repo was renamed
@@ -66,10 +66,12 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   (Brave), and the update from the version before was taken and works offline (Brave).
 - The live site at the new address (2026-12-24): its files match the repo, and all 86 tests pass there in both browsers.
   In Brave, all three tools work there without internet, and opening it contacts no other site.
+- **Version 1.0 on the maintainer's Android phone** (2026-12-24, Brave), at the new address: installing it with the new
+  name and icon, all three tools, airplane mode, and the three screens in Arabic. All fine.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone.
 
-**Next step:** the maintainer's phone test and the release (step 9 below), then "Remove hidden data" (step 10).
+**Next step:** "File details" for PDFs (step 10 below). Nothing of it is built yet.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -88,16 +90,19 @@ saves the upload, which matters on a slow connection.
 - **Images to PDF**: turn JPG and PNG images into one PDF, one image per page. Images can be put in order and
   rotated, and the page is A4, Letter or the shape of the image.
 
-**Next, for images** (planned for `image-toolkit` before):
+**Next**
 
-- **Remove hidden data**: save a photo without the place, time, camera and small preview hidden in it. The picture
-  itself stays exactly the same.
-- **Resize images**: change the size, the quality and the format (JPG, PNG, WebP) on one screen, and see the size
-  before and after.
-- Both take several images at once, and give a ZIP then.
+- **File details**: see what a file says about itself, change it, or remove it. One screen for PDFs and photos.
+  - PDFs first: title, author, subject, keywords, the program it was written with, the program that made the PDF, and
+    the dates. All of them can be changed, one by one or removed all at once. Below that, what else is in the file:
+    extra entries from programs such as Word, names on comments, photos with a location, attached files.
+  - Then photos (JPG and PNG): show the place, time and camera, and remove them. The picture itself stays exactly the
+    same. Several at once, as a ZIP.
+- **Resize images** (planned for `image-toolkit` before): change the size, the quality and the format (JPG, PNG, WebP)
+  on one screen, and see the size before and after. Several at once, as a ZIP.
 
 **Later, one at a time:** rotate pages, delete or reorder pages, PDF to images, page numbers,
-watermark, metadata remover.
+watermark.
 
 **Not for now:** PDF to Word, heavy compression.
 
@@ -125,11 +130,12 @@ watermark, metadata remover.
 6. **Offline and install**: done.
 7. **Arabic wording review**: done.
 8. **New name**: done.
-9. **Release 1.0**: on the live site, but not released yet (see Status).
-10. **Remove hidden data.**
-11. **Resize images.** With five tools, check that the links at the top still work well on phones.
-12. **Release 1.1**, with a short review of the new Arabic texts.
-13. **Later tools**, one at a time, in the order listed above.
+9. **Release 1.0**: ready. Only the tag is left (see Status).
+10. **File details for PDFs.** Start with the leftovers in Merge and Split (see Technical notes).
+11. **File details for photos**, on the same screen.
+12. **Resize images.** With five tools, check that the links at the top still work well on phones.
+13. **Release 1.1**, with a short review of the new Arabic texts.
+14. **Later tools**, one at a time, in the order listed above.
 
 ## Technical notes
 
@@ -157,7 +163,23 @@ watermark, metadata remover.
   Brave changes about 0.2% of the pixels, by 1 of 255, which nobody can see. Not tested yet: Firefox with strict
   privacy settings, which may spoil the whole picture. So before saving, draw a few known pixels and read them back,
   and refuse when they come out clearly wrong.
-- **Remove hidden data:** `openJpg()` and the PNG reader in `image-work.js` already leave the hidden data out, without
+- **What the results say about themselves**, checked on 2026-12-24 with files made for it: Images to PDF leaves nothing.
+  Merge and Split leave out the title, author, subject, keywords, programs, dates and XMP of the documents. They still
+  **keep some things that belong to pages**: `/Metadata`, `/PieceInfo` and `/LastModified` of a page, the location and
+  camera inside photos that are in the PDF, and the names on comments. Leave out the first three always, and the data in
+  the photos if it can be done without touching the picture. Keep the names: they are part of the comments.
+- **File details for PDFs** needs no new library: tried on 2026-12-24, it opened a PDF, changed the title (to Arabic) and
+  author and removed the XMP in 0.1 seconds, and nothing of the old values was left in the file.
+  - Open and save the whole document, instead of copying its pages like Merge does. Then tags, attached files and
+    page labels stay.
+  - The same details are often in two places, the Info list and XMP, and programs read either. After a change both must
+    say the same, or the XMP must be gone. Removing it also ends the PDF/A mark (for archives): say so.
+  - Load with `updateMetadata: false`, or the library writes its own name and dates. Read the saved file again
+    before saying that something is gone.
+  - A signature becomes invalid, and a password is gone after saving, as in the other tools.
+  - Say what it can't do: names in the text of the pages stay, and so do the file's name and its dates on the device.
+    Don't promise that nobody could find out that a file was changed.
+- **File details for photos:** `openJpg()` and the PNG reader in `image-work.js` already leave the hidden data out, without
   touching the picture. To save a photo, put back two things they keep apart: the color profile, and how to turn the
   photo (as Exif data with nothing else in it). Read the saved file again before saying that the data is gone.
 - **Saving WebP:** some browsers quietly give a PNG instead. Check the type of the result before naming the file. JPG
@@ -179,7 +201,6 @@ watermark, metadata remover.
   `sw.js`: the new version message and the install button.
 - **Arabic page numbers and watermarks** need care: the built-in PDF fonts have no Arabic, and a
   font alone doesn't join or order the letters. Drawing the text as an image is the simple way.
-- **Metadata remover:** the library writes its own metadata when saving, so check the saved file.
 
 ## Open questions
 
@@ -187,6 +208,8 @@ watermark, metadata remover.
 
 **Decided:**
 
+- Metadata of PDFs and hidden data of photos are one tool, "File details" (in Arabic "تفاصيل الملف", to be reviewed),
+  and PDFs come first (2026-12-24). It's the same question for both, and it saves a link at the top.
 - The image tools are part of this app, on two screens instead of four (2026-12-24). They share the file list and the
   code that reads images, and smaller images make smaller PDFs.
 - The name is "PDF & Image Toolbox", in Arabic "أدوات PDF والصور". Under the icon, where there is little room, it's

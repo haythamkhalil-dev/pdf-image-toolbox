@@ -17,10 +17,10 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 - **Images to PDF**: turn JPG and PNG images into one PDF, in the order you choose, on A4, Letter or pages with the
   shape of the image. Photos keep their full quality, but not their hidden data, such as where they were taken.
 
-Planned next, for photos and other images: remove hidden data such as the location, and change the size, quality or
-format.
+Planned next: see, change or remove what a file says about itself, such as the author of a PDF or the location of a
+photo. After that: change the size, quality or format of images.
 
-Later, one at a time: rotate, delete and reorder pages, PDF to images, page numbers, watermark, and a metadata remover.
+Later, one at a time: rotate, delete and reorder pages, PDF to images, page numbers and watermark.
 
 ## Good to know
 
@@ -28,6 +28,8 @@ Later, one at a time: rotate, delete and reorder pages, PDF to images, page numb
 - The new PDF has no password, even if the original had one.
 - Digital signatures stay visible, but are no longer valid in the new PDF.
 - Attached files, page labels, scripts and accessibility tags are not kept.
+- The title, author and dates of the original PDFs are not kept either. Names on comments are, and so is hidden data
+  inside photos that are already in a PDF.
 - iPhone photos in the HEIC format, WebP and other kinds of images have to be saved as JPG or PNG first.
 
 ## How it works
