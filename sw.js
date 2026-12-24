@@ -41,7 +41,7 @@ const FILES = [
 
 // The fingerprint of these files. It must change whenever one of them does, or people keep the
 // old version. tests.js checks it and says what to write here.
-const VERSION = "7a60d3915e5e";
+const VERSION = "5c4e9e577698";
 
 // All the sites on haythamkhalil.dev share one storage, hence the prefix.
 const PREFIX = "pdf-image-toolbox-";

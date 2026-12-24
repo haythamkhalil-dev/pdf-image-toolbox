@@ -68,6 +68,11 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   In Brave, all three tools work there without internet, and opening it contacts no other site.
 - **Version 1.0 on the maintainer's Android phone** (2026-12-24, Brave), at the new address: installing it with the new
   name and icon, all three tools, airplane mode, and the three screens in Arabic. All fine.
+- **Hidden data in Merge and Split** (2026-12-24): all 89 tests pass in both browsers. Files from ReportLab, Ghostscript,
+  LibreOffice, ImageMagick and qpdf with photos full of data (RGB, gray, CMYK, progressive, with a video behind the
+  picture): ExifTool finds nothing in the photos of the result, and all pages look exactly the same. So do those of 12
+  real PDFs with 440 pages. It costs 0.6 seconds more for 15,000 pages, and 0.2 for 150 MB of photos.
+- **Locked files from LibreOffice** (RC4 and AES-256, 300 pages): the text of the result is the same as with qpdf.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone.
 
@@ -163,11 +168,17 @@ watermark.
   Brave changes about 0.2% of the pixels, by 1 of 255, which nobody can see. Not tested yet: Firefox with strict
   privacy settings, which may spoil the whole picture. So before saving, draw a few known pixels and read them back,
   and refuse when they come out clearly wrong.
-- **What the results say about themselves**, checked on 2026-12-24 with files made for it: Images to PDF leaves nothing.
-  Merge and Split leave out the title, author, subject, keywords, programs, dates and XMP of the documents. They still
-  **keep some things that belong to pages**: `/Metadata`, `/PieceInfo` and `/LastModified` of a page, the location and
-  camera inside photos that are in the PDF, and the names on comments. Leave out the first three always, and the data in
-  the photos if it can be done without touching the picture. Keep the names: they are part of the comments.
+- **What the results say about themselves**, checked with files made for it: Images to PDF leaves nothing. Merge and
+  Split leave out the title, author, subject, keywords, programs, dates and XMP of the documents. Since 2026-12-24 they
+  also leave out what is on single pages and pictures: `/Metadata`, `/PieceInfo`, `/LastModified`, and the place, time,
+  camera, comments and videos inside JPG photos (`cleanJpg()` in `image-work.js`; the picture, its color profile and the
+  JFIF mark stay byte for byte). Names on comments stay: they are part of the comments. Not cleaned: JPEG 2000 images,
+  and the program name that layers can have.
+- **The library saves every object**, also those that nothing mentions anymore, such as the details of an earlier version
+  of the file. So `removeUnused()` runs before every save.
+- **The library can lose the last byte of a stream** when its length is written after it, as LibreOffice does. In files
+  locked with AES that cost the last words of about 1 page in 150, also in version 1.0. `fixStreamEnds()` in `pdf-work.js`
+  corrects it from outside, using an internal part (`findEndOfStreamFallback`). Check it when updating the library.
 - **File details for PDFs** needs no new library: tried on 2026-12-24, it opened a PDF, changed the title (to Arabic) and
   author and removed the XMP in 0.1 seconds, and nothing of the old values was left in the file.
   - Open and save the whole document, instead of copying its pages like Merge does. Then tags, attached files and

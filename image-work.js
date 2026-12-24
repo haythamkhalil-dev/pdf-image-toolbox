@@ -70,6 +70,38 @@
   // 2. JPG: a row of segments, each with a marker (FF and a number) and a length
   // ---------------------------------------------------------------------------
 
+  // Gives the segments one by one, as { marker, at, start, end }: "at" is where it begins, and
+  // its data goes from "start" to "end". The last one, "end of image", is missing in a cut file.
+  function* readSegments(bytes) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+    let at = 2;
+    while (at + 1 < bytes.length) {
+      const marker = bytes[at + 1];
+      if (bytes[at] !== 0xff || marker === 0xff) { at++; continue; } // filler
+      if (marker === END_OF_IMAGE) {
+        yield { marker, at, start: at + 2, end: at + 2 };
+        return;
+      }
+      if (marker < 0xc0 || (marker >= 0xd0 && marker <= 0xd8)) { at += 2; continue; } // no length
+      if (at + 4 > bytes.length) return;
+      let end = at + 2 + view.getUint16(at + 2);
+      if (marker === 0xda) end = endOfScan(bytes, end);
+      yield { marker, at, start: at + 4, end };
+      at = end;
+    }
+  }
+  const END_OF_IMAGE = 0xd9;
+
+  // What an extra segment holds, from programs and cameras: "Adobe" (how the colors are stored),
+  // "JFIF" (the same, and a small preview if it's long), "Exif", "ICC_PROFILE" and so on.
+  // A segment that belongs to the picture gives null.
+  function findExtra(bytes, { marker, start, end }) {
+    if (marker === 0xfe) return "comment";
+    if (marker < 0xe0 || marker > 0xef) return null;
+    const name = { 0xe0: "JFIF", 0xe1: "Exif", 0xe2: "ICC_PROFILE", 0xee: "Adobe" }[marker];
+    return name && textAt(bytes.subarray(0, end), start, name.length) === name ? name : "other";
+  }
+
   // Keeps only what is needed to draw the picture. Left out are the place and time a photo was
   // taken, the small preview of it (which can still show what was cut off), and what phones add
   // after the picture, such as a short video.
@@ -79,37 +111,23 @@
     const profile = [];
     let size = null, orientation = 1, adobe = false, ended = false;
 
-    let at = 2;
-    while (at + 1 < bytes.length && !ended) {
-      const marker = bytes[at + 1];
-      if (bytes[at] !== 0xff || marker === 0xff) { at++; continue; } // filler
-      if (marker === 0xd9) { ended = true; break; }
-      if (marker < 0xc0 || (marker >= 0xd0 && marker <= 0xd8)) { at += 2; continue; } // no length
-      if (at + 4 > bytes.length) break;
+    for (const segment of readSegments(bytes)) {
+      const { marker, at, start, end } = segment;
+      const extra = findExtra(bytes, segment);
+      if (marker === END_OF_IMAGE) ended = true;
+      else if (!extra || extra === "Adobe") kept.push(bytes.subarray(at, end));
 
-      const start = at + 4;
-      let end = at + 2 + view.getUint16(at + 2);
-      const says = function (text) { return textAt(bytes, start, text.length) === text; };
-      let keep = true;
-      if (marker >= 0xe0 && marker <= 0xef) { // extra data from programs and cameras
-        keep = marker === 0xee && says("Adobe"); // tells how the colors are stored
-        if (keep) adobe = true;
-        if (marker === 0xe1 && says("Exif\0")) orientation = findOrientation(bytes.subarray(start + 6, end));
-        if (marker === 0xe2 && says("ICC_PROFILE\0")) profile[bytes[start + 12]] = bytes.subarray(start + 14, end);
-      } else if (marker === 0xfe) { // a comment
-        keep = false;
-      } else if (marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
-        size = size || { bits: bytes[start], height: view.getUint16(start + 1), width: view.getUint16(start + 3), parts: bytes[start + 5] };
-      } else if (marker === 0xda) {
-        end = endOfScan(bytes, end);
+      if (extra === "Adobe") adobe = true;
+      if (extra === "Exif") orientation = findOrientation(bytes.subarray(start + 6, end));
+      if (extra === "ICC_PROFILE") profile[bytes[start + 12]] = bytes.subarray(start + 14, end);
+      if (!size && marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        size = { bits: bytes[start], height: view.getUint16(start + 1), width: view.getUint16(start + 3), parts: bytes[start + 5] };
       }
-      if (keep) kept.push(bytes.subarray(at, end));
-      at = end;
     }
 
     const color = size && { 1: "Gray", 3: "RGB", 4: "CMYK" }[size.parts];
     if (!color || size.bits !== 8 || !size.width || !size.height) throw problem("damaged");
-    kept.push(new Uint8Array([0xff, 0xd9]));
+    kept.push(new Uint8Array([0xff, END_OF_IMAGE]));
     const data = await join(kept, "image/jpeg");
     return {
       width: size.width, height: size.height, ...ORIENTATIONS[orientation],
@@ -117,6 +135,36 @@
       profile: checkProfile(new Uint8Array(profile.flatMap(function (part) { return Array.from(part); })), color),
       preview: data, incomplete: !ended,
     };
+  }
+
+  // For a JPG that is in a PDF already: takes out the same hidden data, and changes nothing else.
+  // Gives the bytes it got when there is nothing to take out, or when it isn't a JPG.
+  function cleanJpg(bytes) {
+    const first = textAt(bytes, 0, 1024).indexOf("\xff\xd8\xff"); // PDF programs skip what is before it
+    if (first < 0) return bytes;
+    const jpg = bytes.subarray(first);
+    const kept = [];
+    let from = 0, last = jpg.length; // everything between these two is kept
+    for (const segment of readSegments(jpg)) {
+      const { marker, at, start, end } = segment;
+      const extra = findExtra(jpg, segment);
+      // Without the first two, some programs would show other colors. A long JFIF has a preview.
+      const fine = !extra || extra === "Adobe" || extra === "ICC_PROFILE" || (extra === "JFIF" && end - start <= 14);
+      if (!fine) {
+        kept.push(jpg.subarray(from, at));
+        from = end;
+      }
+      if (marker === END_OF_IMAGE && jpg.length - end > 2) last = end; // else it's just a line break
+    }
+    if (!first && !kept.length && last === jpg.length) return bytes;
+    if (from < last) kept.push(jpg.subarray(from, last));
+    const clean = new Uint8Array(kept.reduce(function (sum, part) { return sum + part.length; }, 0));
+    let at = 0;
+    for (const part of kept) {
+      clean.set(part, at);
+      at += part.length;
+    }
+    return clean;
   }
 
   // The picture itself has no length. It ends at the next marker that isn't part of it.
@@ -466,5 +514,5 @@
   }
   function short(number) { return String(Number(number.toFixed(3))); }
 
-  window.ImageWork = { openImage, placeImage, makeImagePdf, unfilter }; // the last one for tests.js
+  window.ImageWork = { openImage, cleanJpg, placeImage, makeImagePdf, unfilter }; // the last one for tests.js
 })();

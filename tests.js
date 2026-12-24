@@ -325,6 +325,20 @@
     equal([(await Work.openPdf(lostPage)).notes, (await Work.openPdf(lostContents)).notes], [["incomplete"], ["incomplete"]]);
   });
 
+  test("a page keeps its last byte, also when it looks like a line break", async function () {
+    // The length comes after the stream here, as LibreOffice writes it.
+    const lengths = [];
+    for (const end of ["\r", "\n", "\r\n", "x", ""]) {
+      const text = "(some text) Tj" + end;
+      const { doc } = await Work.openPdf(new TextEncoder().encode(
+        "%PDF-1.4\n1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 9 9]>>\nendobj\n" +
+        "3 0 obj\n<</Type/Page/Parent 2 0 R/Contents 4 0 R>>\nendobj\n4 0 obj\n<</Length 5 0 R>>\nstream\n" + text +
+        "\nendstream\nendobj\n5 0 obj\n" + text.length + "\nendobj\ntrailer\n<</Root 1 0 R>>\n"));
+      lengths.push(doc.getPage(0).node.Contents().getContentsSize() - text.length);
+    }
+    equal(lengths, [0, 0, 0, 0, 0]);
+  });
+
   group("Taking pages out of a PDF");
 
   // Takes pages out of a PDF given as bytes, and opens the result again, like join().
@@ -345,7 +359,9 @@
     const Lib = window.PDFLib;
     return doc.context.enumerateIndirectObjects().map(function (pair) {
       if (!(pair[1] instanceof Lib.PDFRawStream)) return String(pair[1]);
-      return pair[1].dict + new TextDecoder().decode(Lib.decodePDFRawStream(pair[1]).decode());
+      const isJpg = String(pair[1].dict.get(Lib.PDFName.of("Filter"))).includes("DCTDecode");
+      const bytes = isJpg ? pair[1].getContents() : Lib.decodePDFRawStream(pair[1]).decode();
+      return pair[1].dict + new TextDecoder("latin1").decode(bytes);
     }).join("\n");
   }
 
@@ -454,6 +470,68 @@
     const open = await Work.openPdf(await sample("locked.pdf"), "abc");
     const { pages, notes } = await Work.openPdf(await Work.takePages(open.doc, [2, 3]));
     equal([pages.length, notes], [2, []]);
+  });
+
+  group("Hidden data in Merge and Split");
+
+  // Makes a PDF with two pages, and photo.jpg on the first one in two ways: as it is, and packed
+  // once more. Programs left data on both pages, on the photo and in an object nobody uses.
+  async function makeTalkative() {
+    const photo = new Uint8Array(await sample("photo.jpg"));
+    const twice = await packed(photo, CompressionStream);
+    return makePdf([[100, 100], [100, 100]], function (doc, Lib) {
+      const context = doc.context, name = Lib.PDFName.of, text = Lib.PDFString.of;
+      const details = function (secret) { return context.register(context.stream("<x>" + secret + "</x>", { Type: "Metadata", Subtype: "XML" })); };
+      const picture = { Type: "XObject", Subtype: "Image", Width: 32, Height: 24, ColorSpace: "DeviceRGB", BitsPerComponent: 8, Metadata: details("SecretEditor") };
+      const images = {
+        Im1: context.register(context.stream(photo, { ...picture, Filter: "DCTDecode" })),
+        Im2: context.register(context.stream(twice, { ...picture, Filter: ["FlateDecode", "DCTDecode"], DecodeParms: [null, { ColorTransform: 1 }] })),
+        Metadata: context.register(context.stream(photo, { ...picture, Filter: "DCTDecode" })), // only a name
+      };
+      doc.getPages().forEach(function (page, i) {
+        page.node.set(name("Metadata"), details("SecretPage" + i));
+        page.node.set(name("LastModified"), text("D:20200101SecretDate" + i));
+        page.node.set(name("PieceInfo"), context.obj({ SecretProgram: { LastModified: text("D:2020"), Private: details("SecretDrawing" + i) } }));
+        page.node.set(name("Resources"), context.obj({ XObject: images }));
+        page.node.set(name("Contents"), context.register(context.stream(i ? "" : "/Im1 Do /Im2 Do /Metadata Do")));
+      });
+      context.register(context.obj({ Author: text("SecretUnused") }));
+    });
+  }
+  // The part of a JPG that is the picture: from the first scan on, without what comes after it.
+  function pictureIn(bytes) {
+    const start = bytes.findIndex(function (byte, i) { return byte === 0xff && bytes[i + 1] === 0xda; });
+    const end = bytes.findIndex(function (byte, i) { return i > start && byte === 0xff && bytes[i + 1] === 0xd9; });
+    return Array.from(bytes.subarray(start, end + 2));
+  }
+
+  test("what programs left on pages and in photos is gone, and the photos stay", async function () {
+    const file = await makeTalkative();
+    const secrets = function (doc) { return Array.from(new Set(everythingIn(doc).match(/Secret[A-Za-z]+\d?/g))).sort(); };
+    equal(secrets((await Work.openPdf(file)).doc).length, 12);
+    const photo = pictureIn(new Uint8Array(await sample("photo.jpg")));
+    for (const { doc, get } of [await join(file, file), await take(file, [1])]) {
+      equal([secrets(doc), everythingIn(doc).includes("PieceInfo"), everythingIn(doc).includes("LastModified")], [[], false, false]);
+      const images = get(doc.getPage(0).node.Resources(), "XObject");
+      for (const name of ["Im1", "Im2", "Metadata"]) {
+        const image = get(images, name);
+        const bytes = image.getContents();
+        equal([String(get(image.dict, "Filter")), pictureIn(bytes), bytes.length - bytes.lastIndexOf(0xd9)], ["/DCTDecode", photo, 1]);
+      }
+      equal(String(get(get(images, "Im2").dict, "DecodeParms")).replace(/\s+/g, " "), "<< /ColorTransform 1 >>");
+    }
+  });
+  test("a photo without hidden data isn't touched, and other data isn't taken for a photo", async function () {
+    const clean = window.ImageWork.cleanJpg;
+    const photo = new Uint8Array(await sample("photo.jpg"));
+    const once = clean(photo);
+    equal([once.length < photo.length, clean(once) === once], [true, true]);
+    const cut = once.subarray(0, once.length - 20);
+    const text = new TextEncoder().encode("not a photo");
+    equal([clean(cut) === cut, clean(text) === text, clean(new Uint8Array(0)).length], [true, true, 0]);
+    // The colors depend on these: the profile, and how the numbers are stored.
+    const inside = new TextDecoder("latin1").decode(once);
+    equal(["JFIF", "ICC_PROFILE"].map(function (part) { return inside.includes(part); }), [true, true]);
   });
 
   group("The pages to keep");

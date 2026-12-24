@@ -28,8 +28,8 @@ Later, one at a time: rotate, delete and reorder pages, PDF to images, page numb
 - The new PDF has no password, even if the original had one.
 - Digital signatures stay visible, but are no longer valid in the new PDF.
 - Attached files, page labels, scripts and accessibility tags are not kept.
-- The title, author and dates of the original PDFs are not kept either. Names on comments are, and so is hidden data
-  inside photos that are already in a PDF.
+- The title, author and dates of the original PDFs are not kept either, and neither is the place, time and camera in
+  photos that are already in a PDF. Names on comments are kept.
 - iPhone photos in the HEIC format, WebP and other kinds of images have to be saved as JPG or PNG first.
 
 ## How it works

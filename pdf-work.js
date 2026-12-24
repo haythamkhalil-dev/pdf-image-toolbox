@@ -3,7 +3,8 @@
 // 1. Libraries  loading them from lib/ the first time they're needed
 // 2. Opening    reading a PDF, and finding what the user should know about it
 // 3. Building   making one PDF out of several, or out of some pages
-// 4. ZIP        putting several PDFs in one file
+// 4. Cleaning   removing what programs and cameras left on pages and in photos
+// 5. ZIP        putting several PDFs in one file
 //
 // The library's own copyPages() copies what a page looks like, but breaks links between
 // pages and drops bookmarks, form fields and layers. buildPdf() keeps them.
@@ -18,13 +19,16 @@
   const loading = {};
 
   // Loads a script the first time, and gives the global variable it makes. A failed load can
-  // be tried again.
-  function load(src, variable) {
+  // be tried again. prepare() is called once, before anyone uses it.
+  function load(src, variable, prepare) {
     if (!loading[src]) {
       loading[src] = new Promise(function (done, failed) {
         const script = document.createElement("script");
         script.src = src;
-        script.onload = function () { done(window[variable]); };
+        script.onload = function () {
+          if (prepare) prepare(window[variable]);
+          done(window[variable]);
+        };
         script.onerror = function () {
           delete loading[src];
           script.remove();
@@ -35,7 +39,26 @@
     }
     return loading[src];
   }
-  function loadLibrary() { return load("lib/pdf-lib.min.js", "PDFLib"); }
+  function loadLibrary() { return load("lib/pdf-lib.min.js", "PDFLib", fixStreamEnds); }
+
+  // Some programs, such as LibreOffice, write the length of a stream (text, an image) after it.
+  // The library then looks for its end, and takes a last byte that looks like a line break for
+  // one. In a locked PDF that can cost the last words of a page. So compare with the length.
+  // This is internal to the library: check it when updating it.
+  function fixStreamEnds(Lib) {
+    const parser = Lib.PDFObjectParser.prototype;
+    const findEnd = parser.findEndOfStreamFallback;
+    parser.findEndOfStreamFallback = function (position) {
+      const start = this.bytes.offset();
+      const end = findEnd.call(this, position);
+      const next = String.fromCharCode(...this.bytes.slice(end, end + 100));
+      const found = next.match(/^\s*endstream\s+endobj\s+\d+\s+\d+\s+obj\s+(\d+)\s+endobj/);
+      const lost = found ? Number(found[1]) - (end - start) : 0;
+      return lost === 1 || lost === 2 ? end + lost : end;
+    };
+  }
+
+  function pause() { return new Promise(function (done) { setTimeout(done, 0); }); }
 
   // An error with a code. The interface turns the code into words.
   function problem(code) {
@@ -175,7 +198,7 @@
         fixAnnotations(Lib, node, source);
         // In long PDFs, let the browser react now and then, so the page doesn't seem stuck.
         if (Date.now() - paused > 100) {
-          await new Promise(function (done) { setTimeout(done, 0); });
+          await pause();
           paused = Date.now();
         }
       }
@@ -190,6 +213,10 @@
     addLayers(Lib, out, layers.filter(Boolean));
 
     await onStep(parts.length);
+    for (const clean of [removeProgramData, cleanPhotos, removeUnused]) {
+      clean(Lib, out);
+      await pause();
+    }
     return out.save({ useObjectStreams: true, updateFieldAppearances: false, objectsPerTick: 1500 });
   }
 
@@ -657,7 +684,101 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 4. ZIP
+  // 4. Cleaning. These change an open PDF.
+  // ---------------------------------------------------------------------------
+
+  // Calls visit(dict, stream) for every dictionary the PDF uses. When it belongs to a stream,
+  // that comes along. Gives the refs of all objects that are in use.
+  function visitAll(Lib, doc, visit) {
+    const { PDFRef, PDFDict, PDFArray, PDFStream, PDFInvalidObject } = Lib;
+    const { Root, Info, ID } = doc.context.trailerInfo;
+    const used = new Set();
+    const waiting = [Root, Info, ID];
+    while (waiting.length) {
+      let thing = waiting.pop();
+      if (thing instanceof PDFRef) {
+        if (used.has(thing)) continue;
+        used.add(thing);
+        thing = doc.context.lookup(thing);
+      }
+      const dict = thing instanceof PDFStream ? thing.dict : thing;
+      if (dict instanceof PDFDict) {
+        visit(dict, dict === thing ? null : thing);
+        for (const [, value] of dict.entries()) waiting.push(value);
+      } else if (thing instanceof PDFArray) {
+        for (const value of thing.asArray()) waiting.push(value);
+      } else if (thing instanceof PDFInvalidObject) {
+        // The library couldn't read it and keeps it as it is, so what it mentions must stay.
+        const text = new TextDecoder("latin1").decode(thing.data);
+        for (const [, number, version] of text.matchAll(/(\d+)\s+(\d+)\s+R\b/g)) waiting.push(PDFRef.of(Number(number), Number(version)));
+      }
+    }
+    return used;
+  }
+
+  // The library saves every object, also those that nothing mentions anymore.
+  function removeUnused(Lib, doc) {
+    const used = visitAll(Lib, doc, function () {});
+    for (const [ref] of doc.context.enumerateIndirectObjects()) if (!used.has(ref)) doc.context.delete(ref);
+  }
+
+  // Pages and pictures can have their own details: "Metadata" says who made them and when, and
+  // in "PieceInfo" programs such as Illustrator keep their own data, even the whole drawing.
+  function removeProgramData(Lib, doc) {
+    const { PDFName, PDFStream, PDFDict } = Lib;
+    const name = PDFName.of;
+    visitAll(Lib, doc, function (dict) {
+      // A font or image could have the name "Metadata" too, so check what it is.
+      const data = dict.lookup(name("Metadata"));
+      if (data instanceof PDFStream && data.dict.lookup(name("Subtype")) === name("XML")) dict.delete(name("Metadata"));
+      if (dict.lookup(name("PieceInfo")) instanceof PDFDict) dict.delete(name("PieceInfo"));
+      dict.delete(name("LastModified"));
+    });
+  }
+
+  // Many programs put photos into a PDF as they are, with the place and time they were taken.
+  // The pictures themselves stay exactly the same.
+  function cleanPhotos(Lib, doc) {
+    visitAll(Lib, doc, function (dict, stream) {
+      const jpg = stream && readJpg(Lib, stream);
+      if (!jpg) return;
+      const clean = window.ImageWork.cleanJpg(jpg);
+      if (clean === jpg) return;
+      const [filters, settings] = readFilters(Lib, dict);
+      stream.updateContents(clean);
+      dict.set(Lib.PDFName.of("Filter"), filters.pop());
+      const last = settings[filters.length];
+      if (last instanceof Lib.PDFDict) dict.set(Lib.PDFName.of("DecodeParms"), last);
+      else dict.delete(Lib.PDFName.of("DecodeParms"));
+    });
+  }
+
+  // How a stream is packed: a list of filters, and the settings of each.
+  function readFilters(Lib, dict) {
+    return ["Filter", "DecodeParms"].map(function (key) {
+      const value = dict.lookup(Lib.PDFName.of(key));
+      if (!(value instanceof Lib.PDFArray)) return value ? [value] : [];
+      return value.asArray().map(function (item) { return dict.context.lookup(item); });
+    });
+  }
+
+  // Gives the bytes of a JPG, or null for any other stream. It can be packed once more.
+  function readJpg(Lib, stream) {
+    const { PDFName, PDFRawStream } = Lib;
+    const [filters, settings] = readFilters(Lib, stream.dict);
+    if (!(stream instanceof PDFRawStream) || filters.pop() !== PDFName.of("DCTDecode")) return null;
+    if (!filters.length) return stream.getContents();
+    try {
+      const context = stream.dict.context;
+      const outer = context.obj({ Filter: filters, DecodeParms: filters.map(function (_, i) { return settings[i]; }) });
+      return Lib.decodePDFRawStream(PDFRawStream.of(outer, stream.getContents())).decode();
+    } catch (error) {
+      return null;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. ZIP
   // ---------------------------------------------------------------------------
 
   // Puts files, given as [name, bytes], in one ZIP file and gives its bytes. PDFs are
