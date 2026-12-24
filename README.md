@@ -2,8 +2,11 @@
 
 Everyday jobs with PDFs and images in your browser, with no upload and no account.
 
-> **Status: in progress.** [Merge, Split and Images to PDF work](https://haythamkhalil.dev/pdf-image-toolbox/). They were
-> tested in Brave and Firefox on a Linux laptop, and on an Android phone, but not yet on iPhone or in Safari.
+**[Open the app](https://haythamkhalil.dev/pdf-image-toolbox/)**
+
+> **Version 1.0** has three tools: Merge, Split and Images to PDF. They were tested in Brave and Firefox on a Linux
+> laptop, and in Brave on an Android phone. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels
+> and announcements for screen readers, but nobody has tried it with one.
 
 ## Features
 
@@ -39,8 +42,7 @@ Later, one at a time: rotate, delete and reorder pages, PDF to images, page numb
 - It can be installed: press "Install as an app" at the bottom of the page, if your browser shows it. This was tested in
   Brave on an Android phone. If no icon appears there, allow "Home screen shortcuts" for Brave in the phone's settings.
 
-It lives at <https://haythamkhalil.dev/pdf-image-toolbox/>. The full plan is in
-[CLAUDE.md](CLAUDE.md).
+The full plan is in [CLAUDE.md](CLAUDE.md).
 
 ## License
 

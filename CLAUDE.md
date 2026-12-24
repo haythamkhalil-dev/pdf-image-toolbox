@@ -4,15 +4,12 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-23: all three tools of the first version work (Merge, Split and Images to PDF), also offline.** The site
-is live since the same day, earlier than planned, to test on a real phone. This is not the first release:
-that is still step 9.
+**2026-12-24: version 1.0 is published**, with Merge, Split and Images to PDF, in English and Arabic, also offline. The
+maintainer reviewed the Arabic. Still to do for it: the maintainer's test on the phone, at the new address.
 
-**2026-12-24: the app is now called PDF & Image Toolbox** (it was PDF Toolbox), because the tools planned for
-`image-toolkit` are built here instead. That project had no tools yet, so there was nothing to move. The new name is
-in the app. **Still to do:** the maintainer renames the GitHub repo from `pdf-toolbox` to `pdf-image-toolbox`. Until
-then the site stays at the old address, `/pdf-toolbox/`. Then set `origin` to the new name, check the new address,
-and the app has to be installed on the phone again.
+The app was called PDF Toolbox until that day. It's now **PDF & Image Toolbox**, because the tools planned for
+`image-toolkit` are built here instead. That project had no tools yet, so there was nothing to move. The repo was renamed
+from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer works.
 
 **Tested on 2026-12-23** on a Linux laptop, in Brave (Chromium 159) and Firefox 162:
 
@@ -64,12 +61,12 @@ and the app has to be installed on the phone again.
 - **The new name** (2026-12-24): all 86 tests pass in both browsers. In Brave, the update from the version with the old
   name was offered and taken, removed the old copy, kept those of other projects, and works offline. The name fits at
   320 px in both languages.
+- **Version 1.0** (2026-12-24): all 86 tests pass in both browsers. The reviewed texts fit at 320 px in both languages
+  (Brave), and the update from the version before was taken and works offline (Brave).
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
-  larger files on a phone. The Arabic looked fine to the maintainer before Images to PDF was added; the full wording
-  review is still to do, before the first release.
+  larger files on a phone.
 
-**Next step:** the review of the Arabic wording (step 7 below). The maintainer has a private page for it and sends the
-changes back as text. The repo can be renamed at any time before the first release (step 8).
+**Next step:** the phone test of version 1.0, then "Remove hidden data" (step 10 below).
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -123,9 +120,9 @@ watermark, metadata remover.
 4. **Split**: done.
 5. **Images to PDF**: done.
 6. **Offline and install**: done.
-7. **Arabic wording review**: the maintainer reviews every text, then put the changes in.
-8. **New name**: done in the app. The GitHub repo is still to be renamed (see Status).
-9. **Release 1.0**: Merge, Split and Images to PDF. Update the README, publish, then test the live site on a real phone.
+7. **Arabic wording review**: done.
+8. **New name**: done.
+9. **Release 1.0**: published. The phone test is still to do (see Status).
 10. **Remove hidden data.**
 11. **Resize images.** With five tools, check that the links at the top still work well on phones.
 12. **Release 1.1**, with a short review of the new Arabic texts.
@@ -183,7 +180,7 @@ watermark, metadata remover.
 
 ## Open questions
 
-- Arabic wording: drafts are in `app.js`. They need a review before the first release.
+- None at the moment.
 
 **Decided:**
 
@@ -278,7 +275,9 @@ install it: `/plugin install frontend-design@claude-plugins-official`, then `/re
 **Arabic and right-to-left**
 
 - Use logical CSS (`margin-inline-start`), never left/right.
-- Keep all interface text in the `TEXT` table in `app.js`, always in both languages.
+- Keep all interface text in the `TEXT` table in `app.js`, always in both languages. The maintainer reviewed the Arabic
+  on 2026-12-24, so ask before changing it. New texts follow its wording: messages about something finished say
+  "تم" or "تمت" ("تمت إضافة", "تم تدوير").
 - Mirror arrows that mean back or forward. Don't mirror logos, checkmarks or media icons.
 - Keep file names, links, code and hashes left-to-right inside Arabic text (`<bdi>` or `dir="ltr"`).
   Give the user's own text `dir="auto"`. Use the digits 0–9 in both languages.
