@@ -103,6 +103,8 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   and were saved in 1, without freezing the page. It used about 470 MB of memory more, over half of it in the browser itself.
 - The shared code changed: screenshots of Merge, Split and Images to PDF are identical, and 24 PDFs gave the same results in
   File details as with the version before. Photos inside PDFs now show names, texts and places from XMP and IPTC too.
+- The live site with photos in File details (2026-12-24): its files match the repo, and all 126 tests pass there in both
+  browsers. In Brave, photos also work there without internet, and it contacts no other site.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone, HDR photos on an HDR screen, photos in File details on a phone.
 
