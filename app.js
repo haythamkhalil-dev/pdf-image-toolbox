@@ -604,6 +604,7 @@
     button.lang = lang === "ar" ? "en" : "ar";
     button.textContent = lang === "ar" ? "English" : "العربية";
     showTitle();
+    showLink();
     for (const redraw of onLang) redraw();
   }
 
@@ -630,6 +631,25 @@
       else link.removeAttribute("aria-current");
     }
     showTitle();
+    showLink();
+  }
+
+  // On phones, the line of links is wider than the screen. Brings the chosen one to its middle, without
+  // scrolling the page.
+  function showLink() {
+    const tabs = document.querySelector(".tabs"), link = tabs.querySelector("[aria-current]");
+    if (!link) return;
+    const middle = function (el) { const box = el.getBoundingClientRect(); return box.left + box.width / 2; };
+    tabs.scrollBy(middle(link) - middle(tabs), 0);
+    showMore();
+  }
+
+  // Says at which ends of the line there are more links, and style.css lets them fade out there.
+  function showMore() {
+    const tabs = document.querySelector(".tabs");
+    const hidden = tabs.scrollWidth - tabs.clientWidth, passed = Math.abs(tabs.scrollLeft); // below 0 in Arabic
+    tabs.classList.toggle("more-before", passed > 4);
+    tabs.classList.toggle("more-after", passed < hidden - 4);
   }
 
   function showTitle() {
@@ -649,6 +669,10 @@
       showLang(lang === "ar" ? "en" : "ar");
       saveLang(lang);
     });
+
+    document.querySelector(".tabs").addEventListener("scroll", showMore, { passive: true });
+    window.addEventListener("resize", showLink);
+    if (document.fonts) document.fonts.ready.then(showLink); // the links are a bit wider in their own font
 
     window.addEventListener("hashchange", function () {
       showTool(toolFromHash(location.hash));

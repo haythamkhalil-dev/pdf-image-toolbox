@@ -170,6 +170,31 @@
       }
     } finally { closeApp(app); }
   });
+  test("on a small phone the chosen tool's link is always in sight, in both languages", async function () {
+    const app = await openApp("#details");
+    try {
+      app.frameElement.style.width = "322px";
+      await app.document.fonts.ready;
+      const tabs = app.document.querySelector(".tabs"), lost = [];
+      for (const _ of [1, 2]) {
+        for (const tool of App.TOOLS) {
+          app.location.hash = tool;
+          await until(tool, function () { return tabs.querySelector("[aria-current]").hash === "#" + tool; });
+          const link = tabs.querySelector("[aria-current]").getBoundingClientRect(), line = tabs.getBoundingClientRect();
+          if (link.left < line.left || link.right > line.right) lost.push(app.document.documentElement.lang + " " + tool);
+        }
+        app.document.getElementById("lang-switch").click();
+      }
+      equal(lost, []);
+      // More links fade out at the end where they are.
+      const ends = async function (tool) {
+        app.location.hash = tool;
+        await until(tool, function () { return tabs.querySelector("[aria-current]").hash === "#" + tool; });
+        return ["more-before", "more-after"].map(function (name) { return tabs.classList.contains(name); });
+      };
+      equal([await ends("merge"), await ends("details")], [[false, true], [true, false]]);
+    } finally { closeApp(app); }
+  });
   test("the security rule blocks a request to another site", async function () {
     const app = await openApp("");
     try {
@@ -1887,7 +1912,7 @@
           const box = el.getBoundingClientRect();
           return box.width && el.closest(".act") === null && (box.left < bar.left || box.right > bar.right);
         });
-        equal([root.scrollWidth <= root.clientWidth, cut.map(function (el) { return el.id || el.tagName; }), lines(".tabs a"), lines(".acts > *")], [true, [], 2, 1]);
+        equal([root.scrollWidth <= root.clientWidth, cut.map(function (el) { return el.id || el.tagName; }), lines(".tabs a"), lines(".acts > *")], [true, [], 1, 1]);
         page.find("#lang-switch").click();
       }
       page.find("#lang-switch").click();
@@ -2400,7 +2425,7 @@
       }
     } finally { page.close(); }
   });
-  test("the images stay when the language changes, and nothing is cut off at 320 px, with the links in two lines", async function () {
+  test("the images stay when the language changes, and nothing is cut off at 320 px, with the links in one line", async function () {
     const page = await openTool("resize");
     const before = (function () { try { return localStorage.getItem(App.LANG_KEY); } catch (e) { return null; } })();
     try {
@@ -2417,7 +2442,7 @@
           return box.width && (box.left < list.left - 1 || box.right > list.right + 1);
         });
         const lines = new Set(Array.from(page.doc.querySelectorAll(".tabs a"), function (el) { return el.offsetTop; }));
-        equal([root.scrollWidth <= root.clientWidth, cut.map(function (el) { return el.tagName; }), lines.size], [true, [], 2]);
+        equal([root.scrollWidth <= root.clientWidth, cut.map(function (el) { return el.tagName; }), lines.size], [true, [], 1]);
         page.find("#lang-switch").click();
       }
       page.find("#lang-switch").click();
