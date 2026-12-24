@@ -12,21 +12,7 @@
 
   const App = window.Toolbox;
   const say = App.say;
-  const { make, sizeText, drawFile, drawErrors, makeResult, drawResult, takeDrops } = App.shared;
-
-  const ICONS = {
-    up: "M12 19V5M5 12l7-7 7 7",
-    down: "M12 5v14M5 12l7 7 7-7",
-    remove: "M6 6l12 12M18 6L6 18",
-    rotate: "M3 11h10v10H3zM9 4h4a5 5 0 0 1 5 5v5M14.5 11l3.5 3.5 3.5-3.5",
-    grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
-  };
-
-  function makeIcon(name) {
-    const holder = document.createElement("template");
-    holder.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[name] + '"/></svg>';
-    return holder.content.firstChild;
-  }
+  const { make, makeIcon, sizeText, drawFile, drawErrors, makeResult, drawResult, takeDrops } = App.shared;
 
   // Starts the screen of the tool with this name. "own" is what this tool does its own way:
   //   least                 the fewest files it needs

@@ -19,6 +19,20 @@
     return el;
   }
 
+  const ICONS = {
+    up: "M12 19V5M5 12l7-7 7 7",
+    down: "M12 5v14M5 12l7 7 7-7",
+    remove: "M6 6l12 12M18 6L6 18",
+    rotate: "M3 11h10v10H3zM9 4h4a5 5 0 0 1 5 5v5M14.5 11l3.5 3.5 3.5-3.5",
+    grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
+  };
+
+  function makeIcon(name) {
+    const holder = document.createElement("template");
+    holder.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[name] + '"/></svg>';
+    return holder.content.firstChild;
+  }
+
   // ---------------------------------------------------------------------------
   // 1. Strip
   // ---------------------------------------------------------------------------
@@ -72,6 +86,15 @@
     sheet.style.setProperty("--w", Math.max(0.3, page.width / longest).toFixed(3));
     sheet.style.setProperty("--h", Math.max(0.3, page.height / longest).toFixed(3));
     return sheet;
+  }
+
+  // One group of the strip: its sheets, with a line and a caption under them.
+  function makeGroup(sheets, kind, text, number) {
+    const caption = make("span", "caption", text);
+    if (number) caption.prepend(make("b", "", String(number)), " ");
+    const group = make("li", "group " + kind, sheets);
+    group.append(caption);
+    return group;
   }
 
   // ---------------------------------------------------------------------------
@@ -247,7 +270,7 @@
   }
 
   App.shared = {
-    make, planStrip, makeSheets, makeSheetRow, makeSkipped, makeUnknownSheet,
+    make, makeIcon, planStrip, makeSheets, makeSheetRow, makeSkipped, makeUnknownSheet, makeGroup,
     newFile, openFile, tryPassword, drawFile, sizeText, baseName,
     sayAgain, drawErrors, makeResult, drawResult, takeDrops,
   };

@@ -1,12 +1,11 @@
-// PDF & Image Toolbox: the Split screen. pdf-work.js takes the pages out, and shared.js has what this
-// screen has in common with the others.
+// PDF & Image Toolbox: the Split screen. pdf-work.js takes the pages out, and one-file.js has the file, the
+// messages and the buttons, the same as in File details.
 //
 // 1. Pages      understanding "1-3, 5, 8-10"
 // 2. Names      what the finished files are called
-// 3. File       choosing and unlocking it
-// 4. Drawing    showing the strip, the file and the messages
-// 5. Splitting  making the PDFs and downloading them
-// 6. Start
+// 3. Drawing    showing the strip, and what's wrong with the pages
+// 4. Splitting  making the PDFs
+// 5. Start
 
 (function () {
   "use strict";
@@ -95,128 +94,37 @@
   if (!document.getElementById("split-form")) return;
 
   // ---------------------------------------------------------------------------
-  // 3. File
+  // 3. Drawing
   // ---------------------------------------------------------------------------
 
-  const {
-    make, planStrip, makeSheets, makeSheetRow, makeSkipped, makeUnknownSheet, newFile, openFile, tryPassword,
-    drawFile, sizeText, baseName, sayAgain, drawErrors, makeResult, drawResult, takeDrops,
-  } = App.shared;
+  const { planStrip, makeSheets, makeSheetRow, makeSkipped, makeGroup, sizeText, baseName, sayAgain } = App.shared;
 
-  const section = document.querySelector('[data-tool="split"]');
   const find = function (name) { return document.getElementById("split-" + name); };
-  const empty = find("empty"), strip = find("strip"), sum = find("sum"), panel = find("file"), about = find("about");
-  const form = find("form"), field = find("pages"), wrongText = find("wrong"), separate = find("separate");
-  const problems = find("problems"), status = find("status"), said = find("said");
-  const goButton = find("go"), addButton = find("add"), input = find("input");
+  const strip = find("strip"), sum = find("sum"), said = find("said");
+  const field = find("pages"), wrongText = find("wrong"), separate = find("separate");
 
-  let file = null;     // as newFile() in shared.js makes it
-  let errors = [];     // [text key, values], shown until the next change
-  let strict = false;  // show what's wrong with the typed pages? Not while they're being typed
-  let busy = false;    // while splitting
-  let result = null;   // { url, name, size, pages, pdfs } of the last split
-  let progress = null; // [text key, values]
-
-  async function takeFile(chosen) {
-    if (!chosen.length || busy) return;
-    changed();
-    if (chosen.length > 1) errors.push(["errorOneFile"]);
-    // If the new file can't be opened, the one before it stays.
-    const before = file && file.state === "opening" ? file.before : file;
-    const next = newFile(chosen[0], function () { if (!busy) unlock(next); });
-    next.before = before;
-    file = next;
-    draw();
-
-    const code = await openFile(next, chosen[0]);
-    if (file !== next) return; // another one was chosen meanwhile
-    next.before = null;
-    if (code && code !== "locked") {
-      file = before;
-      errors.push([code, { name: next.name }]);
-      draw();
-    } else if (code) {
-      draw();
-    } else {
-      opened();
-      // On a laptop the user can type right away. On a phone the keyboard would hide the strip.
-      const waiting = [document.body, addButton].includes(document.activeElement);
-      if (waiting && !section.hidden && matchMedia("(hover: hover)").matches) field.focus();
-    }
-  }
-
-  async function unlock(locked) {
-    const code = await tryPassword(locked);
-    if (code === "locked" || file !== locked) return;
-    if (code) {
-      file = null;
-      errors.push([code, { name: locked.name }]);
-      draw();
-      addButton.focus();
-      return;
-    }
-    errors = [];
-    opened();
-    field.focus();
-  }
-
-  function opened() {
-    field.value = "";
-    strict = false;
-    draw();
-    said.textContent = say("fileOpened", { name: file.name, pages: say("pages", { n: file.pages.length }) });
-  }
-
-  // Any change makes the last result and the old errors out of date.
-  function changed() {
-    errors = [];
-    if (result) URL.revokeObjectURL(result.url);
-    result = null;
-  }
+  let strict = false; // show what's wrong with the typed pages? Not while they're being typed
+  let count = 0;      // pages in the open file
 
   // What the user asked for: { ranges, wrong, pdfs }, where each PDF is a list of ranges.
   function readWish() {
-    const { ranges, wrong } = readPages(field.value, file.pages.length);
+    const { ranges, wrong } = readPages(field.value, count);
     const pdfs = separate.checked
       ? ranges.map(function (range) { return [range]; })
       : ranges.length ? [withoutRepeats(ranges)] : [];
     return { ranges, wrong: wrong || (ranges.length ? null : ["errorEmpty"]), pdfs };
   }
 
-  // ---------------------------------------------------------------------------
-  // 4. Drawing
-  // ---------------------------------------------------------------------------
-
   // Groups in the strip: the first ones, a count, and the last one. More would push the field
   // down on a phone, while the user is typing in it.
   const MOST_GROUPS = 8;
 
-  function draw() {
-    const ready = Boolean(file) && file.state === "ready";
-    App.setInUse("split", Boolean(file));
-    empty.hidden = Boolean(file);
-    strip.hidden = panel.hidden = !file;
-    sum.hidden = form.hidden = goButton.hidden = !ready;
-    addButton.classList.toggle("main", !file);
-    addButton.textContent = say(file ? "chooseOther" : "choosePdf");
-    if (file) {
-      if (about.firstChild !== file.about.text) {
-        about.replaceChildren(file.about.text, file.about.lock, file.about.notes);
-      }
-      drawFile(file);
-    }
-    if (ready) drawWish();
-    else if (file) drawStrip([{ caption: file.state === "locked" ? say("stripLocked") : "" }]);
-    drawErrors(problems, errors);
-    drawStatus();
-  }
-
   // Draws what follows from the typed pages: the strip, the sentence under it, and what's wrong.
-  function drawWish() {
+  function drawWish(file) {
     const { ranges, wrong, pdfs } = readWish();
     const several = pdfs.length > 1;
     if (ranges.length) {
-      drawStrip(pdfs.flatMap(function (pdf, i) {
+      drawStrip(file, pdfs.flatMap(function (pdf, i) {
         // PDFs have a number and take turns in color, like the files in Merge.
         return pdf.map(function (range) { return { range, number: several && i + 1, soft: several && i % 2 }; });
       }));
@@ -224,7 +132,7 @@
       const repeated = !separate.checked && countPages(pdfs[0]) < countPages(ranges);
       if (repeated) sum.append(" " + say("noteRepeated"));
     } else {
-      drawStrip([{ range: { from: 1, to: file.pages.length }, plain: true }]);
+      drawStrip(file, [{ range: { from: 1, to: count }, plain: true }]);
       sum.textContent = say("sumNothing");
     }
     strip.setAttribute("aria-label", say(ranges.length ? "splitStrip" : "splitStripAll"));
@@ -238,11 +146,11 @@
     return values && values.pages ? { ...values, pages: say("pages", { n: values.pages }) } : values;
   }
 
-  // Each group is { range, number, soft, plain, caption }. Without a range it's a closed file.
-  function drawStrip(groups) {
+  // Each group is { range, number, soft, plain }.
+  function drawStrip(file, groups) {
     const extra = groups.length - MOST_GROUPS + 1;
     const shown = extra > 1 ? [...groups.slice(0, MOST_GROUPS - 2), null, groups[groups.length - 1]] : groups;
-    const plans = planStrip(shown.map(function (group) { return group && group.range ? countPages([group.range]) : 1; }));
+    const plans = planStrip(shown.map(function (group) { return group ? countPages([group.range]) : 1; }));
 
     strip.replaceChildren(...shown.map(function (group, i) {
       if (!group) {
@@ -252,138 +160,83 @@
         return makeGroup(sheets, "", say("moreRanges", { n: skipped.length }));
       }
       const { range, number, soft, plain } = group;
-      if (!range) return makeGroup(makeUnknownSheet(), "", group.caption);
       const sheets = makeSheets(file.pages.slice(range.from - 1, range.to), plans[i]);
       const caption = say("pageRange", { n: countPages([range]), from: range.from, to: range.to });
       return makeGroup(sheets, soft ? "soft" : plain ? "plain" : "", caption, number);
     }));
   }
 
-  function makeGroup(sheets, kind, text, number) {
-    const caption = make("span", "caption", text);
-    if (number) caption.prepend(make("b", "", String(number)), " ");
-    const group = make("li", "group " + kind, sheets);
-    group.append(caption);
-    return group;
+  // ---------------------------------------------------------------------------
+  // 4. Splitting
+  // ---------------------------------------------------------------------------
+
+  async function split(file, onStep) {
+    const { pdfs } = readWish();
+    const base = baseName(file.name, "split");
+    const made = [];
+    for (let i = 0; i < pdfs.length; i++) {
+      await onStep("splittingPdf", { n: i + 1, total: pdfs.length });
+      made.push(await window.PdfWork.takePages(file.doc, listPages(pdfs[i])));
+    }
+    const facts = { pdfs: made.length, pages: countPages(pdfs.flat()) };
+    if (made.length === 1) return { bytes: made[0], name: nameForPages(base, pdfs[0]), ...facts };
+    const zip = await window.PdfWork.makeZip(made.map(function (bytes, i) {
+      return [nameInZip(base, pdfs[i], i, made.length), bytes];
+    }));
+    return { bytes: zip, name: base + "-split.zip", ...facts };
   }
 
-  function drawStatus() {
-    panel.inert = addButton.disabled = busy;
-    goButton.setAttribute("aria-disabled", String(busy));
-    if (busy) {
-      status.textContent = say(progress[0], progress[1]);
-    } else if (result) {
+  // ---------------------------------------------------------------------------
+  // 5. Start
+  // ---------------------------------------------------------------------------
+
+  const screen = App.startOneFile("split", {
+    texts: { working: "splitting", manyFiles: "errorOneFile" },
+    field,
+    typeFirst: true,
+    opened: function (file) {
+      field.value = "";
+      strict = false;
+      count = file.pages.length;
+    },
+    draw: drawWish,
+    findStop: function (file) {
+      strict = true;
+      if (!readWish().wrong) return null;
+      drawWish(file);
+      sayAgain(wrongText, wrongText.textContent);
+      return field;
+    },
+    make: split,
+    ready: function (result) {
       const size = sizeText(result.size);
-      const text = result.pdfs > 1
+      return result.pdfs > 1
         ? say("zipReady", { pdfs: say("pdfs", { n: result.pdfs }), size: size })
         : say("pdfReady", { pages: say("pages", { n: result.pages }), size: size });
-      drawResult(status, text, result);
-    } else {
-      status.textContent = "";
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // 5. Splitting
-  // ---------------------------------------------------------------------------
-
-  async function split() {
-    if (busy || !file || file.state !== "ready") return;
-    const { wrong, pdfs } = readWish();
-    strict = true;
-    if (wrong) {
-      drawWish();
-      sayAgain(wrongText, wrongText.textContent);
-      field.focus();
-      return;
-    }
-
-    changed();
-    // The field is switched off for now, and the keyboard focus would get lost with it.
-    if (panel.contains(document.activeElement)) goButton.focus();
-    busy = true;
-    progress = ["splitting"];
-    draw();
-    const started = Date.now();
-    let paused = 0;
-    try {
-      const base = baseName(file.name, "split");
-      const made = [];
-      for (let i = 0; i < pdfs.length; i++) {
-        // Let the browser show how far it is. Only long work needs to count.
-        if (Date.now() - paused > 100) {
-          if (Date.now() - started > 1000) {
-            progress = ["splittingPdf", { n: i + 1, total: pdfs.length }];
-            drawStatus();
-          }
-          await new Promise(function (done) { setTimeout(done, 20); });
-          paused = Date.now();
-        }
-        made.push(await window.PdfWork.takePages(file.doc, listPages(pdfs[i])));
-      }
-      if (made.length > 1) {
-        const zip = await window.PdfWork.makeZip(made.map(function (bytes, i) {
-          return [nameInZip(base, pdfs[i], i, made.length), bytes];
-        }));
-        result = makeResult(zip, base + "-split.zip");
-      } else {
-        result = makeResult(made[0], nameForPages(base, pdfs[0]));
-      }
-      Object.assign(result, { pdfs: made.length, pages: countPages(pdfs.flat()) });
-    } catch (error) {
-      errors.push([error.code === "noLibrary" ? "errorNoZip" : "errorSplit"]);
-    }
-    busy = false;
-    draw();
-    if (result) status.querySelector("a").click();
-  }
-
-  // ---------------------------------------------------------------------------
-  // 6. Start
-  // ---------------------------------------------------------------------------
-
-  function chooseFile() {
-    // The library can load while the user is choosing. If it fails, takeFile() reports it.
-    window.PdfWork.loadLibrary().catch(function () {});
-    input.click();
-  }
-
-  addButton.addEventListener("click", chooseFile);
-  empty.addEventListener("click", chooseFile);
-  input.addEventListener("change", function () {
-    takeFile(Array.from(input.files));
-    input.value = ""; // so the same file can be chosen again
+    },
+    failed: function (error) { return error.code === "noLibrary" ? "errorNoZip" : "errorSplit"; },
   });
 
   // Screen readers hear the new sum once the typing stops, not after every key.
   let saying = 0;
   function sayLater() {
     clearTimeout(saying);
-    saying = setTimeout(function () { if (!busy && !result) said.textContent = sum.textContent; }, 1000);
+    saying = setTimeout(function () { if (!screen.isBusy()) said.textContent = sum.textContent; }, 1000);
   }
   field.addEventListener("input", function () {
-    changed();
+    screen.changed();
     if (!readWish().wrong) strict = false;
-    draw();
+    screen.draw();
     sayLater();
   });
   // When the user leaves the field, it's time to say what's wrong. An empty one is fine.
   field.addEventListener("change", function () {
     if (field.value.trim()) strict = true;
-    draw();
+    screen.draw();
   });
   separate.addEventListener("change", function () {
-    changed();
-    draw();
+    screen.changed();
+    screen.draw();
     sayLater();
   });
-  form.addEventListener("submit", function (event) {
-    event.preventDefault();
-    split();
-  });
-
-  takeDrops(section, function () { return busy; }, function (dropped) { takeFile(Array.from(dropped)); });
-
-  App.onLang.push(draw);
-  draw();
 })();

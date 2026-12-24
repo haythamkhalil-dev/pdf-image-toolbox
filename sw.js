@@ -22,6 +22,7 @@ const FILES = [
   "image-work.js",
   "shared.js",
   "file-list.js",
+  "one-file.js",
   "merge.js",
   "split.js",
   "images.js",
@@ -41,7 +42,7 @@ const FILES = [
 
 // The fingerprint of these files. It must change whenever one of them does, or people keep the
 // old version. tests.js checks it and says what to write here.
-const VERSION = "5c4e9e577698";
+const VERSION = "78ff85e7f1f2";
 
 // All the sites on haythamkhalil.dev share one storage, hence the prefix.
 const PREFIX = "pdf-image-toolbox-";
