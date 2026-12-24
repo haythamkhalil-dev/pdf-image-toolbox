@@ -152,8 +152,8 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
 **Next step:** the next of the later tools, "PDF to images" (step 15). The library that
-draws pages (`pdf-pictures.js`) is there now, so it's mostly a screen. A seventh link at the top won't fit in two lines on phones, so
-decide first where it goes.
+draws pages (`pdf-pictures.js`) is there now, so it's mostly a screen. A seventh link at the top won't fit in two lines on phones, and
+compress PDF, page numbers and watermark come after it. So decide first where the links go, with room for all of them.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -184,9 +184,9 @@ saves the upload, which matters on a slow connection.
 
 - **Pages**: see the pages of a PDF, and rotate, delete or move them, one or many at once, with "Undo" for every step.
 
-**Later, one at a time:** PDF to images, page numbers, watermark.
+**Later, one at a time:** PDF to images, compress PDF, page numbers, watermark.
 
-**Not for now:** PDF to Word, heavy compression.
+**Not for now:** PDF to Word.
 
 **Limits to expect** (check each one while building, and tell the user in plain words):
 
@@ -347,6 +347,14 @@ saves the upload, which matters on a slow connection.
     inside the chosen files and shows the right one (`sortDetails()`).
   - `offline.js` is the page's side of `sw.js`: the new version message and the install button. `test-files/` holds small
     samples for the tests.
+- **Compress PDF** (an idea, nothing is tested yet): the maintainer wants it, because it's a job that many people have, such as a scan
+  that is too large for an email. Most of the size of such PDFs is in photos and scans, and the parts for making those smaller are
+  here: `resize-work.js` makes images smaller, and `cleanPhotos()` shows how to replace one inside a PDF. Text stays text, and is never
+  turned into a picture. Things to decide and check:
+  - Say how large the new PDF is before the download, as Resize images does, and keep the old image when a new one isn't smaller.
+  - A PDF that is mostly text hardly gets smaller. Say so, and don't promise a size.
+  - Black and white scans (fax, JBIG2) are small already. As JPG they would get larger.
+  - Images with a mask or unusual colors (CMYK), and one image used on several pages, need care.
 - **Arabic page numbers and watermarks** need care: the built-in PDF fonts have no Arabic, and a
   font alone doesn't join or order the letters. Drawing the text as an image is the simple way.
 

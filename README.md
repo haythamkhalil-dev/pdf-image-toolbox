@@ -28,7 +28,7 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
   and which names and texts are in it. Get the same photo without any of it, or several at once in a ZIP file. The picture
   isn't changed at all, and it still shows the right way up.
 
-Planned, one at a time: PDF to images, page numbers and watermark.
+Planned, one at a time: PDF to images, compress PDF, page numbers and watermark.
 
 ## Good to know
 
