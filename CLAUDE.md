@@ -6,7 +6,13 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 **2026-12-23: all three tools of the first version work (Merge, Split and Images to PDF), also offline.** The site
 is live since the same day, earlier than planned, to test on a real phone. This is not the first release:
-that is still step 7.
+that is still step 9.
+
+**2026-12-24: the app is now called PDF & Image Toolbox** (it was PDF Toolbox), because the tools planned for
+`image-toolkit` are built here instead. That project had no tools yet, so there was nothing to move. The new name is
+in the app. **Still to do:** the maintainer renames the GitHub repo from `pdf-toolbox` to `pdf-image-toolbox`. Until
+then the site stays at the old address, `/pdf-toolbox/`. Then set `origin` to the new name, check the new address,
+and the app has to be installed on the phone again.
 
 **Tested on 2026-12-23** on a Linux laptop, in Brave (Chromium 159) and Firefox 162:
 
@@ -55,18 +61,22 @@ that is still step 7.
 - **Installing** on that phone, with Brave: works, after allowing "Home screen shortcuts" for Brave in the phone's
   settings. Without it, Brave says "Installing PDF Toolbox" and no icon appears. The page can't notice that, so the
   README has the tip. The installed app made an A4 PDF of two photos with the Wi-Fi off.
+- **The new name** (2026-12-24): all 86 tests pass in both browsers. In Brave, the update from the version with the old
+  name was offered and taken, removed the old copy, kept those of other projects, and works offline. The name fits at
+  320 px in both languages.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone. The Arabic looked fine to the maintainer before Images to PDF was added; the full wording
   review is still to do, before the first release.
 
-**Next step:** the first release (step 7 below), which starts with the review of the Arabic wording.
+**Next step:** the review of the Arabic wording (step 7 below). The maintainer has a private page for it and sends the
+changes back as text. The repo can be renamed at any time before the first release (step 8).
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
 ## What this is
 
-**PDF Toolbox**: everyday PDF jobs in the browser, without uploading the file anywhere. It's for
-people who would otherwise send contracts, IDs or certificates to an unknown website. It also
+**PDF & Image Toolbox**: everyday jobs with PDFs and images in the browser, without uploading the file anywhere. It's
+for people who would otherwise send contracts, IDs, certificates or photos to an unknown website. It also
 saves the upload, which matters on a slow connection.
 
 ## Features and limits
@@ -77,6 +87,14 @@ saves the upload, which matters on a slow connection.
 - **Split**: keep page ranges such as `1-3, 5, 8-10`, as one PDF or as one PDF per range in a ZIP.
 - **Images to PDF**: turn JPG and PNG images into one PDF, one image per page. Images can be put in order and
   rotated, and the page is A4, Letter or the shape of the image.
+
+**Next, for images** (planned for `image-toolkit` before):
+
+- **Remove hidden data**: save a photo without the place, time, camera and small preview hidden in it. The picture
+  itself stays exactly the same.
+- **Resize images**: change the size, the quality and the format (JPG, PNG, WebP) on one screen, and see the size
+  before and after.
+- Both take several images at once, and give a ZIP then.
 
 **Later, one at a time:** rotate pages, delete or reorder pages, PDF to images, page numbers,
 watermark, metadata remover.
@@ -105,8 +123,13 @@ watermark, metadata remover.
 4. **Split**: done.
 5. **Images to PDF**: done.
 6. **Offline and install**: done.
-7. **First release**: update the README, publish, then test the live site on a real phone.
-8. **Later tools**, one at a time, in the order listed above.
+7. **Arabic wording review**: the maintainer reviews every text, then put the changes in.
+8. **New name**: done in the app. The GitHub repo is still to be renamed (see Status).
+9. **Release 1.0**: Merge, Split and Images to PDF. Update the README, publish, then test the live site on a real phone.
+10. **Remove hidden data.**
+11. **Resize images.** With five tools, check that the links at the top still work well on phones.
+12. **Release 1.1**, with a short review of the new Arabic texts.
+13. **Later tools**, one at a time, in the order listed above.
 
 ## Technical notes
 
@@ -130,7 +153,15 @@ watermark, metadata remover.
   turn the photo there, which PDF viewers ignore, so the PDF turns it itself.
 - **See-through PNGs are put on white**, so that what they hide isn't in the PDF.
 - **Never read pixels from a canvas** for a result: Brave changes them slightly, and Firefox can too, against tracking.
-  Showing a canvas is fine.
+  Showing a canvas is fine. **Resize images may use one**, because it makes new pixels anyway. Measured on 2026-12-24:
+  Brave changes about 0.2% of the pixels, by 1 of 255, which nobody can see. Not tested yet: Firefox with strict
+  privacy settings, which may spoil the whole picture. So before saving, draw a few known pixels and read them back,
+  and refuse when they come out clearly wrong.
+- **Remove hidden data:** `openJpg()` and the PNG reader in `image-work.js` already leave the hidden data out, without
+  touching the picture. To save a photo, put back two things they keep apart: the color profile, and how to turn the
+  photo (as Exif data with nothing else in it). Read the saved file again before saying that the data is gone.
+- **Saving WebP:** some browsers quietly give a PNG instead. Check the type of the result before naming the file. JPG
+  can't be see-through, so put white behind it. Animated images would lose their animation: say so.
 - Firefox can't decode a JPG from a `Blob` of several parts with `createImageBitmap()`. `join()` makes it one.
 - **ZIP:** `fflate` 0.8.4, loaded only when Split makes several PDFs.
 - When saving, pass `updateFieldAppearances: false`, or the library redraws form fields in a font
@@ -156,6 +187,10 @@ watermark, metadata remover.
 
 **Decided:**
 
+- The image tools are part of this app, on two screens instead of four (2026-12-24). They share the file list and the
+  code that reads images, and smaller images make smaller PDFs.
+- The name is "PDF & Image Toolbox", in Arabic "أدوات PDF والصور". Under the icon, where there is little room, it's
+  "PDF & Images" and "PDF والصور".
 - No page thumbnails in the first version (1.7 MB). The page strip is enough.
 - Split gives one PDF by default, and one PDF per range in a ZIP as an option.
 - Images to PDF makes A4 pages by default, with Letter and "same shape as the image" as options. Wide images get a
@@ -178,19 +213,19 @@ These hold for every feature, and win over any other advice, including the rest 
 - **English and Arabic**, with a language switch and a proper right-to-left layout.
 - **Clean, attractive and easy for most people to use.** Follow good UI/UX practice and WCAG 2.2 AA
   accessibility, in light and dark mode.
-- **Hosted on GitHub Pages** at `https://haythamkhalil.dev/pdf-toolbox/`. Use relative paths, and don't
+- **Hosted on GitHub Pages** at `https://haythamkhalil.dev/pdf-image-toolbox/`. Use relative paths, and don't
   add a `CNAME` file: the domain is set elsewhere.
 - **The origin is shared** with the other sites on haythamkhalil.dev. Prefix every cache and storage
-  name with `pdf-toolbox-`, and never clear another project's data.
+  name with `pdf-image-toolbox-`, and never clear another project's data.
 - **Never claim a feature works before it has been tested**, in the README, the interface or a
   commit message.
 
 ## The family
 
-Six small tools that should feel like one: `pdf-toolbox`, `image-toolkit`, `qr-generator`,
-`hash-password-tools`, `rtl-text-tools` and `dev-tools`. Each repo works alone and never loads
-anything from another. All six started from the same page shell, fonts and colors, copied into each
-repo. Keep those shared parts as they are, so the tools stay alike.
+Five small projects that should feel like one: `pdf-image-toolbox`, `qr-generator`, `hash-password-tools`,
+`rtl-text-tools` and `dev-tools`. A sixth, `image-toolkit`, became part of this one before it had any tools. Each repo
+works alone and never loads anything from another. All of them started from the same page shell, fonts and colors,
+copied into each repo. Keep those shared parts as they are, so the tools stay alike.
 
 [Contact Card Builder](https://github.com/haythamkhalil-dev/contact-card-builder) is an older sibling
 on the same origin, with its own look. Its storage keys start with `ccb-`.
@@ -285,8 +320,9 @@ unless the page must fetch its own files.
 
 **Storage and caches on the shared origin**
 
-- Use names like `pdf-toolbox-lang`, and `pdf-toolbox-` with the version for the offline copy. Never call `localStorage.clear()`.
-- The service worker deletes only old caches that start with `pdf-toolbox-`.
+- Use names like `pdf-image-toolbox-lang`, and `pdf-image-toolbox-` with the version for the offline copy. Never call `localStorage.clear()`.
+- The service worker deletes only old caches that start with `pdf-image-toolbox-`, or with the old name
+  `pdf-toolbox-`.
 - Read with `caches.open(name)` and then `match()`. A plain `caches.match()` searches every
   project's caches.
 - Other pages on the origin can read this storage, so never save anything sensitive.
