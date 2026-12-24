@@ -4,9 +4,9 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 
 **[Open the app](https://haythamkhalil.dev/pdf-image-toolbox/)**
 
-> **Status: version 1.0, and one tool more since then.** Merge, Split and Images to PDF were tested in Brave and Firefox on
-> a Linux laptop, and in Brave on an Android phone. File details is new, was tested on the same devices, and will be part
-> of version 1.1. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for
+> **Status: version 1.0, and two tools more since then.** Merge, Split, Images to PDF and File details were tested in Brave
+> and Firefox on a Linux laptop, and in Brave on an Android phone. Resize images is new and was tested on the laptop only.
+> The two new tools will be part of version 1.1. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for
 > screen readers, but nobody has tried it with one.
 
 ## Features
@@ -17,6 +17,9 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
   ZIP file. It also removes what the other pages would leave hidden in the new file, such as images.
 - **Images to PDF**: turn JPG and PNG images into one PDF, in the order you choose, on A4, Letter or pages with the
   shape of the image. Photos keep their full quality, but not their hidden data, such as where they were taken.
+- **Resize images**: make JPG, PNG, WebP, GIF, BMP and AVIF images smaller, or save them as JPG, PNG or WebP. Choose the size,
+  the quality and the format, and see each file size before and after. Several at once come in a ZIP file. The new images are
+  the right way up and have no hidden data.
 - **File details**: see what a PDF says about itself: title, author, subject, keywords, programs and dates. Change them
   one by one, or remove them all at once. It also finds names on comments, the place and camera in photos, attached
   files and data that programs left behind, and removes what you tick. The new PDF is read again before you get it.
@@ -24,9 +27,7 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
   and which names and texts are in it. Get the same photo without any of it, or several at once in a ZIP file. The picture
   isn't changed at all, and it still shows the right way up.
 
-Planned next: change the size, quality or format of images.
-
-Later, one at a time: rotate, delete and reorder pages, PDF to images, page numbers and watermark.
+Planned, one at a time: rotate, delete and reorder pages, PDF to images, page numbers and watermark.
 
 ## Good to know
 
@@ -44,7 +45,12 @@ Later, one at a time: rotate, delete and reorder pages, PDF to images, page numb
   app doesn't know. Then it says so. This was checked in a browser, but not yet on an HDR screen.
 - Android can hide the place in a photo from web pages. Choose the photo through "Files" to see it. If you see a note that the
   place was wiped, the photo on your phone may still have it, so share the new one.
-- iPhone photos in the HEIC format, WebP and other kinds of images have to be saved as JPG or PNG first.
+- Images to PDF and File details take JPG and PNG images. Resize images can turn WebP, GIF, BMP and AVIF into JPG. iPhone
+  photos in the HEIC format have to be saved as JPG or PNG first.
+- Resize images never makes an image larger, and keeps the old picture when a new one wouldn't be a smaller file. Moving images
+  keep only their first picture. Extra brightness for HDR screens is lost, and very strong colors become a bit weaker.
+- Some browsers can be set to spoil pictures that web pages make, as a protection against tracking. Resize images notices that
+  and says so. Allow it for the page, or use another browser.
 
 ## How it works
 

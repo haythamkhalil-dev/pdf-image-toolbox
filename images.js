@@ -14,7 +14,7 @@
   const App = window.Toolbox;
   const say = App.say;
   const Work = window.ImageWork;
-  const { make, makeSmall, makePictureStrip, makePictureSheet, newFile, baseName } = App.shared;
+  const { make, makeSmall, makePictureStrip, makePictureSheet, newFile, baseName, wrongKind } = App.shared;
 
   // ---------------------------------------------------------------------------
   // 1. Images
@@ -41,7 +41,7 @@
       file.small = await makeSmall(file.image.preview);
     } catch (error) {
       file.kind = error.kind;
-      return { notImage: "errorNotImage", otherImage: "errorOtherImage" }[error.code] || "errorDamaged";
+      return { notImage: "errorNotImage", otherImage: wrongKind(error.kind) }[error.code] || "errorDamaged";
     }
     if (file.image.incomplete) file.notes = ["cut"];
     file.state = "ready";

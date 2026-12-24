@@ -5,7 +5,7 @@
 // the strip shows it, the way it will be.
 //
 // 1. Photos   reading them, and what each one says
-// 2. Drawing  the strip, the sentence under it, and long lists
+// 2. Drawing  the strip, and the sentence under it
 // 3. Saving   one photo as it is, several as a ZIP
 // 4. Start
 // 5. Sorting  PDFs and photos have different screens, in the same place
@@ -18,10 +18,10 @@
 
   const App = window.Toolbox;
   const say = App.say;
-  const { make, makeSmall, makePictureStrip, makePictureSheet, tellPhoto, newFile, sizeText, baseName } = App.shared;
+  const { make, makeSmall, makePictureStrip, makePictureSheet, tellPhoto, newFile, sizeText, newName, wrongKind } = App.shared;
 
   const find = function (name) { return document.getElementById("photos-" + name); };
-  const sum = find("sum"), list = find("files"), moreButton = find("more"), limits = find("limits"), said = find("said"), addButton = find("add");
+  const sum = find("sum"), limits = find("limits"), said = find("said"), addButton = find("add");
 
   // ---------------------------------------------------------------------------
   // 1. Photos
@@ -84,19 +84,10 @@
   // 2. Drawing
   // ---------------------------------------------------------------------------
 
-  // With many photos, the button should not be far below. So only the first ones are listed.
-  const MOST_ROWS = 6;
-  let showAll = false;
-
   function draw(files) {
-    if (!files.length) showAll = false;
     const useful = isUseful(files);
     files.forEach(function (file) { drawFound(file, !useful); });
     drawSum(files);
-    const isLong = files.length > MOST_ROWS && !showAll;
-    list.classList.toggle("short", isLong);
-    moreButton.hidden = !isLong;
-    moreButton.textContent = say("showAll", { n: files.length });
     limits.hidden = !useful;
     addButton.textContent = say(files.length ? "addPhotos" : "chooseFiles");
     return makePictureStrip(files, function (file) { return makePictureSheet(file.onPage, file.onPage); },
@@ -126,19 +117,9 @@
   // 3. Saving
   // ---------------------------------------------------------------------------
 
-  // "IMG_1.jpeg" gives "IMG_1-new.jpg". In a ZIP, no two files can have the same name, and some
-  // devices see no difference between "a" and "A".
-  function nameFor(file, taken) {
-    const base = baseName(file.name, "photo") + "-new", end = file.photo.kind === "PNG" ? ".png" : ".jpg";
-    let name = base + end;
-    for (let i = 2; taken.has(name.toLowerCase()); i++) name = base + "-" + i + end;
-    taken.add(name.toLowerCase());
-    return name;
-  }
-
   async function save(files) {
     const taken = new Set();
-    const made = files.map(function (file) { return [nameFor(file, taken), file.made]; });
+    const made = files.map(function (file) { return [newName(file, file.photo.kind === "PNG" ? ".png" : ".jpg", taken), file.made]; });
     if (made.length === 1) return { bytes: made[0][1], name: made[0][0], photos: 1 };
     return { bytes: await window.PdfWork.makeZip(made), name: "photos-new.zip", photos: made.length };
   }
@@ -166,12 +147,6 @@
         : say("zipReady", { pdfs: say("photos", { n: photos }), size: sizeText(size) });
       return text + " " + say("photosGone", { n: photos });
     },
-  });
-
-  moreButton.addEventListener("click", function () {
-    showAll = true;
-    screen.draw();
-    screen.files[MOST_ROWS].row.querySelector(".remove").focus(); // the button is gone now
   });
 
   // ---------------------------------------------------------------------------
@@ -205,7 +180,7 @@
       const kind = kinds[i], name = source.name;
       if (kind === "JPG" || kind === "PNG") photos.push(source);
       else if (kind === "PDF") pdfs.push(source);
-      else errors.push(kind ? ["errorOtherImage", { name, kind }] : [kind === null ? "errorUnreadable" : "errorNotDetails", { name }]);
+      else errors.push(kind ? [wrongKind(kind), { name, kind }] : [kind === null ? "errorUnreadable" : "errorNotDetails", { name }]);
     });
     if (photos.length && pdfs.length) errors.push(["errorMixed"]);
 

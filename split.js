@@ -20,8 +20,7 @@
   // Reads what the user typed, for a PDF with this many pages. Gives the ranges it understood,
   // in the same order, and the first thing that's wrong as [text key, values], or null.
   function readPages(typed, count) {
-    const plain = typed
-      .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, function (digit) { return digit.charCodeAt(0) & 15; }) // ٣ and ۳
+    const plain = App.shared.plainDigits(typed)
       .replace(/[\u2010-\u2015\u2212]/g, "-") // all kinds of dashes
       .replace(/\s*-\s*/g, "-");
     const ranges = [];

@@ -11,7 +11,8 @@ made the tag `v1.0.0` on GitHub. It's on the commit "docs: version 1.0" (`2f250c
 **The same day, after version 1.0:** the leftovers in Merge and Split are fixed, and **File details for PDFs** is built
 (step 10). The maintainer tested it on the phone and reviewed its Arabic texts: all fine, with one text changed. Later that
 day came **File details for photos** (step 11). The maintainer tested that on the phone too and reviewed its Arabic: all
-fine, with one text changed. Both will be part of version 1.1.
+fine, with one text changed. In the evening came **Resize images** (step 12), tested on the laptop. All three will be part of
+version 1.1.
 
 The app was called PDF Toolbox until that day. It's now **PDF & Image Toolbox**, because the tools planned for
 `image-toolkit` are built here instead. That project had no tools yet, so there was nothing to move. The repo was renamed
@@ -109,10 +110,24 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   or "Files", and through "Files" the place was shown. The new photos, from a ZIP unpacked there, were the right way up, and
   the gallery showed no place in them. PDFs and photos chosen together, a PDF alone, Split with a ZIP, Arabic, and airplane mode:
   all fine.
+- **Resize images** (2026-12-24, on the laptop): all 143 tests pass in both browsers, and it works in both when opened from the
+  folder. In Brave only: keyboard only, dropping files, 320 px and 200% zoom, light and dark, changing the choices while images
+  are being made, and the update from the version before, which then works offline.
+- 150 images went through it: the photos used for File details, and WebP, GIF, BMP, AVIF and moving ones. Once in both
+  browsers with the usual choices, and once each as PNG, WebP and small JPG in one of them. ExifTool found nothing hidden in
+  the new ones, all were the right way up, and as PNG their colors were within 1.3 of 255 of a careful resize with Pillow.
+- Resize and size: 60 photos of 12 megapixels (146 MB) took 12 seconds, with the page frozen for up to 0.1 seconds and about
+  270 MB of memory more. One of 50 megapixels took less than a second. A PNG of 289 megapixels can be made smaller in both,
+  and is too large for Brave in its full size, which it says.
+- Firefox with `privacy.resistFingerprinting` on, which spoils all pictures: noticed, and no image is given out.
+- The links at the top take two lines on all screens from 320 to 430 px, in both languages. Between 760 and 900 px the
+  language switch would have moved below them, so they now get their own line up to 900 px.
+- The shared code changed: screenshots of Merge, Split and Images to PDF are identical, except that sizes under 1 MB now show
+  as KB everywhere ("814 KB" instead of "0.8 MB").
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
-  larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
+  larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone, Resize images on a phone.
 
-**Next step:** "Resize images" (step 12 below). Nothing of that is built yet.
+**Next step:** the maintainer tests Resize images on the phone and reviews its Arabic. After that comes release 1.1 (step 13).
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -138,10 +153,8 @@ saves the upload, which matters on a slow connection.
 - **File details for photos**, on the same screen: JPG and PNG. It shows the place, time, camera, names and texts, and
   removes them all. The picture itself stays exactly the same. Several at once, as a ZIP.
 
-**Next**
-
 - **Resize images** (planned for `image-toolkit` before): change the size, the quality and the format (JPG, PNG, WebP)
-  on one screen, and see the size before and after. Several at once, as a ZIP.
+  on one screen, and see the size before and after. Several at once, as a ZIP. It opens JPG, PNG, WebP, GIF, BMP and AVIF.
 
 **Later, one at a time:** rotate pages, delete or reorder pages, PDF to images, page numbers,
 watermark.
@@ -165,7 +178,13 @@ watermark.
 - In one PDF, Split has each page once, even if it was typed twice (and says so).
 - Images to PDF keeps the images as they are, so the PDF is about as large as they are together.
 - Images to PDF takes JPG and PNG only. For HEIC (iPhone), WebP and others it names the kind and says to save it as
-  JPG or PNG first. iPhones should turn HEIC into JPG by themselves when a page asks for JPG: not tested.
+  JPG or PNG first, for WebP, GIF, BMP and AVIF with Resize images. iPhones should turn HEIC into JPG by themselves when a page asks for JPG: not tested.
+
+- Resize images makes new pixels, so a photo loses a little quality each time. It never makes an image larger. Moving
+  images keep only their first picture, see-through parts become white in JPG, and extra brightness for HDR screens is lost.
+  It says all of this.
+- Resize images turns all colors into sRGB, which every screen knows. Very strong colors of newer phones become a bit weaker,
+  and it doesn't say so.
 
 ## Planned order
 
@@ -180,9 +199,11 @@ watermark.
 9. **Release 1.0**: done (for the tag, see Status).
 10. **File details for PDFs**: done.
 11. **File details for photos**: done.
-12. **Resize images.** With five tools, check that the links at the top still work well on phones.
-13. **Release 1.1**, with a short review of the new Arabic texts.
-14. **Later tools**, one at a time, in the order listed above.
+12. **Resize images**: built, waiting for the phone test and the Arabic review.
+13. **Release 1.1**: as soon as both are back and what they find is fixed. No new tool before that. The maintainer makes the
+    tag `v1.1.0` on GitHub.
+14. **Later tools**, one at a time, in the order listed above. Each finished tool is a release (1.2, 1.3 and so on). A small
+    one such as 1.1.1 is only for a fix that people need right away.
 
 ## Technical notes
 
@@ -206,10 +227,21 @@ watermark.
   turn the photo there, which PDF viewers ignore, so the PDF turns it itself.
 - **See-through PNGs are put on white**, so that what they hide isn't in the PDF.
 - **Never read pixels from a canvas** for a result: Brave changes them slightly, and Firefox can too, against tracking.
-  Showing a canvas is fine. **Resize images may use one**, because it makes new pixels anyway. Measured on 2026-12-24:
-  Brave changes about 0.2% of the pixels, by 1 of 255, which nobody can see. Not tested yet: Firefox with strict
-  privacy settings, which may spoil the whole picture. So before saving, draw a few known pixels and read them back,
-  and refuse when they come out clearly wrong.
+  Showing a canvas is fine. **Resize images uses one**, because it makes new pixels anyway. Measured on 2026-12-24:
+  Brave changes about 0.2% of the pixels, by 1 of 255, which nobody can see. Firefox's strict mode changes nothing. With
+  `privacy.resistFingerprinting` it gives pure noise.
+- **Resize images** is in `resize-work.js` and needs no library.
+  - **Every new file is opened again and compared with the old picture** before it's given out, and a few known colors are drawn
+    and read back. So spoiled pictures ("blocked") and empty ones, which phones give when a canvas is too large ("tooLarge"),
+    are never saved.
+  - Shrinking uses `createImageBitmap()` with a new size, not `drawImage()`: Firefox skips pixels there, which breaks small
+    text. Between 1.5 and 2 times smaller, Chromium does it too, so it goes through twice the new size.
+  - **PNG screenshots often become larger files when they are shrunk** (417 KB became 920 KB), because smooth edges need more
+    colors. So with the ready sizes, an image keeps its old picture when the new file wouldn't be at least 5% smaller, only
+    without its hidden data. A typed size is always followed.
+  - Very long images, such as screenshots of a whole chat, are kept larger, or their text couldn't be read (`SHORT_SIDE`).
+  - Browsers ignore how a WebP wants to be turned, but photo programs don't. So the app turns it.
+  - Photos that say "Adobe RGB" only in the camera's data look as in browsers, which don't know that: a bit paler.
 - **What the results say about themselves**, checked with files made for it: Images to PDF leaves nothing. Merge and
   Split leave out the title, author, subject, keywords, programs, dates and XMP of the documents. Since 2026-12-24 they
   also leave out what is on single pages and pictures: `/Metadata`, `/PieceInfo`, `/LastModified`, and the place, time,
@@ -254,8 +286,7 @@ watermark.
   - Very old cameras write the time where only ExifTool looks. So the screen never says that a photo has no time or place.
 - **ZIP:** `makeZip()` makes a ZIP of each file and puts them together, so that not all of them are in memory at once. A test
   checks that the result is the same as when the library makes it from all files.
-- **Saving WebP:** some browsers quietly give a PNG instead. Check the type of the result before naming the file. JPG
-  can't be see-through, so put white behind it. Animated images would lose their animation: say so.
+- **Saving WebP:** some browsers (Safari, by its documentation) quietly give a PNG instead. `canSaveWebp()` finds out, and WebP isn't offered then.
 - Firefox can't decode a JPG from a `Blob` of several parts with `createImageBitmap()`. `join()` makes it one.
 - **ZIP library:** `fflate` 0.8.4, loaded only when Split or File details gives several files.
 - When saving, pass `updateFieldAppearances: false`, or the library redraws form fields in a font
@@ -267,11 +298,11 @@ watermark.
 - **Structure:** one page, with a link per tool such as `#merge`. The PDF library loads when a tool first needs it, so the
   first screen stays fast. Beside the files all family projects have:
   - The work, without interface code: `pdf-work.js` opens, joins and splits PDFs, `pdf-details.js` reads and changes what
-    a PDF says about itself, `image-work.js` reads images and makes a PDF of them, and `photo-details.js` reads and removes
-    what a photo says about itself.
-  - The screens: each tool has its own file (`merge.js`, `split.js`, `images.js`, `details.js`). `shared.js` has what they
-    have in common (sheets, pictures, file, password, messages). `file-list.js` is the list of files that Merge, Images to PDF
-    and photos in File details share, and `one-file.js` the screen for one file that Split and PDFs in File details share.
+    a PDF says about itself, `image-work.js` reads images and makes a PDF of them, `photo-details.js` reads and removes
+    what a photo says about itself, and `resize-work.js` makes images smaller.
+  - The screens: each tool has its own file (`merge.js`, `split.js`, `images.js`, `resize.js`, `details.js`). `shared.js` has
+    what they have in common (sheets, pictures, file, password, messages). `file-list.js` is the list of files that Merge, Images
+    to PDF, Resize images and photos in File details share, and `one-file.js` the screen for one file that Split and PDFs in File details share.
   - File details has two screens in one place, one for a PDF (`details.js`) and one for photos (`photos.js`). `photos.js` looks
     inside the chosen files and shows the right one (`sortDetails()`).
   - `offline.js` is the page's side of `sw.js`: the new version message and the install button. `test-files/` holds small
@@ -285,6 +316,11 @@ watermark.
 
 **Decided:**
 
+- Resize images (2026-12-24): the usual size is "Medium", up to 1920 pixels on the longest side, with medium quality (0.8) and
+  the same format. That's sharp on a full screen, and a photo of 2.2 MB became 0.3 MB. Three lists instead of a slider,
+  because words are easier to choose than numbers. Another size is typed as the largest width, height or both. Images are
+  never made larger, because that only makes them blurry.
+- The new images are made right away and after every change, so the sizes on the screen are real and not guesses.
 - In File details, photos have no options: everything goes (2026-12-24). A PDF often needs its title, but a photo shows the
   same without its data, and one button is easier. When PDFs and photos are chosen together, the photos are opened.
 - New photos get "-new" in their name, so that nobody shares the old one by mistake.
@@ -359,6 +395,9 @@ install it: `/plugin install frontend-design@claude-plugins-official`, then `/re
   details" comes first in the list, because most people come for that.
 - **For photos in File details** the strip shows the new photos, turned the right way. The list below says what is in the old ones,
   with the place first and in bold. More than six photos are listed after a click, so that the button isn't far down.
+- **In Resize images** the strip shows the new images. The line above each number stands for the old file, and its thick part
+  for the new one, with the new size beside the number. The sentence below says how much smaller all are together. Then come the
+  choices, and the list with "Before" and "After".
 - **The result is the only decoration.** Everything around it stays quiet: no gradients or shadows.
 - **Colors** are the tokens at the top of `style.css`. Purple (light mode) or lilac (dark mode) is the
   only accent. Don't swap them: purple on dark (2.6:1) and lilac on light (2.3:1) are too faint.

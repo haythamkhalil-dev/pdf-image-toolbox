@@ -24,6 +24,7 @@
         <a href="#merge" data-i18n="mergeTab">Merge</a>
         <a href="#split" data-i18n="splitTab">Split</a>
         <a href="#images" data-i18n="imagesTab">Images to PDF</a>
+        <a href="#resize" data-i18n="resizeTab">Resize images</a>
         <a href="#details" data-i18n="detailsTab">File details</a>
       </nav>
       <button type="button" class="lang" id="lang-switch" lang="ar">العربية</button>
@@ -110,6 +111,72 @@
       <p class="status" id="images-status" role="status"></p>
       <p class="only-heard" id="images-said" role="status"></p>
     </section>
+    <section data-tool="resize" hidden>
+      <h1 tabindex="-1" data-i18n="resizeTitle">Resize images</h1>
+      <p class="lead" data-i18n="resizeLead">Make images smaller, or save them as JPG, PNG or WebP. Your images are safe and never leave this device.</p>
+
+      <!-- resize.js and file-list.js fill these in. First the new images, then what they should be like, then
+           each one before and after. -->
+      <div class="empty" id="resize-empty">
+        <p data-i18n="resizeEmpty">No images yet. Add one or more, and see how small they get.</p>
+        <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
+      </div>
+      <ul class="strip pictures" id="resize-strip" aria-label="The new images" data-i18n-label="resizeStrip" hidden></ul>
+      <p class="sum" id="resize-sum" hidden></p>
+      <fieldset class="options choices" id="resize-options" aria-label="What the new images should be like" data-i18n-label="resizeOptions" hidden>
+        <div class="choice">
+          <label for="resize-size" data-i18n="imageSize">Size</label>
+          <select id="resize-size">
+            <option value="0" data-i18n="sameAsNow">Same as now</option>
+            <option value="2560" data-i18n="sizeLarge">Large, up to 2560 pixels</option>
+            <option value="1920" data-i18n="sizeMedium" selected>Medium, up to 1920 pixels</option>
+            <option value="1280" data-i18n="sizeSmall">Small, up to 1280 pixels</option>
+            <option value="own" data-i18n="sizeOwn">Another size</option>
+          </select>
+        </div>
+        <div class="choice own" id="resize-own" hidden>
+          <div>
+            <label for="resize-width" data-i18n="mostWidth">Largest width</label>
+            <input type="text" id="resize-width" dir="ltr" inputmode="numeric" autocomplete="off" aria-describedby="resize-wrong resize-hint">
+          </div>
+          <div>
+            <label for="resize-height" data-i18n="mostHeight">Largest height</label>
+            <input type="text" id="resize-height" dir="ltr" inputmode="numeric" autocomplete="off" aria-describedby="resize-wrong resize-hint">
+          </div>
+          <p class="wrong" id="resize-wrong" role="alert"></p>
+          <p class="hint" id="resize-hint" data-i18n="ownHint">In pixels. One is enough. The shape stays the same, and small images aren't made larger.</p>
+        </div>
+        <div class="choice" id="resize-quality-choice">
+          <label for="resize-quality" data-i18n="quality">Quality</label>
+          <select id="resize-quality">
+            <option value="0.92" data-i18n="qualityHigh">High</option>
+            <option value="0.8" data-i18n="qualityMedium" selected>Medium</option>
+            <option value="0.6" data-i18n="qualityLow">Low</option>
+          </select>
+        </div>
+        <div class="choice">
+          <label for="resize-format" data-i18n="format">Format</label>
+          <select id="resize-format">
+            <option value="" data-i18n="sameAsNow">Same as now</option>
+            <option value="JPG">JPG</option>
+            <option value="PNG">PNG</option>
+            <option value="WebP">WebP</option>
+          </select>
+        </div>
+      </fieldset>
+      <ol class="files" id="resize-files" aria-label="Images before and after" data-i18n-label="resizeList" hidden></ol>
+      <button type="button" class="link more" id="resize-more" hidden></button>
+      <p class="hint limits" id="resize-limits" hidden></p>
+      <ul class="problems" id="resize-problems" role="alert"></ul>
+      <div class="actions">
+        <button type="button" class="button main" id="resize-go" data-i18n="resizeGo" hidden>Resize and download</button>
+        <button type="button" class="button" id="resize-add" data-i18n="addImages">Add images</button>
+        <button type="button" class="button quiet" id="resize-clear" data-i18n="removeAll" hidden>Remove all</button>
+        <input type="file" id="resize-input" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" multiple hidden>
+      </div>
+      <p class="status" id="resize-status" role="status"></p>
+      <p class="only-heard" id="resize-said" role="status"></p>
+    </section>
     <section data-tool="details" hidden>
       <h1 tabindex="-1" data-i18n="detailsTitle">File details</h1>
       <p class="lead" data-i18n="detailsLead">See what a PDF or photo reveals, such as names, dates and places, and remove it. Your files are safe and never leave this device.</p>
@@ -157,8 +224,8 @@
         <ul class="strip pictures" id="photos-strip" aria-label="The new photos" data-i18n-label="photosStrip" hidden></ul>
         <p class="sum" id="photos-sum" hidden></p>
         <ol class="files" id="photos-files" aria-label="Photos and their details" data-i18n-label="photosList" hidden></ol>
-        <button type="button" class="link" id="photos-more" hidden></button>
-        <p class="hint" id="photos-limits" data-i18n="photosLimits" hidden>What stays as it is: what the picture shows, and the name of the file, which can have the date in it.</p>
+        <button type="button" class="link more" id="photos-more" hidden></button>
+        <p class="hint limits" id="photos-limits" data-i18n="photosLimits" hidden>What stays as it is: what the picture shows, and the name of the file, which can have the date in it.</p>
         <ul class="problems" id="photos-problems" role="alert"></ul>
         <div class="actions">
           <button type="button" class="button main" id="photos-go" data-i18n="photosGo" hidden>Remove details and download</button>
@@ -184,6 +251,7 @@
   <script src="pdf-details.js"></script>
   <script src="image-work.js"></script>
   <script src="photo-details.js"></script>
+  <script src="resize-work.js"></script>
   <script src="shared.js"></script>
   <script src="offline.js"></script>
   <script src="file-list.js"></script>
@@ -191,6 +259,7 @@
   <script src="merge.js"></script>
   <script src="split.js"></script>
   <script src="images.js"></script>
+  <script src="resize.js"></script>
   <script src="details.js"></script>
   <script src="photos.js"></script>
 </body>

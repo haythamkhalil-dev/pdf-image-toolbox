@@ -122,13 +122,16 @@
   const MOST_PICTURES = 12;
 
   // Fills in the group of every file, and gives the groups to show. makePicture(file) draws one that
-  // is open, and tellRange(from, to) gives the caption for the ones left out.
-  function makePictureStrip(files, makePicture, tellRange) {
+  // is open, and tellRange(from, to) gives the caption for the ones left out. addTo(file, caption) can put
+  // more in the caption than the number.
+  function makePictureStrip(files, makePicture, tellRange, addTo) {
     const caption = function (content) { return make("span", "caption", content); };
     files.forEach(function (file, i) {
       const pointed = file.group.classList.contains("pointed");
       file.group.className = "group" + (pointed ? " pointed" : "");
-      file.group.replaceChildren(file.state === "ready" ? makePicture(file) : makeUnknownSheet(), caption(make("b", "", String(i + 1))));
+      const under = caption(make("b", "", String(i + 1)));
+      if (addTo) addTo(file, under);
+      file.group.replaceChildren(file.state === "ready" ? makePicture(file) : makeUnknownSheet(), under);
     });
     const groups = files.map(function (file) { return file.group; });
     if (files.length <= MOST_PICTURES) return groups;
@@ -242,25 +245,43 @@
   }
 
   function sizeText(bytes) {
-    const mb = bytes / 1e6;
-    return mb < 0.1
-      ? say("sizeKB", { size: Math.max(1, Math.round(bytes / 1000)) })
-      : say("sizeMB", { size: mb.toFixed(1) });
+    const kb = Math.max(1, Math.round(bytes / 1000));
+    return kb < 1000 ? say("sizeKB", { size: kb }) : say("sizeMB", { size: (bytes / 1e6).toFixed(1) });
+  }
+
+  // Digits that the user typed with an Arabic keyboard, such as \u0663 or \u06f3, as 0 to 9.
+  function plainDigits(text) {
+    return text.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, function (digit) { return digit.charCodeAt(0) & 15; });
   }
 
   // "contract.pdf" gives "contract", without characters that a file name can't have everywhere.
   // "other" is for when nothing is left.
   function baseName(name, other) {
-    const base = name.replace(/\.(pdf|png|jpe?g)$/i, "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim();
+    const base = name.replace(/\.(pdf|png|jpe?g|webp|gif|bmp|avif|hei[cf]|tiff?)$/i, "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim();
     return Array.from(base).slice(0, 80).join("") || other;
   }
 
-  // Fills in the elements in file.about.
+  // "IMG_1.jpeg" gives "IMG_1-new.jpg", so that nobody shares the old one by mistake. "taken" has the names
+  // so far: in a ZIP, no two files can have the same, and some devices see no difference between
+  // "a" and "A".
+  function newName(file, end, taken) {
+    const base = baseName(file.name, "photo") + "-new";
+    let name = base + end;
+    for (let i = 2; taken.has(name.toLowerCase()); i++) name = base + "-" + i + end;
+    taken.add(name.toLowerCase());
+    return name;
+  }
+
+  // For an image of a kind that a tool can't use: the text key of the error. Resize images can turn some
+  // of them into a JPG.
+  function wrongKind(kind) { return ["WebP", "GIF", "BMP", "AVIF"].includes(kind) ? "errorConvert" : "errorOtherImage"; }
+
+  // Fills in the elements in file.about. A tool can say more about an open file in file.tell().
   function drawFile(file) {
     const { facts, lock, notes } = file.about;
     // An image has no pages to count.
     const pages = file.state === "opening" ? say("opening") : file.pages.length && say("pages", { n: file.pages.length });
-    facts.textContent = pages ? say("fileFacts", { pages: pages, size: sizeText(file.size) }) : sizeText(file.size);
+    facts.textContent = pages ? say("fileFacts", { pages: pages, size: sizeText(file.size) }) : file.tell ? file.tell() : sizeText(file.size);
 
     if (lock) {
       const get = function (selector) { return lock.querySelector(selector); };
@@ -289,7 +310,7 @@
 
   // Shows errors, given as [text key, values].
   function drawErrors(list, errors) {
-    const messages = errors.map(function (error) { return say(error[0], error[1]); });
+    const messages = Array.from(new Set(errors.map(function (error) { return say(error[0], error[1]); }))); // each one once
     // Only when they changed, or screen readers would read them again after every step.
     if (messages.join() === Array.from(list.children, function (li) { return li.textContent; }).join()) return;
     list.replaceChildren(...messages.map(function (message) { return make("li", "", message); }));
@@ -297,7 +318,7 @@
 
   // A finished file, ready to download: { url, name, size }. "bytes" can also be a Blob.
   function makeResult(bytes, name) {
-    const type = { zip: "application/zip", jpg: "image/jpeg", png: "image/png" }[name.split(".").pop()] || "application/pdf";
+    const type = { zip: "application/zip", jpg: "image/jpeg", png: "image/png", webp: "image/webp" }[name.split(".").pop()] || "application/pdf";
     const file = new Blob([bytes], { type });
     return { url: URL.createObjectURL(file), name: name, size: file.size };
   }
@@ -337,7 +358,7 @@
   App.shared = {
     make, makeIcon, planStrip, makeSheets, makeSheetRow, makeSkipped, makeUnknownSheet, makeGroup,
     makeSmall, makePictureStrip, makePictureSheet, tellPhoto,
-    newFile, openFile, tryPassword, drawFile, sizeText, baseName,
+    newFile, openFile, tryPassword, drawFile, sizeText, plainDigits, baseName, newName, wrongKind,
     sayAgain, drawErrors, makeResult, drawResult, isShown, takeDrops,
   };
 })();

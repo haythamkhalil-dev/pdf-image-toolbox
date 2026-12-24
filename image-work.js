@@ -196,6 +196,8 @@
     { turns: 3, mirrored: true }, { turns: 1, mirrored: false }, { turns: 1, mirrored: true }, { turns: 3, mirrored: false },
   ];
 
+  function turnsFor(orientation) { return ORIENTATIONS[orientation]; }
+
   // Exif data is a small TIFF file: lists of entries, each with a number that says what it is.
   // Gives { tag, type, count, at } for each entry of one list, where its value begins at "at".
   function* readEntries(view, list, little) {
@@ -556,7 +558,7 @@
 
   window.ImageWork = {
     openImage, cleanJpg, placeImage, makeImagePdf, unfilter, // the last one for tests.js
-    // For photo-details.js.
-    tools: { problem, textAt, findKind, readSegments, findExtra, findHidden, findOrientation, openExif, readEntries, readChunks, inflateAll, END_OF_IMAGE },
+    // For photo-details.js and resize-work.js.
+    tools: { problem, textAt, findKind, readSegments, findExtra, findHidden, findOrientation, turnsFor, openExif, readEntries, readChunks, inflateAll, END_OF_IMAGE },
   };
 })();

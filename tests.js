@@ -1022,6 +1022,169 @@
     equal(Object.keys(window.fflate.unzipSync(zip)), Object.keys(files));
   });
 
+  group("Making images smaller");
+
+  const Resize = window.ResizeWork;
+
+  // A picture of this size with a color in each quarter: red and green above, blue and white below.
+  const QUARTERS = { R: [220, 30, 30], G: [30, 170, 60], B: [40, 60, 210], W: [250, 250, 250] };
+  async function quarters(width, height, type = "image/png", quality = 0.95) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const pen = canvas.getContext("2d");
+    Object.values(QUARTERS).forEach(function (color, i) {
+      pen.fillStyle = "rgb(" + color + ")";
+      pen.fillRect(i % 2 * width / 2, i > 1 ? height / 2 : 0, width / 2, height / 2);
+    });
+    const blob = await new Promise(function (done) { canvas.toBlob(done, type, quality); });
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  // Which color is in each quarter of an image, such as "RGBW".
+  async function look(blob) {
+    const picture = await createImageBitmap(blob);
+    const canvas = document.createElement("canvas");
+    canvas.width = picture.width;
+    canvas.height = picture.height;
+    const pen = canvas.getContext("2d");
+    pen.drawImage(picture, 0, 0);
+    return [[1, 1], [3, 1], [1, 3], [3, 3]].map(function ([x, y]) {
+      const { data } = pen.getImageData(picture.width * x / 4, picture.height * y / 4, 1, 1);
+      const near = Object.keys(QUARTERS).find(function (name) { return QUARTERS[name].every(function (value, c) { return Math.abs(value - data[c]) < 25; }); });
+      return data[3] < 128 ? "-" : near || "?";
+    }).join("");
+  }
+  // Opens an image and makes the new one, with the choices of the screen.
+  async function resize(bytes, limits, kind = "", quality = 0.8) {
+    const image = await Resize.openImage(new Blob([bytes]));
+    const plan = { ...Resize.planSize(image, limits), kind: Resize.planKind(image, kind, true), quality, exact: !limits.most };
+    const made = await Resize.makeImage(image, plan);
+    const text = new TextDecoder("latin1").decode(await made.blob.arrayBuffer());
+    return { image, ...made, text, shape: [made.kind, made.width + "x" + made.height, made.kept], look: await look(made.blob) };
+  }
+  // A WebP is a row of parts.
+  function webpPart(name, data) { const n = data.length; return [...codes(name), n & 255, n >> 8 & 255, n >> 16, 0, ...data, ...(n & 1 ? [0] : [])]; }
+  // A chunk of a PNG with the right check sum. Browsers look at it.
+  function chunkWithSum(name, data) {
+    const inside = [...codes(name), ...data];
+    let sum = -1;
+    for (const byte of inside) {
+      sum ^= byte;
+      for (let i = 0; i < 8; i++) sum = sum >>> 1 ^ (sum & 1 ? 0xedb88320 : 0);
+    }
+    return [...four(data.length), ...inside, ...four(~sum)];
+  }
+  // The last part of a browser's WebP holds the picture. Chromium writes a color profile before it.
+  function onlyPicture(webp) {
+    const at = new TextDecoder("latin1").decode(webp).search(/VP8[ L]/);
+    return Array.from(webp.subarray(at));
+  }
+  function webpOf(...parts) { const n = parts.flat().length + 4; return new Uint8Array([...codes("RIFF"), n & 255, n >> 8 & 255, n >> 16, 0, ...codes("WEBP"), ...parts.flat()]); }
+
+  test("the longest side gets the chosen limit, and small images keep their size", function () {
+    const plan = function (width, height, limits) { const p = Resize.planSize({ width, height }, limits); return [p.width, p.height, p.isLong]; };
+    equal([plan(4000, 3000, { most: 1920 }), plan(3000, 4000, { most: 1920 }), plan(800, 600, { most: 1920 }), plan(4000, 3000, { most: 0 })],
+      [[1920, 1440, false], [1440, 1920, false], [800, 600, false], [4000, 3000, false]]);
+    equal([plan(1080, 2400, { most: 1920 }), plan(1080, 9000, { most: 1920 }), plan(700, 9000, { most: 1920 }), plan(9000, 1, { most: 1920 })],
+      [[864, 1920, false], [768, 6400, true], [700, 9000, true], [9000, 1, true]]);
+  });
+  test("a typed size is a limit for the width, the height or both", function () {
+    const plan = function (width, height) { const p = Resize.planSize({ width: 4000, height: 3000 }, { width, height }); return p.width + "x" + p.height; };
+    equal([plan(800, 0), plan(0, 600), plan(800, 800), plan(800, 300), plan(9000, 0), plan(0, 0)], ["800x600", "800x600", "800x600", "400x300", "4000x3000", "4000x3000"]);
+    equal(["800", " 1200 ", "٨٠٠", "", "0", "-5", "8oo", "80.5"].map(App.readPixels), [800, 1200, 800, 0, null, null, null, null]);
+  });
+  test("the format stays, unless the browser can't save it", function () {
+    const plan = function (kind, seeThrough, wanted, canWebp) { return Resize.planKind({ kind, seeThrough }, wanted, canWebp); };
+    equal([plan("JPG", false, "", true), plan("PNG", true, "", true), plan("WebP", false, "", true), plan("PNG", true, "JPG", true)], ["JPG", "PNG", "WebP", "JPG"]);
+    equal([plan("WebP", false, "", false), plan("WebP", true, "", false), plan("GIF", false, "", true), plan("BMP", false, "", true), plan("AVIF", true, "", true)], ["JPG", "PNG", "PNG", "JPG", "PNG"]);
+  });
+  test("a photo becomes smaller, and nothing hidden is left", async function () {
+    const plain = await quarters(400, 200, "image/jpeg");
+    const photo = new Uint8Array([0xff, 0xd8, ...exifIn({ ...CAMERA, 0x0112: [3, 1, [0, 1]] }), ...plain.subarray(2), ...codes("ftypSecretVideo")]);
+    for (const kind of ["JPG", "PNG", "WebP"]) {
+      const { shape, look, text, blob } = await resize(photo, { most: 100 }, kind);
+      equal([shape, look, /Secret|Canon|Exif/.test(text)], [[kind, "100x50", false], "RGBW", false]);
+      if (kind !== "WebP") equal((await clean(new Uint8Array(await blob.arrayBuffer()))).facts, NOTHING);
+    }
+  });
+  test("photos come out the right way up, whichever way they were stored", async function () {
+    const jpg = await quarters(40, 20, "image/jpeg"), webp = await quarters(40, 20, "image/webp");
+    const parts = onlyPicture(webp);
+    const seen = { JPG: [], WebP: [] };
+    for (let way = 1; way <= 8; way++) {
+      const list = { 0x0112: [3, 1, [0, way]] };
+      const photos = [new Uint8Array([0xff, 0xd8, ...exifIn(list), ...jpg.subarray(2)]), webpOf(webpPart("VP8X", [8, 0, 0, 0, 39, 0, 0, 19, 0, 0]), parts, webpPart("EXIF", exifWith(list)))];
+      for (const photo of photos) {
+        const { shape, look, image } = await resize(photo, { width: way > 4 ? 10 : 20, height: 0 });
+        seen[image.kind].push(shape[1] + look);
+      }
+    }
+    const wanted = ["20x10RGBW", "20x10GRWB", "20x10WBGR", "20x10BWRG", "10x20RBGW", "10x20BRWG", "10x20WGBR", "10x20GWRB"];
+    equal(seen, { JPG: wanted, WebP: wanted });
+  });
+  test("see-through parts stay in PNG and WebP, and become white in JPG", async function () {
+    const png = await picture(40, 20); // only the first quarter has a color
+    const seen = [];
+    for (const kind of ["PNG", "WebP", "JPG"]) {
+      const { look, image } = await resize(png, { width: 20, height: 0 }, kind);
+      seen.push(image.seeThrough, look.slice(1));
+    }
+    equal(seen, [true, "---", true, "---", true, "WWW"]);
+    equal((await Resize.openImage(new Blob([await quarters(10, 10)]))).seeThrough, false);
+  });
+  test("an image isn't made again when the file wouldn't get smaller, unless its size was typed", async function () {
+    const plain = await quarters(200, 100);
+    const secret = new Uint8Array([...plain.subarray(0, 33), ...chunkWithSum("tEXt", codes("Comment\0SecretText")), ...plain.subarray(33)]);
+    const same = await resize(secret, { most: 1920 });
+    equal([same.shape, same.text.includes("Secret"), same.blob.size < secret.length], [["PNG", "200x100", true], false, true]);
+    equal((await resize(secret, { most: 199 })).shape, ["PNG", "200x100", true]);
+    equal((await resize(secret, { width: 199, height: 0 })).shape, ["PNG", "199x100", false]);
+    // It can't be cleaned, so it's made again.
+    const clean = window.PhotoDetails.cleanPhoto;
+    try {
+      window.PhotoDetails.cleanPhoto = async function () { throw new Error("test"); };
+      equal((await resize(secret, { most: 1920 })).shape, ["PNG", "200x100", false]);
+    } finally { window.PhotoDetails.cleanPhoto = clean; }
+    // Saved with a low quality before.
+    const poor = await quarters(300, 200, "image/jpeg", 0.2);
+    equal([(await resize(poor, { most: 0 }, "", 0.92)).shape, (await resize(poor, { most: 0 }, "PNG")).shape], [["JPG", "300x200", true], ["PNG", "300x200", false]]);
+    const webp = await quarters(300, 200, "image/webp", 0.1);
+    equal((await resize(webp, { most: 0 }, "", 0.92)).shape, ["WebP", "300x200", true]);
+  });
+  test("a kept WebP loses what is hidden in it", async function () {
+    const webp = await quarters(40, 20, "image/webp");
+    const full = webpOf(webpPart("VP8X", [12, 0, 0, 0, 39, 0, 0, 19, 0, 0]), onlyPicture(webp), webpPart("EXIF", exifWith(CAMERA)), webpPart("XMP ", codes("SecretXmp")), webpPart("odd!", codes("SecretOdd")));
+    const made = Resize.cleanWebp(new Uint8Array([...full, ...codes("SecretEnd")]));
+    equal([Array.from(made), await look(new Blob([made]))], [Array.from(webpOf(webpPart("VP8X", [0, 0, 0, 0, 39, 0, 0, 19, 0, 0]), onlyPicture(webp))), "RGBW"]);
+  });
+  test("moving images and photos that were cut short are noticed", async function () {
+    const frame = [0x21, 0xf9, 4, 0, 5, 0, 0, 0, 0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0];
+    const gif = function (frames) { return new Uint8Array([...codes("GIF89a"), 1, 0, 1, 0, 0x80, 0, 0, 0, 0, 0, 255, 0, 0, ...new Array(frames).fill(frame).flat(), 0x3b]); };
+    const plain = await quarters(40, 20), jpg = await quarters(400, 200, "image/jpeg");
+    const png = new Uint8Array([...plain.subarray(0, 33), ...chunkWithSum("acTL", [...four(1), ...four(0)]), ...chunkWithSum("fcTL", [...four(0), ...four(40), ...four(20), ...four(0), ...four(0), 0, 1, 0, 1, 0, 0]), ...plain.subarray(33)]);
+    const open = async function (bytes) { const { kind, moves, cut } = await Resize.openImage(new Blob([bytes])); return [kind, moves, cut]; };
+    equal([await open(gif(1)), await open(gif(2)), await open(plain), await open(png)], [["GIF", false, false], ["GIF", true, false], ["PNG", false, false], ["PNG", true, false]]);
+    equal([await open(jpg), await open(jpg.subarray(0, jpg.length - 40))], [["JPG", false, false], ["JPG", false, true]]);
+  });
+  test("a picture that the browser spoiled isn't given out", async function () {
+    const own = HTMLCanvasElement.prototype.toBlob, pen = CanvasRenderingContext2D.prototype, read = pen.getImageData;
+    const attempt = async function () { try { await resize(photo, { most: 20 }); return "fine"; } catch (error) { return error.code; } };
+    const photo = await quarters(40, 40), noise = new Blob([await picture(20, 20)], { type: "image/png" });
+    const codes = [];
+    try {
+      HTMLCanvasElement.prototype.toBlob = function (done) { done(noise); };
+      codes.push(await attempt());
+      pen.getImageData = function (...where) { const image = read.apply(this, where); image.data.set(image.data.map(function () { return Math.random() * 256; })); return image; };
+      codes.push(await attempt());
+      HTMLCanvasElement.prototype.toBlob = function (done) { done(null); };
+      codes.push(await attempt());
+    } finally {
+      HTMLCanvasElement.prototype.toBlob = own;
+      pen.getImageData = read;
+    }
+    equal([...codes, await attempt()], ["tooLarge", "blocked", "tooLarge", "fine"]);
+  });
+
   group("Making a PDF of images");
 
   const round = function (place) { return Object.values(place).map(Math.round); };
@@ -1730,6 +1893,172 @@
       page.find("#lang-switch").click();
       equal([page.texts("#photos-go"), page.texts("#photos-add"), shownIn(page, "#photos-files li li")[0], shownIn(page, ".notes li")],
         [["إزالة التفاصيل ثم التنزيل"], ["إضافة صور"], "المكان: 30.04440, 31.23570", [App.TEXT.ar.noteWiped]]);
+    } finally {
+      page.close();
+      try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}
+    }
+  });
+
+  group("The Resize images screen");
+
+  function pick(page, name, value) {
+    const el = page.find("#resize-" + name);
+    el.value = value;
+    if (el.localName === "input") el.dispatchEvent(new page.app.Event("input", { bubbles: true }));
+    el.dispatchEvent(new page.app.Event("change", { bubbles: true }));
+  }
+  async function made(page) {
+    await until("the new images", function () { return !page.texts("#resize-files .found-in").some(function (text) { return text.includes("working"); }); }, 10);
+    return page.texts("#resize-files .after");
+  }
+  async function savedImages(page) {
+    page.find("#resize-go").click();
+    await until("the result", function () { return page.find("#resize-status a") || page.find("#resize-problems li"); }, 10);
+    equal(page.texts("#resize-problems li"), []);
+    const link = page.find("#resize-status a");
+    return { name: link.download, bytes: new Uint8Array(await (await fetch(link.href)).arrayBuffer()) };
+  }
+  // Something that takes room, so that a smaller picture is a smaller file.
+  async function photoOf(width, height, type = "image/jpeg") {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const pen = canvas.getContext("2d");
+    for (let i = 0; i < 3000; i++) {
+      pen.fillStyle = "hsl(" + i * 47 % 360 + " 70% " + (30 + i % 50) + "%)";
+      pen.fillRect(i * 389 % width, i * 211 % height, 12 + i % 30, 9 + i % 23);
+    }
+    return (await new Promise(function (done) { canvas.toBlob(done, type, 0.95); })).arrayBuffer();
+  }
+
+  test("one image is made smaller right away, and shows its size before and after", async function () {
+    const page = await openTool("resize");
+    try {
+      equal([shownIn(page, ".actions .button"), page.find("#resize-empty").hidden, page.find("#resize-options").hidden], [["Add images"], false, true]);
+      await page.add(["my photo.jpeg", await photoOf(2400, 1200)]);
+      equal(shownIn(page, ".actions .button"), ["Resize and download", "Add images"]);
+      const [before, after] = page.texts("#resize-files .found-in li");
+      equal([/^Before: JPG, 2400\u00a0×\u00a01200, [\d.]+\u00a0.B$/.test(before), /^After: JPG, 1920\u00a0×\u00a0960, \d+\u00a0KB \(\d+% smaller\)$/.test(after)], [true, true]);
+      equal([/^The new image is \d+% smaller: /.test(page.texts("#resize-sum")[0]), page.texts("#resize-said")[0]], [true, "1 file added. " + page.texts("#resize-sum")[0]]);
+      equal([page.texts("#resize-strip .caption")[0], shapes(page)], ["1 " + after.match(/\d+\u00a0KB/)[0], ["wide"]]);
+      const { name, bytes } = await savedImages(page);
+      const picture = await createImageBitmap(new Blob([bytes]));
+      equal([name, picture.width, picture.height, page.texts("#resize-status")[0].startsWith("Your image is ready: ")], ["my photo-new.jpg", 1920, 960, true]);
+    } finally { page.close(); }
+  });
+  test("every choice is followed, and takes the old result away", async function () {
+    const page = await openTool("resize");
+    try {
+      await page.add(["a.jpg", await photoOf(2400, 1200)]);
+      const sizes = [];
+      for (const quality of ["0.92", "0.8", "0.6"]) {
+        pick(page, "quality", quality);
+        await made(page);
+        sizes.push((await savedImages(page)).bytes.length);
+      }
+      equal(sizes[0] > sizes[1] && sizes[1] > sizes[2], true);
+      pick(page, "size", "1280");
+      equal([page.find("#resize-status a"), page.texts("#resize-files .after"), page.texts("#resize-sum")], [null, ["After: working…"], ["Resizing image 1 of 1…"]]);
+      equal((await made(page))[0].startsWith("After: JPG, 1280\u00a0×\u00a0640, "), true);
+      equal(page.texts("#resize-said"), page.texts("#resize-sum"));
+      equal(page.find("#resize-quality-choice").hidden, false);
+      pick(page, "format", "PNG");
+      equal([(await made(page))[0].startsWith("After: PNG, 1280"), page.find("#resize-quality-choice").hidden], [true, true]);
+      pick(page, "format", "WebP");
+      const { name, bytes } = await savedImages(page); // it waits for the new one
+      equal([name, new TextDecoder().decode(bytes.subarray(8, 12))], ["a-new.webp", "WEBP"]);
+    } finally { page.close(); }
+  });
+  test("a size can be typed, and a mistake is shown when leaving the field or saving", async function () {
+    const page = await openTool("resize");
+    try {
+      await page.add(["a.jpg", await photoOf(2400, 1200)]);
+      equal(page.find("#resize-own").hidden, true);
+      pick(page, "size", "own");
+      equal([page.find("#resize-own").hidden, (await made(page))[0].startsWith("After: JPG, 2400\u00a0×\u00a01200")], [false, true]);
+      pick(page, "width", "٦٠٠");
+      equal([(await made(page))[0].startsWith("After: JPG, 600\u00a0×\u00a0300"), page.texts("#resize-wrong")], [true, [""]]);
+      pick(page, "height", "1oo");
+      equal([page.texts("#resize-wrong"), page.find("#resize-height").getAttribute("aria-invalid")], [["Type a number of pixels, such as 800."], "true"]);
+      page.find("#resize-go").click();
+      await until("the error", function () { return page.find("#resize-problems li"); });
+      equal([page.texts("#resize-problems li"), page.doc.activeElement.id, page.find("#resize-status a")], [["Type a number of pixels, such as 800."], "resize-height", null]);
+      pick(page, "height", "100");
+      equal([(await made(page))[0].startsWith("After: JPG, 200\u00a0×\u00a0100"), page.texts("#resize-wrong"), page.all("#resize-problems li").length], [true, [""], 0]);
+    } finally { page.close(); }
+  });
+  test("several images come as a ZIP, and notes say what changes in them", async function () {
+    const page = await openTool("resize");
+    try {
+      const png = await picture(40, 30);
+      await page.add(["a.jpg", await photoOf(2400, 1200)], ["b.png", png], ["A.png", png], ["long.jpg", await photoOf(500, 4000)]);
+      equal([page.texts("#resize-strip .caption").length, page.texts(".notes li")], [4, [App.TEXT.en.noteKeptPng, App.TEXT.en.noteKeptPng, App.TEXT.en.noteLong]]);
+      pick(page, "format", "JPG");
+      await made(page);
+      equal(page.texts(".notes li"), [App.TEXT.en.noteWhite, App.TEXT.en.noteWhite, App.TEXT.en.noteLong]);
+      const zip = await savedImages(page);
+      await Work.makeZip([]); // loads the ZIP library in this window too
+      const files = window.fflate.unzipSync(zip.bytes);
+      equal([zip.name, Object.keys(files)], ["images-new.zip", ["a-new.jpg", "b-new.jpg", "A-new-2.jpg", "long-new.jpg"]]);
+      equal([page.texts("#resize-status")[0].startsWith("Your ZIP file is ready: 4 images, "), /^Together, the new images are \d+% smaller: /.test(page.texts("#resize-sum")[0])], [true, true]);
+    } finally { page.close(); }
+  });
+  test("files that can't be used are left out, and other tools send WebP images here", async function () {
+    const page = await openTool("resize"), webp = await quarters(40, 20, "image/webp");
+    try {
+      await page.add(["x.heic", new Uint8Array(codes("\0\0\0\x18ftypheic...."))], ["x.txt", "hello"], ["cut.png", (await picture(40, 30)).slice(0, 60)], ["a.webp", webp]);
+      equal([page.texts("#resize-files .file-name"), page.texts("#resize-problems li")], [["a.webp"], [
+        "x.heic wasn't added, because it's a HEIC image. Save it as JPG or PNG first.",
+        "x.txt wasn't added, because it isn't an image that can be opened here.",
+        "cut.png wasn't added, because it's damaged. Try to get a new copy of it.",
+      ]]);
+    } finally { page.close(); }
+    for (const tool of ["images", "details"]) {
+      const other = await openTool(tool);
+      try {
+        await other.add(["a.webp", webp]);
+        equal(shownIn(other, ".problems li"), ['a.webp wasn\'t added, because it\'s a WebP image. Save it as JPG first, with "Resize images" above.']);
+      } finally { other.close(); }
+    }
+  });
+  test("many images share the strip and the list, and the numbers in the texts are right", async function () {
+    const page = await openTool("resize");
+    try {
+      const png = await picture(40, 30);
+      await page.add(...Array.from({ length: 14 }, function (_, i) { return ["p" + i + ".png", png]; }));
+      equal([shownIn(page, "#resize-files .file-name").length, page.all("#resize-strip .group").length, page.texts("#resize-more")], [6, 12, ["Show all 14"]]);
+      page.find("#resize-more").click();
+      equal([shownIn(page, "#resize-files .file-name").length, page.doc.activeElement === page.all("#resize-files .remove")[6]], [14, true]);
+      for (const _ of [1, 2]) {
+        const wrong = page.all("#resize-size option").filter(function (el) { return Number(el.value) && !el.textContent.includes(el.value); });
+        equal(wrong.length, 0);
+        page.find("#lang-switch").click();
+      }
+    } finally { page.close(); }
+  });
+  test("the images stay when the language changes, and nothing is cut off at 320 px, with the links in two lines", async function () {
+    const page = await openTool("resize");
+    const before = (function () { try { return localStorage.getItem(App.LANG_KEY); } catch (e) { return null; } })();
+    try {
+      page.app.frameElement.style.width = "322px";
+      await page.add(["a_very_long_file_name_without_any_spaces_in_it_at_all.jpg", await photoOf(2400, 900)], ["b.png", await picture(40, 30)]);
+      pick(page, "size", "own");
+      pick(page, "width", "x");
+      const root = page.doc.documentElement;
+      for (const _ of [1, 2]) {
+        await until("the new images", function () { return !/working|جارٍ العمل/.test(page.find("#resize-files").textContent); }, 10);
+        const list = page.find("#resize-files").getBoundingClientRect();
+        const cut = page.all("#resize-files *, #resize-options *").filter(function (el) {
+          const box = el.getBoundingClientRect();
+          return box.width && (box.left < list.left - 1 || box.right > list.right + 1);
+        });
+        const lines = new Set(Array.from(page.doc.querySelectorAll(".tabs a"), function (el) { return el.offsetTop; }));
+        equal([root.scrollWidth <= root.clientWidth, cut.map(function (el) { return el.tagName; }), lines.size], [true, [], 2]);
+        page.find("#lang-switch").click();
+      }
+      page.find("#lang-switch").click();
+      equal([page.texts("#resize-go"), page.texts("#resize-wrong"), page.texts("#resize-files .found-in li")[0].startsWith("قبل: JPG، 2400\u00a0×\u00a0900، ")],
+        [["تغيير الحجم ثم التنزيل"], ["اكتب عددًا من البكسلات، مثل 800."], true]);
     } finally {
       page.close();
       try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}

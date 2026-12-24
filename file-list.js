@@ -1,9 +1,9 @@
 // PDF & Image Toolbox: the screen of a tool that works on a list of files. Merge and Images to PDF make
-// one PDF of them this way: add files, put them in order, download the result. File details shows
-// photos with it, where the order doesn't matter.
+// one PDF of them this way: add files, put them in order, download the result. File details for
+// photos and Resize images use it too, where the order doesn't matter.
 //
 // 1. Files     adding, ordering and removing them
-// 2. Drawing   showing the list, the messages and the buttons
+// 2. Drawing   showing the list, the messages and the buttons, and only the start of a long list
 // 3. Dragging  moving a file with the mouse or a finger
 // 4. Making    the result, and downloading it
 // 5. Start
@@ -29,6 +29,7 @@
   //   drawStrip(files)      fills in file.group (its pages) and gives the list items for the strip
   //   added()               (optional) called when new files are open, and that was announced
   //   isUseful(files)       (optional) false when there is nothing to do for these files
+  //   settle(onStep)        (optional) finishes work that is still going on, before the result is made
   //   findStop(files)       (optional) gives { error, field } when a file must be dealt with first
   //   make(files, onStep)   gives { bytes, name } and what the message needs. onStep(text key, values)
   //                         shows progress
@@ -41,7 +42,7 @@
     const find = function (name) { return document.getElementById(tool + "-" + name); };
     const strip = find("strip"), list = find("files"), empty = find("empty"), problems = find("problems");
     const goButton = find("go"), addButton = find("add"), clearButton = find("clear"), input = find("input");
-    const options = find("options"), status = find("status"), said = find("said");
+    const moreButton = find("more"), options = find("options"), status = find("status"), said = find("said");
 
     // -------------------------------------------------------------------------
     // 1. Files
@@ -203,6 +204,25 @@
       if (!strip.querySelector(".pointed")) strip.classList.remove("pointing");
     }
 
+    // With many files, the button should not be far below. So a tool with a "more" button first lists
+    // only these.
+    const MOST_ROWS = 6;
+    let showAll = false;
+
+    function drawMore() {
+      if (!moreButton) return;
+      if (!files.length) showAll = false;
+      const isLong = files.length > MOST_ROWS && !showAll;
+      list.classList.toggle("short", isLong);
+      moreButton.hidden = !isLong;
+      moreButton.textContent = say("showAll", { n: files.length });
+    }
+    function showMore() {
+      showAll = true;
+      draw();
+      files[MOST_ROWS].row.querySelector(".remove").focus(); // the button is gone now
+    }
+
     function isEnough() { return files.length >= own.least && (!own.isUseful || own.isUseful(files)); }
 
     // Draws everything. "still" is a file whose row must not leave the page, not even for a
@@ -228,6 +248,7 @@
         });
       }
 
+      drawMore();
       drawErrors(problems, errors);
       goButton.hidden = !isEnough();
       clearButton.hidden = files.length < 2;
@@ -309,7 +330,18 @@
       busy = true;
       progress = [own.texts.working];
       draw();
+      const started = Date.now();
+      const onStep = async function (key, values) {
+        // Only long work needs to count.
+        if (Date.now() - started > 1000) {
+          progress = [key, values];
+          drawStatus();
+        }
+        // Let the browser show it.
+        await new Promise(function (done) { setTimeout(done, 20); });
+      };
       await queue; // files that are still being opened
+      if (own.settle) await own.settle(onStep);
 
       const stop = own.findStop && own.findStop(files);
       if (stop || !isEnough()) {
@@ -320,17 +352,8 @@
         return;
       }
 
-      const started = Date.now();
       try {
-        const { bytes, name, ...facts } = await own.make(files, async function (key, values) {
-          // Only long work needs to count.
-          if (Date.now() - started > 1000) {
-            progress = [key, values];
-            drawStatus();
-          }
-          // Let the browser show it.
-          await new Promise(function (done) { setTimeout(done, 20); });
-        });
+        const { bytes, name, ...facts } = await own.make(files, onStep);
         result = { ...facts, ...makeResult(bytes, name) };
       } catch (error) {
         errors.push([own.texts.failed]);
@@ -359,6 +382,8 @@
     });
     goButton.addEventListener("click", go);
     clearButton.addEventListener("click", removeAll);
+    if (moreButton) moreButton.addEventListener("click", showMore);
+    list.classList.toggle("unordered", Boolean(own.unordered));
     takeDrops(section, function () { return busy; }, function (dropped) { choose(Array.from(dropped)); });
     App.onLang.push(function () { draw(); });
 

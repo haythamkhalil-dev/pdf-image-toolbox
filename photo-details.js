@@ -531,6 +531,13 @@
     return mentions;
   }
 
+  // Does the photo have a layer? For resize-work.js.
+  function hasLayer(bytes) {
+    if (!Object.values(findMentions(bytes)).some(Boolean)) return false;
+    for (const { marker, end } of readSegments(bytes)) if (marker === END_OF_IMAGE) return Boolean(findLayer(bytes.subarray(end)));
+    return false;
+  }
+
   // Gives the photo with its cleaned layer after it, and mentions it in the same ways as before.
   function addLayer(bytes, more, layer, mentions) {
     const second = rebuildJpg(layer.jpg.subarray(0, layer.to - layer.from), [layer.xmp, layer.iso].filter(Boolean));
@@ -596,5 +603,5 @@
     return Array.from(readChunks(bytes)).filter(function ({ name }) { return SHOWN.includes(name); }).map(function ({ at, end }) { return bytes.subarray(at, end); });
   }
 
-  window.PhotoDetails = { cleanPhoto, readHidden };
+  window.PhotoDetails = { cleanPhoto, readHidden, readSize, hasLayer };
 })();
