@@ -814,7 +814,7 @@
       equal([page.texts(".caption"), page.texts("#split-sum")],
         [["1 pages 1–3", "2 page 5", "3 page 2"], ["You'll get 3 PDFs in one ZIP file."]]);
       typePages(page, "1 2 3 4 5 6 7 8 9 10 11-14 15");
-      equal(page.texts(".caption").slice(-3), ["6 page 6", "5 more ranges", "12 page 15"]);
+      equal(page.texts(".caption").slice(-3), ["6 page 6", "5 more page ranges", "12 page 15"]);
       equal(page.texts(".skipped"), ["+8"]);
     } finally { page.close(); }
   });

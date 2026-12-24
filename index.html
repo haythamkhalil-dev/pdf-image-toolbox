@@ -33,12 +33,12 @@
     <!-- One section per tool. app.js shows the one named in the address (#merge). -->
     <section data-tool="merge">
       <h1 tabindex="-1" data-i18n="mergeTitle">Merge PDFs</h1>
-      <p class="lead" data-i18n="mergeLead">Join several PDFs into one. Your files stay on this device.</p>
+      <p class="lead" data-i18n="mergeLead">Join several PDFs into one. Your files are safe and never leave this device.</p>
 
       <!-- merge.js and file-list.js fill these in. First the result, page by page, then the files. -->
       <div class="empty" id="merge-empty">
         <p data-i18n="mergeEmpty">No files yet. Add two or more PDFs, then put them in order.</p>
-        <p class="drop-hint" data-i18n="mergeDrop">You can also drop them here.</p>
+        <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
       </div>
       <ul class="strip" id="merge-strip" aria-label="Pages of the merged PDF" data-i18n-label="stripLabel" hidden></ul>
       <ol class="files" id="merge-files" aria-label="Files, in order" data-i18n-label="filesLabel" hidden></ol>
@@ -54,12 +54,12 @@
     </section>
     <section data-tool="split" hidden>
       <h1 tabindex="-1" data-i18n="splitTitle">Split a PDF</h1>
-      <p class="lead" data-i18n="splitLead">Save the pages you need as a new PDF. Your file stays on this device.</p>
+      <p class="lead" data-i18n="splitLead">Save the pages you need as a new PDF. Your file is safe and never leaves this device.</p>
 
       <!-- split.js fills these in. First the result, page by page, then the file and the pages. -->
       <div class="empty" id="split-empty">
         <p data-i18n="splitEmpty">No file yet. Choose a PDF, then type the pages to keep.</p>
-        <p class="drop-hint" data-i18n="splitDrop">You can also drop it here.</p>
+        <p class="drop-hint" data-i18n="splitDrop">You can also drag and drop it here.</p>
       </div>
       <ul class="strip" id="split-strip" hidden></ul>
       <p class="sum" id="split-sum" hidden></p>
@@ -70,7 +70,7 @@
           <input type="text" id="split-pages" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="split-wrong split-hint">
           <p class="wrong" id="split-wrong" role="alert"></p>
           <p class="hint" id="split-hint" data-i18n="splitHint">For example 1-3, 5, 8-10. The pages come out in the order you type them.</p>
-          <label class="check"><input type="checkbox" id="split-separate"> <span data-i18n="splitSeparate">Make a separate PDF for each range</span></label>
+          <label class="check"><input type="checkbox" id="split-separate"> <span data-i18n="splitSeparate">Make a separate PDF for each selected page range</span></label>
         </form>
       </div>
       <ul class="problems" id="split-problems" role="alert"></ul>
@@ -84,12 +84,12 @@
     </section>
     <section data-tool="images" hidden>
       <h1 tabindex="-1" data-i18n="imagesTitle">Images to PDF</h1>
-      <p class="lead" data-i18n="imagesLead">Turn JPG and PNG images into one PDF, one image per page. Your images stay on this device.</p>
+      <p class="lead" data-i18n="imagesLead">Turn JPG and PNG images into one PDF, one image per page. Your images are safe and never leave this device.</p>
 
       <!-- images.js and file-list.js fill these in. First the result, page by page, then the images. -->
       <div class="empty" id="images-empty">
         <p data-i18n="imagesEmpty">No images yet. Add JPG or PNG images, and each one becomes a page.</p>
-        <p class="drop-hint" data-i18n="mergeDrop">You can also drop them here.</p>
+        <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
       </div>
       <ul class="strip pictures" id="images-strip" aria-label="Pages of the new PDF" data-i18n-label="imagesStrip" hidden></ul>
       <fieldset class="options" id="images-options" hidden>
