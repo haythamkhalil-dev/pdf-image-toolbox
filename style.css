@@ -288,7 +288,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
 .strip.pictures { --sheet: 72px; }
 .pictures .sheets i { display: grid; place-items: center; min-width: 4px; background: #ffffff; }
 .pictures .sheets i.unknown { background: none; }
-.pictures canvas { display: block; }
+.pictures canvas { display: block; width: 100%; height: 100%; }
 
 /* What the strip shows, in a sentence. */
 .sum { margin: 12px 0 0; }
@@ -419,6 +419,15 @@ a { color: var(--accent); text-underline-offset: 4px; }
 .rest summary { display: flex; align-items: center; min-height: 44px; width: fit-content; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 .rest details ul { padding: 0; margin: 0; }
 
+/* Photos: what each one says, under its name. On wide screens it fits in one or two lines. */
+.found-in { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0 24px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 0.9375rem; }
+.found-in li { max-width: 100%; overflow-wrap: anywhere; }
+.found-in:empty { display: none; }
+.found-in .place { color: var(--text); font-weight: 600; } /* most people come for this one */
+.files.short .file:nth-child(n + 7) { display: none; }
+#photos-more { margin-inline: 12px; }
+#photos-limits { margin: 12px 0 0; }
+
 /* ---- Messages ---- */
 
 .problems li {
@@ -455,5 +464,6 @@ footer p { margin: 8px 0; }
   .strip.pictures { --sheet: 128px; }
   .files:not(.single) :is(.lock, .notes) { padding-inline-start: 60px; } /* in line with the file name */
   .files:not(.single) .picture ~ .notes { padding-inline-start: 116px; }
+  #photos-files :is(.found-in, .notes) { padding-inline-start: 92px; } /* the rows have no grip */
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

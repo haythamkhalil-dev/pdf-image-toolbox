@@ -1,10 +1,11 @@
-// PDF & Image Toolbox: the screen of a tool that makes one PDF out of a list of files. Merge and Images
-// to PDF both work this way: add files, put them in order, download the result.
+// PDF & Image Toolbox: the screen of a tool that works on a list of files. Merge and Images to PDF make
+// one PDF of them this way: add files, put them in order, download the result. File details shows
+// photos with it, where the order doesn't matter.
 //
 // 1. Files     adding, ordering and removing them
 // 2. Drawing   showing the list, the messages and the buttons
 // 3. Dragging  moving a file with the mouse or a finger
-// 4. Making    the PDF, and downloading it
+// 4. Making    the result, and downloading it
 // 5. Start
 
 (function () {
@@ -15,18 +16,28 @@
   const { make, makeIcon, sizeText, drawFile, drawErrors, makeResult, drawResult, takeDrops } = App.shared;
 
   // Starts the screen of the tool with this name. "own" is what this tool does its own way:
+  //   section               (optional) the element that has all of it, if that isn't the whole tool
   //   least                 the fewest files it needs
+  //   unordered             (optional) true when files can't be moved
   //   texts                 the text keys for { few, working, failed }
   //   newFile(source)       makes a file, as newFile() in shared.js does
   //   buttons               more buttons for every file: { kind: function (file) }
-  //   prepare()             called when the user goes to choose files
+  //   prepare()             (optional) called when the user goes to choose files
+  //   choose(sources)       (optional) gets the chosen files first, and calls take() for those that
+  //                         belong here
   //   open(file, source)    reads a file. Gives nothing when it worked, "locked", or an error's key
   //   drawStrip(files)      fills in file.group (its pages) and gives the list items for the strip
-  //   findStop(files)       gives { error, field } when a file must be dealt with first
-  //   make(files, onStep)   gives { bytes, name, pages }. onStep(text key, values) shows progress
-  // Gives what the tool needs to change something itself: { files, changed, draw, refuse, tell }.
+  //   added()               (optional) called when new files are open, and that was announced
+  //   isUseful(files)       (optional) false when there is nothing to do for these files
+  //   findStop(files)       (optional) gives { error, field } when a file must be dealt with first
+  //   make(files, onStep)   gives { bytes, name } and what the message needs. onStep(text key, values)
+  //                         shows progress
+  //   ready(result)         (optional) gives the message for a finished result. Without it, the
+  //                         result is a PDF, and make() gives its "pages"
+  // Gives what the tool needs to change something itself: { files, changed, draw, refuse, tell, take,
+  // close, focus }. take(sources, errors) adds files, and shows these errors.
   function startFileList(tool, own) {
-    const section = document.querySelector('[data-tool="' + tool + '"]');
+    const section = own.section || document.querySelector('[data-tool="' + tool + '"]');
     const find = function (name) { return document.getElementById(tool + "-" + name); };
     const strip = find("strip"), list = find("files"), empty = find("empty"), problems = find("problems");
     const goButton = find("go"), addButton = find("add"), clearButton = find("clear"), input = find("input");
@@ -41,13 +52,14 @@
     const files = [];
     let errors = [];               // [text key, values], shown until the next change
     let queue = Promise.resolve(); // files are opened one at a time
-    let busy = false;              // while making the PDF
-    let result = null;             // { url, name, size, pages } of the last PDF
+    let busy = false;              // while making the result
+    let result = null;             // { url, name, size, ... } of the last one
     let progress = null;           // [text key, values]
 
-    function addFiles(chosen) {
-      if (!chosen.length || busy) return;
+    function addFiles(chosen, found = []) {
+      if (!chosen.length && !found.length || busy) return;
       changed();
+      errors.push(...found);
       const added = Array.from(chosen, function (source) {
         const file = own.newFile(source);
         file.row = makeRow(file);
@@ -66,6 +78,7 @@
         }
         const kept = added.filter(function (pair) { return files.includes(pair[0]); }).length;
         if (kept) tell("added", { n: kept });
+        if (kept && own.added) own.added();
       });
     }
 
@@ -103,10 +116,14 @@
       (next ? next.row.querySelector(".remove") : addButton).focus();
     }
 
-    function removeAll() {
+    function close() {
       changed();
       files.length = 0;
       draw();
+    }
+
+    function removeAll() {
+      close();
       tell("removedAll");
       addButton.focus();
     }
@@ -127,8 +144,8 @@
 
     function makeRow(file) {
       const row = make("li", "file");
-      const grip = make("span", "grip", makeIcon("grip"));
-      grip.addEventListener("pointerdown", function (event) { startDrag(event, file); });
+      const grip = own.unordered ? null : make("span", "grip", makeIcon("grip"));
+      if (grip) grip.addEventListener("pointerdown", function (event) { startDrag(event, file); });
 
       const number = make("span", "number");
       number.setAttribute("aria-hidden", "true"); // the list is numbered already
@@ -141,18 +158,20 @@
         return el;
       };
       for (const kind in own.buttons) button(kind, function () { own.buttons[kind](file); });
-      const up = button("up", function () {
-        moveFile(file, files.indexOf(file) - 1);
-        if (up.disabled) down.focus();
-      });
-      const down = button("down", function () {
-        moveFile(file, files.indexOf(file) + 1);
-        if (down.disabled) up.focus();
-      });
+      if (!own.unordered) {
+        const up = button("up", function () {
+          moveFile(file, files.indexOf(file) - 1);
+          if (up.disabled) down.focus();
+        });
+        const down = button("down", function () {
+          moveFile(file, files.indexOf(file) + 1);
+          if (down.disabled) up.focus();
+        });
+      }
       button("remove", function () { removeFile(file); });
 
-      const { picture, text, lock, notes } = file.about;
-      row.append(...[grip, number, picture, text, controls, lock, notes].filter(Boolean));
+      const { picture, text, lock, found, notes } = file.about;
+      row.append(...[grip, number, picture, text, controls, lock, found, notes].filter(Boolean));
 
       // Point at a file to see its pages in the strip.
       const point = function (on) {
@@ -168,9 +187,11 @@
       const at = files.indexOf(file);
       const get = function (name) { return file.row.querySelector("." + name); };
       get("number").textContent = at + 1;
-      get("up").disabled = at === 0;
-      get("down").disabled = at === files.length - 1;
-      get("grip").hidden = files.length < 2;
+      if (!own.unordered) {
+        get("up").disabled = at === 0;
+        get("down").disabled = at === files.length - 1;
+        get("grip").hidden = files.length < 2;
+      }
       for (const [kind, key] of [["up", "moveUp"], ["down", "moveDown"], ["rotate", "rotate"], ["remove", "remove"]]) {
         if (get(kind)) get(kind).setAttribute("aria-label", say(key, { name: file.name }));
       }
@@ -181,6 +202,8 @@
       strip.replaceChildren(...own.drawStrip(files));
       if (!strip.querySelector(".pointed")) strip.classList.remove("pointing");
     }
+
+    function isEnough() { return files.length >= own.least && (!own.isUseful || own.isUseful(files)); }
 
     // Draws everything. "still" is a file whose row must not leave the page, not even for a
     // moment, because it has the focus or is being dragged: the other rows move around it.
@@ -206,10 +229,9 @@
       }
 
       drawErrors(problems, errors);
-      const enough = files.length >= own.least;
-      goButton.hidden = !enough;
+      goButton.hidden = !isEnough();
       clearButton.hidden = files.length < 2;
-      addButton.classList.toggle("main", !enough);
+      addButton.classList.toggle("main", !isEnough());
       drawStatus();
     }
 
@@ -220,8 +242,8 @@
       if (busy) {
         status.textContent = say(progress[0], progress[1]);
       } else if (result) {
-        const pages = say("pages", { n: result.pages });
-        drawResult(status, say("pdfReady", { pages: pages, size: sizeText(result.size) }), result);
+        const text = own.ready ? own.ready(result) : say("pdfReady", { pages: say("pages", { n: result.pages }), size: sizeText(result.size) });
+        drawResult(status, text, result);
       } else {
         const text = files.length && files.length < own.least ? say(own.texts.few) : "";
         if (status.textContent !== text) status.textContent = text;
@@ -290,7 +312,7 @@
       await queue; // files that are still being opened
 
       const stop = own.findStop && own.findStop(files);
-      if (stop || files.length < own.least) {
+      if (stop || !isEnough()) {
         busy = false;
         if (stop) errors.push(stop.error);
         draw();
@@ -300,7 +322,7 @@
 
       const started = Date.now();
       try {
-        const { bytes, name, pages } = await own.make(files, async function (key, values) {
+        const { bytes, name, ...facts } = await own.make(files, async function (key, values) {
           // Only long work needs to count.
           if (Date.now() - started > 1000) {
             progress = [key, values];
@@ -309,7 +331,7 @@
           // Let the browser show it.
           await new Promise(function (done) { setTimeout(done, 20); });
         });
-        result = { ...makeResult(bytes, name), pages: pages };
+        result = { ...facts, ...makeResult(bytes, name) };
       } catch (error) {
         errors.push([own.texts.failed]);
       }
@@ -327,19 +349,21 @@
       input.click();
     }
 
+    const choose = own.choose || addFiles;
+
     addButton.addEventListener("click", chooseFiles);
     empty.addEventListener("click", chooseFiles);
     input.addEventListener("change", function () {
-      addFiles(input.files);
+      choose(Array.from(input.files));
       input.value = ""; // so the same file can be chosen again
     });
     goButton.addEventListener("click", go);
     clearButton.addEventListener("click", removeAll);
-    takeDrops(section, function () { return busy; }, addFiles);
+    takeDrops(section, function () { return busy; }, function (dropped) { choose(Array.from(dropped)); });
     App.onLang.push(function () { draw(); });
 
     draw();
-    return { files, changed, draw, refuse, tell };
+    return { files, changed, draw, refuse, tell, take: addFiles, close, focus: function () { addButton.focus(); } };
   }
 
   App.startFileList = startFileList;

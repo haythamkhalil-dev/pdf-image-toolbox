@@ -72,7 +72,7 @@
   //   marks      "archive" when the PDF is marked for archives (PDF/A), and "accessible" when it's
   //              marked as made for everyone (PDF/UA). These marks are in XMP
   //   comments   the names on comments
-  //   photos     photos with hidden data: { place, time, camera, name } for each
+  //   photos     photos with hidden data: what each says, see photo-details.js
   //   programs   null, or names of programs that left their own data on pages. Can be empty
   //   files      attached files: { name, size }. The size can be null
   function readDetails(doc) {
@@ -210,7 +210,7 @@
     let some = false;
     tools.visitAll(Lib, doc, function (dict, stream) {
       const jpg = stream && tools.readJpg(Lib, stream);
-      const hidden = jpg && window.ImageWork.readHidden(jpg);
+      const hidden = jpg && window.PhotoDetails.readHidden(jpg);
       if (hidden) photos.push(hidden);
 
       // The same three as in removeProgramData().

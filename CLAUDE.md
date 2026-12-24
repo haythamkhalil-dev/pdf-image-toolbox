@@ -9,7 +9,8 @@ the reviewed Arabic, the new name and the new icon. The maintainer tested it on 
 made the tag `v1.0.0` on GitHub. It's on the commit "docs: version 1.0" (`2f250ce`).
 
 **The same day, after version 1.0:** the leftovers in Merge and Split are fixed, and **File details for PDFs** is built
-(step 10). The maintainer tested it on the phone and reviewed its Arabic texts: all fine, with one text changed. It will be
+(step 10). The maintainer tested it on the phone and reviewed its Arabic texts: all fine, with one text changed. Later that
+day came **File details for photos** (step 11). Its Arabic isn't reviewed yet, and it wasn't on a phone yet. Both will be
 part of version 1.1.
 
 The app was called PDF Toolbox until that day. It's now **PDF & Image Toolbox**, because the tools planned for
@@ -91,11 +92,21 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - Moving Split's screen to `one-file.js` changed nothing: screenshots of Merge, Split and Images to PDF are identical.
 - **File details on the maintainer's Android phone** (2026-12-24), from the live site: all fine. Merge and Split, whose code
   changed too, were part of the same round.
+- **File details for photos** (2026-12-24, on the laptop): all 126 tests pass in both browsers, and it works in both when
+  opened from the folder. In Brave only: keyboard only, dropping files, 320 px and 200% zoom, light and dark, and the update
+  from the version before, which then works offline.
+- 136 photos went through it in both browsers, which made identical files. 100 are samples from two projects on GitHub
+  (`ianare/exif-samples` and Skia), with photos from 47 cameras and phones (1998 to 2023). The others were filled with hidden
+  data by ExifTool. In the new ones, ExifTool found nothing but colors, the way to turn them and the HDR layer. Pillow and
+  ImageMagick saw the same pixels, and both browsers showed them exactly as before. The places were the same as ExifTool says.
+- The ZIP with 126 photos opens in unzip, 7-Zip, BusyBox and Python. 60 photos of 12 megapixels (146 MB) opened in 7 seconds
+  and were saved in 1, without freezing the page. It used about 470 MB of memory more, over half of it in the browser itself.
+- The shared code changed: screenshots of Merge, Split and Images to PDF are identical, and 24 PDFs gave the same results in
+  File details as with the version before. Photos inside PDFs now show names, texts and places from XMP and IPTC too.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
-  larger files on a phone.
+  larger files on a phone, HDR photos on an HDR screen, photos in File details on a phone.
 
-**Next step:** "File details" for photos (step 11 below). Nothing of that is built yet, but `readHidden()` in
-`image-work.js` reads the place, time, camera and name already.
+**Next step:** the phone test and the Arabic review of File details for photos. After that: "Resize images" (step 12 below).
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -114,16 +125,15 @@ saves the upload, which matters on a slow connection.
 - **Images to PDF**: turn JPG and PNG images into one PDF, one image per page. Images can be put in order and
   rotated, and the page is A4, Letter or the shape of the image.
 
-- **File details**: see what a file says about itself, change it, or remove it. PDFs only so far (after version 1.0).
-  Title, author, subject, keywords, the program it was written with, the program that made the PDF, and the dates. All of
+- **File details**: see what a file says about itself, change it, or remove it (after version 1.0).
+  For PDFs: title, author, subject, keywords, the program it was written with, the program that made the PDF, and the dates. All of
   them can be changed, one by one or removed all at once. Below that, what else is in the file: extra entries from
   programs such as Word, names on comments, hidden data in photos, attached files, data that programs left on pages.
+- **File details for photos**, on the same screen: JPG and PNG. It shows the place, time, camera, names and texts, and
+  removes them all. The picture itself stays exactly the same. Several at once, as a ZIP.
 
 **Next**
 
-- **File details for photos**, on the same screen.
-  - JPG and PNG: show the place, time and camera, and remove them. The picture itself stays exactly the
-    same. Several at once, as a ZIP.
 - **Resize images** (planned for `image-toolkit` before): change the size, the quality and the format (JPG, PNG, WebP)
   on one screen, and see the size before and after. Several at once, as a ZIP.
 
@@ -143,6 +153,9 @@ watermark.
 - A damaged PDF may open with pages missing. All PDF tools warn when they can tell.
 - File details always drops the second list of details (XMP), and with it the marks for archives (PDF/A) and accessibility
   (PDF/UA). It says so. The accessibility tags themselves stay.
+- Photos in File details keep their color profile, which can name a screen or a program. An HDR layer that is written in an
+  unknown way, or doesn't fit the photo, is dropped, and it says so. Photos to look around in (360°) become flat, and it
+  doesn't say so.
 - In one PDF, Split has each page once, even if it was typed twice (and says so).
 - Images to PDF keeps the images as they are, so the PDF is about as large as they are together.
 - Images to PDF takes JPG and PNG only. For HEIC (iPhone), WebP and others it names the kind and says to save it as
@@ -160,7 +173,7 @@ watermark.
 8. **New name**: done.
 9. **Release 1.0**: done (for the tag, see Status).
 10. **File details for PDFs**: done.
-11. **File details for photos**, on the same screen.
+11. **File details for photos**: built. The phone test and the Arabic review are open.
 12. **Resize images.** With five tools, check that the links at the top still work well on phones.
 13. **Release 1.1**, with a short review of the new Arabic texts.
 14. **Later tools**, one at a time, in the order listed above.
@@ -215,13 +228,29 @@ watermark.
   - Dates keep their time zone, and the screen shows it. A date that is none stays as it is until it's changed.
   - It says what it can't do: names in the text of the pages stay, and so do the file's name and its dates on the device.
     Don't promise that nobody could find out that a file was changed.
-- **File details for photos:** `openJpg()` and the PNG reader in `image-work.js` already leave the hidden data out, without
-  touching the picture. To save a photo, put back two things they keep apart: the color profile, and how to turn the
-  photo (as Exif data with nothing else in it). Read the saved file again before saying that the data is gone.
+- **File details for photos** is in `photo-details.js` and needs no library.
+  - It keeps a list of what belongs to the picture, and leaves out everything else, also what nobody has thought of. The
+    new photo is made and checked when a photo is opened, and the strip shows that one, not the old one.
+  - The check: reading the new photo finds nothing, cleaning it again changes nothing, and all parts of the picture are the
+    same bytes. Otherwise it's refused ("notClean").
+  - Three things stay on purpose: the color profile, how to turn the photo, and "Adobe RGB", which some cameras only write
+    in the Exif data. The last two go into new Exif data with nothing else in it.
+  - **HDR layer:** newer phones put a second, gray picture after the photo, for brighter lights on HDR screens. It's kept,
+    cleaned like a photo, and its settings are written again (only known names and numbers). The photo mentions it in the
+    same ways as before (Google's XMP, the ISO segment, the list "MPF"), because adding one changes what browsers show. For
+    iPhones, Chromium also needs two numbers from the camera's notes (`readGains()`).
+  - **Brave can show whether a layer works**, also without an HDR screen: take a photo whose layer says
+    `BaseRenditionIsHDR="True"`, or `gainmap_iso21496_1.jpg` from Skia, and compare screenshots with and without the layer.
+  - **Android wipes the place** (overwrites it with zeros) when a page gets a photo from its photo picker. Its source code says
+    so (`RedactionUtils.java`). The "Files" screen doesn't seem to do it. Browsers open the photo picker when a button only takes
+    images, so both file buttons in File details take PDFs too, and a note shows when a place was wiped. Not tried on a phone yet.
+  - Very old cameras write the time where only ExifTool looks. So the screen never says that a photo has no time or place.
+- **ZIP:** `makeZip()` makes a ZIP of each file and puts them together, so that not all of them are in memory at once. A test
+  checks that the result is the same as when the library makes it from all files.
 - **Saving WebP:** some browsers quietly give a PNG instead. Check the type of the result before naming the file. JPG
   can't be see-through, so put white behind it. Animated images would lose their animation: say so.
 - Firefox can't decode a JPG from a `Blob` of several parts with `createImageBitmap()`. `join()` makes it one.
-- **ZIP:** `fflate` 0.8.4, loaded only when Split makes several PDFs.
+- **ZIP library:** `fflate` 0.8.4, loaded only when Split or File details gives several files.
 - When saving, pass `updateFieldAppearances: false`, or the library redraws form fields in a font
   without Arabic.
 - **Showing pages** (thumbnails, PDF to images) needs Mozilla's `pdfjs-dist` (6.5.438, Apache-2.0).
@@ -231,10 +260,13 @@ watermark.
 - **Structure:** one page, with a link per tool such as `#merge`. The PDF library loads when a tool first needs it, so the
   first screen stays fast. Beside the files all family projects have:
   - The work, without interface code: `pdf-work.js` opens, joins and splits PDFs, `pdf-details.js` reads and changes what
-    a PDF says about itself, and `image-work.js` reads images and makes a PDF of them.
+    a PDF says about itself, `image-work.js` reads images and makes a PDF of them, and `photo-details.js` reads and removes
+    what a photo says about itself.
   - The screens: each tool has its own file (`merge.js`, `split.js`, `images.js`, `details.js`). `shared.js` has what they
-    have in common (sheets, file, password, messages). `file-list.js` is the list of files that Merge and Images to PDF
-    share, and `one-file.js` the screen for one file that Split and File details share.
+    have in common (sheets, pictures, file, password, messages). `file-list.js` is the list of files that Merge, Images to PDF
+    and photos in File details share, and `one-file.js` the screen for one file that Split and PDFs in File details share.
+  - File details has two screens in one place, one for a PDF (`details.js`) and one for photos (`photos.js`). `photos.js` looks
+    inside the chosen files and shows the right one (`sortDetails()`).
   - `offline.js` is the page's side of `sw.js`: the new version message and the install button. `test-files/` holds small
     samples for the tests.
 - **Arabic page numbers and watermarks** need care: the built-in PDF fonts have no Arabic, and a
@@ -246,6 +278,9 @@ watermark.
 
 **Decided:**
 
+- In File details, photos have no options: everything goes (2026-12-24). A PDF often needs its title, but a photo shows the
+  same without its data, and one button is easier. When PDFs and photos are chosen together, the photos are opened.
+- New photos get "-new" in their name, so that nobody shares the old one by mistake.
 - Metadata of PDFs and hidden data of photos are one tool, "File details" (in Arabic "تفاصيل الملف"),
   and PDFs come first (2026-12-24). It's the same question for both, and it saves a link at the top.
 - The image tools are part of this app, on two screens instead of four (2026-12-24). They share the file list and the
@@ -315,6 +350,8 @@ install it: `/plugin install frontend-design@claude-plugins-official`, then `/re
 - **In File details** the strip shows all pages, and the caption under them is the title and author, as PDF programs show
   them. It follows the typing. The sentence below says what the new PDF will still have, not what changes. "Remove all
   details" comes first in the list, because most people come for that.
+- **For photos in File details** the strip shows the new photos, turned the right way. The list below says what is in the old ones,
+  with the place first and in bold. More than six photos are listed after a click, so that the button isn't far down.
 - **The result is the only decoration.** Everything around it stays quiet: no gradients or shadows.
 - **Colors** are the tokens at the top of `style.css`. Purple (light mode) or lilac (dark mode) is the
   only accent. Don't swap them: purple on dark (2.6:1) and lilac on light (2.3:1) are too faint.

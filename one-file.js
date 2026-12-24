@@ -12,13 +12,17 @@
   const App = window.Toolbox;
   const say = App.say;
   const {
-    makeUnknownSheet, makeGroup, newFile, openFile, tryPassword, drawFile, drawErrors, makeResult, drawResult, takeDrops,
+    makeUnknownSheet, makeGroup, newFile, openFile, tryPassword, drawFile, drawErrors, makeResult, drawResult, isShown, takeDrops,
   } = App.shared;
 
   // Starts the screen of the tool with this name. "own" is what this tool does its own way:
-  //   texts                the text keys for { working, manyFiles }
+  //   section              (optional) the element that has all of it, if that isn't the whole tool
+  //   texts                the text keys for { choose, other, working, manyFiles }. The first two are
+  //                        the button for choosing a file, before and after there is one
   //   field                the first field, for the keyboard after a password
   //   typeFirst            put the cursor there after opening a file too
+  //   choose(sources)      (optional) gets the chosen files first, and calls take() for those that
+  //                        belong here
   //   opened(file)         a file was opened: get the fields ready. If this fails, the file is refused
   //   draw(file)           draws the strip and the fields. Only called when a file is open
   //   findStop(file)       shows what must be fixed first, and gives the field for it
@@ -26,10 +30,11 @@
   //                        shows progress
   //   ready(result)        gives the message for a finished result
   //   failed(error)        gives the text key when it didn't work
-  // Gives what the tool needs to change something itself: { changed, draw, tell, isBusy }. isBusy()
-  // is also true while the result shows, so that nothing talks over its message.
+  // Gives what the tool needs to change something itself: { changed, draw, tell, isBusy, take, close,
+  // focus }. isBusy() is also true while the result shows, so that nothing talks over its message.
+  // take(sources, errors) opens the first of these files, and shows these errors.
   function startOneFile(tool, own) {
-    const section = document.querySelector('[data-tool="' + tool + '"]');
+    const section = own.section || document.querySelector('[data-tool="' + tool + '"]');
     const find = function (name) { return document.getElementById(tool + "-" + name); };
     const empty = find("empty"), strip = find("strip"), sum = find("sum"), panel = find("file"), about = find("about");
     const form = find("form"), problems = find("problems"), status = find("status"), said = find("said");
@@ -45,10 +50,15 @@
     // 1. File
     // -------------------------------------------------------------------------
 
-    async function takeFile(chosen) {
-      if (!chosen.length || busy) return;
+    async function takeFile(chosen, found = []) {
+      if (!chosen.length && !found.length || busy) return;
       changed();
+      errors.push(...found);
       if (chosen.length > 1) errors.push([own.texts.manyFiles]);
+      if (!chosen.length) {
+        draw();
+        return;
+      }
       // If the new file can't be opened, the one before it stays.
       const before = file && file.state === "opening" ? file.before : file;
       const next = newFile(chosen[0], function () { if (!busy) unlock(next); });
@@ -71,7 +81,7 @@
       }
       // On a laptop the user can type right away. On a phone the keyboard would hide the strip.
       const waiting = [document.body, addButton].includes(document.activeElement);
-      if (own.typeFirst && waiting && !section.hidden && matchMedia("(hover: hover)").matches) own.field.focus();
+      if (own.typeFirst && waiting && isShown(section) && matchMedia("(hover: hover)").matches) own.field.focus();
     }
 
     async function unlock(locked) {
@@ -100,6 +110,12 @@
       return true;
     }
 
+    function close() {
+      changed();
+      file = null;
+      draw();
+    }
+
     // Any change makes the last result and the old errors out of date.
     function changed() {
       errors = [];
@@ -121,7 +137,7 @@
       strip.hidden = panel.hidden = !file;
       sum.hidden = form.hidden = goButton.hidden = !ready;
       addButton.classList.toggle("main", !file);
-      addButton.textContent = say(file ? "chooseOther" : "choosePdf");
+      addButton.textContent = say(file ? own.texts.other : own.texts.choose);
       if (file) {
         if (about.firstChild !== file.about.text) {
           about.replaceChildren(file.about.text, file.about.lock, file.about.notes);
@@ -194,19 +210,23 @@
 
     addButton.addEventListener("click", chooseFile);
     empty.addEventListener("click", chooseFile);
+    const choose = own.choose || takeFile;
     input.addEventListener("change", function () {
-      takeFile(Array.from(input.files));
+      choose(Array.from(input.files));
       input.value = ""; // so the same file can be chosen again
     });
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       go();
     });
-    takeDrops(section, function () { return busy; }, function (dropped) { takeFile(Array.from(dropped)); });
+    takeDrops(section, function () { return busy; }, function (dropped) { choose(Array.from(dropped)); });
     App.onLang.push(draw);
 
     draw();
-    return { changed, draw, tell, isBusy: function () { return busy || Boolean(result); } };
+    return {
+      changed, draw, tell, isBusy: function () { return busy || Boolean(result); },
+      take: takeFile, close, focus: function () { addButton.focus(); },
+    };
   }
 
   App.startOneFile = startOneFile;

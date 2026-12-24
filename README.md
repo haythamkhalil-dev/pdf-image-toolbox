@@ -5,8 +5,8 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 **[Open the app](https://haythamkhalil.dev/pdf-image-toolbox/)**
 
 > **Status: version 1.0, and one tool more since then.** Merge, Split and Images to PDF were tested in Brave and Firefox on
-> a Linux laptop, and in Brave on an Android phone. File details is new, was tested on the same devices, and will be part
-> of version 1.1. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for
+> a Linux laptop, and in Brave on an Android phone. File details is new and will be part of version 1.1. For PDFs it was
+> tested on the same devices, for photos only on the laptop so far. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for
 > screen readers, but nobody has tried it with one.
 
 ## Features
@@ -20,8 +20,11 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 - **File details**: see what a PDF says about itself: title, author, subject, keywords, programs and dates. Change them
   one by one, or remove them all at once. It also finds names on comments, the place and camera in photos, attached
   files and data that programs left behind, and removes what you tick. The new PDF is read again before you get it.
+- **File details for photos** (JPG and PNG), on the same screen: see where and when a photo was taken, with which camera,
+  and which names and texts are in it. Get the same photo without any of it, or several at once in a ZIP file. The picture
+  isn't changed at all, and it still shows the right way up.
 
-Planned next: the same for photos. After that: change the size, quality or format of images.
+Planned next: change the size, quality or format of images.
 
 Later, one at a time: rotate, delete and reorder pages, PDF to images, page numbers and watermark.
 
@@ -35,6 +38,12 @@ Later, one at a time: rotate, delete and reorder pages, PDF to images, page numb
   and camera in photos that are already in a PDF. Names on comments are kept.
 - File details can't change names in the text of the pages, the name of the file or its dates on your device. The mark for
   archives (PDF/A) is lost. Someone may still be able to tell that the PDF was changed.
+- In photos, the color profile stays, because the colors would look different without it. It can have the name of a screen
+  or a program in it. The name of the file stays too, and often has the date in it.
+- Newer phones save photos with extra brightness for HDR screens. File details keeps that, unless it's written in a way the
+  app doesn't know. Then it says so. This was checked in a browser, but not yet on an HDR screen.
+- Android can hide the place in a photo from web pages. If you see a note about that, the photo on your phone may still have
+  it, so share the new one.
 - iPhone photos in the HEIC format, WebP and other kinds of images have to be saved as JPG or PNG first.
 
 ## How it works

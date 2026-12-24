@@ -791,11 +791,36 @@
   // 5. ZIP
   // ---------------------------------------------------------------------------
 
-  // Puts files, given as [name, bytes], in one ZIP file and gives its bytes. PDFs are
-  // compressed inside already, so this doesn't try to make them smaller.
+  // Puts files in one ZIP file, and gives it as a Blob. Each file is [name, bytes or Blob], and every
+  // name is different. PDFs and photos are compressed inside already, so this doesn't try to make
+  // them smaller.
+  //
+  // The library needs all files in memory at once, too much for many photos on a phone. So it makes
+  // a ZIP of each one, and this puts them together. A ZIP has its files first, then a list that says
+  // where each one is, and then the length of the list.
   async function makeZip(files) {
     const fflate = await load("lib/fflate.js", "fflate");
-    return fflate.zipSync(Object.fromEntries(files), { level: 0 });
+    const END = 22; // bytes
+    const parts = [], list = [];
+    let length = 0, listed = 0, end = new Uint8Array(END);
+    for (const [name, content] of files) {
+      const zip = fflate.zipSync({ [name]: new Uint8Array(await new Blob([content]).arrayBuffer()) }, { level: 0 });
+      end = zip.slice(-END);
+      const start = new DataView(end.buffer).getUint32(16, true);
+      const entry = zip.slice(start, -END);
+      new DataView(entry.buffer).setUint32(42, length, true);
+      parts.push(new Blob([zip.subarray(0, start)])); // the browser can move this out of memory
+      list.push(entry);
+      length += start;
+      listed += entry.length;
+    }
+    // Longer ones are written in another way, which not all programs can open.
+    if (length + listed > 0xffffffff || files.length > 0xffff) throw problem("tooLarge");
+    const view = new DataView(end.buffer);
+    for (const at of [8, 10]) view.setUint16(at, files.length, true);
+    view.setUint32(12, listed, true);
+    view.setUint32(16, length, true);
+    return new Blob([...parts, ...list, end], { type: "application/zip" });
   }
 
   window.PdfWork = {

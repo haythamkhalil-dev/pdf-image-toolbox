@@ -1,9 +1,10 @@
 // PDF & Image Toolbox: what the tools' screens have in common, so that they look and act the same.
 //
 // 1. Strip     drawing pages as small sheets
-// 2. File      opening a file, asking for its password, and showing what to know about it
-// 3. Messages  errors and the finished download
-// 4. Dropping  files dragged onto the page
+// 2. Pictures  small copies of images, and a strip of them
+// 3. File      opening a file, asking for its password, and showing what to know about it
+// 4. Messages  errors and the finished download
+// 5. Dropping  files dragged onto the page
 
 (function () {
   "use strict";
@@ -98,7 +99,68 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 2. File
+  // 2. Pictures
+  // ---------------------------------------------------------------------------
+
+  // Photos are far too large to show many of them at once. This also finds out whether the
+  // browser can read the picture at all.
+  const SMALL = 360; // the longest side, in pixels
+  async function makeSmall(blob) {
+    const full = await createImageBitmap(blob);
+    const scale = Math.min(1, SMALL / Math.max(full.width, full.height));
+    const small = make("canvas");
+    small.width = Math.max(1, Math.round(full.width * scale));
+    small.height = Math.max(1, Math.round(full.height * scale));
+    const pen = small.getContext("2d");
+    pen.imageSmoothingQuality = "high";
+    pen.drawImage(full, 0, 0, small.width, small.height);
+    full.close();
+    return small;
+  }
+
+  // Pictures in the strip: the first ones, a count, and the last one.
+  const MOST_PICTURES = 12;
+
+  // Fills in the group of every file, and gives the groups to show. makePicture(file) draws one that
+  // is open, and tellRange(from, to) gives the caption for the ones left out.
+  function makePictureStrip(files, makePicture, tellRange) {
+    const caption = function (content) { return make("span", "caption", content); };
+    files.forEach(function (file, i) {
+      const pointed = file.group.classList.contains("pointed");
+      file.group.className = "group" + (pointed ? " pointed" : "");
+      file.group.replaceChildren(file.state === "ready" ? makePicture(file) : makeUnknownSheet(), caption(make("b", "", String(i + 1))));
+    });
+    const groups = files.map(function (file) { return file.group; });
+    if (files.length <= MOST_PICTURES) return groups;
+
+    const from = MOST_PICTURES - 1, to = files.length - 1; // numbers of the ones left out
+    const sheets = makeSheetRow();
+    sheets.append(makeSkipped(to - from + 1));
+    const skipped = make("li", "group", sheets);
+    skipped.append(caption(tellRange(from, to)));
+    return [...groups.slice(0, MOST_PICTURES - 2), skipped, groups[groups.length - 1]];
+  }
+
+  // A sheet with a picture on it. Unlike makeSheet(), it always has the exact shape.
+  function makePictureSheet(page, canvas) {
+    const longest = Math.max(page.width, page.height);
+    const sheet = make("i", "", canvas);
+    sheet.style.setProperty("--w", (page.width / longest).toFixed(3));
+    sheet.style.setProperty("--h", (page.height / longest).toFixed(3));
+    const sheets = makeSheetRow();
+    sheets.append(sheet);
+    return sheets;
+  }
+
+  // What a photo says about itself (see photo-details.js), as a list of sentences.
+  function tellPhoto(facts) {
+    return [["photoPlace", facts.place], ["photoTime", facts.time], ["photoCamera", facts.camera], ["photoName", facts.name], ["photoText", facts.text]]
+      .filter(function (part) { return part[1]; })
+      .map(function ([key, text]) { return say(key, { text: text }); });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. File
   // ---------------------------------------------------------------------------
 
   // A file on a screen: { name, size, source, password, bytes, state, doc, pages, notes, wrong,
@@ -216,7 +278,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 3. Messages
+  // 4. Messages
   // ---------------------------------------------------------------------------
 
   // Emptied first, so that screen readers read the same message again on every try.
@@ -235,7 +297,7 @@
 
   // A finished file, ready to download: { url, name, size }. "bytes" can also be a Blob.
   function makeResult(bytes, name) {
-    const type = name.endsWith(".zip") ? "application/zip" : "application/pdf";
+    const type = { zip: "application/zip", jpg: "image/jpeg", png: "image/png" }[name.split(".").pop()] || "application/pdf";
     const file = new Blob([bytes], { type });
     return { url: URL.createObjectURL(file), name: name, size: file.size };
   }
@@ -249,13 +311,16 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 4. Dropping
+  // 5. Dropping
   // ---------------------------------------------------------------------------
 
-  // Files can be dropped anywhere on the page while the tool in "section" is open.
+  // Is it on the page? What it's in can be hidden too.
+  function isShown(el) { return el.getClientRects().length > 0; }
+
+  // Files can be dropped anywhere on the page while "section" is shown.
   function takeDrops(section, isBusy, take) {
     const hasFiles = function (event) {
-      return !section.hidden && !isBusy() && event.dataTransfer && event.dataTransfer.types.includes("Files");
+      return isShown(section) && !isBusy() && event.dataTransfer && event.dataTransfer.types.includes("Files");
     };
     window.addEventListener("dragover", function (event) {
       if (hasFiles(event)) section.classList.add("dropping");
@@ -271,7 +336,8 @@
 
   App.shared = {
     make, makeIcon, planStrip, makeSheets, makeSheetRow, makeSkipped, makeUnknownSheet, makeGroup,
+    makeSmall, makePictureStrip, makePictureSheet, tellPhoto,
     newFile, openFile, tryPassword, drawFile, sizeText, baseName,
-    sayAgain, drawErrors, makeResult, drawResult, takeDrops,
+    sayAgain, drawErrors, makeResult, drawResult, isShown, takeDrops,
   };
 })();

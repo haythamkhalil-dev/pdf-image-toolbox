@@ -191,7 +191,7 @@
   // ---------------------------------------------------------------------------
 
   const screen = App.startOneFile("split", {
-    texts: { working: "splitting", manyFiles: "errorOneFile" },
+    texts: { choose: "choosePdf", other: "chooseOther", working: "splitting", manyFiles: "errorOneFile" },
     field,
     typeFirst: true,
     opened: function (file) {

@@ -112,37 +112,63 @@
     </section>
     <section data-tool="details" hidden>
       <h1 tabindex="-1" data-i18n="detailsTitle">File details</h1>
-      <p class="lead" data-i18n="detailsLead">See who made a PDF, when and with which program, then change or remove it. Your file is safe and never leaves this device.</p>
+      <p class="lead" data-i18n="detailsLead">See what a PDF or photo reveals, such as names, dates and places, and remove it. Your files are safe and never leave this device.</p>
 
-      <!-- details.js fills these in. First what the new PDF says about itself, then what can be changed. -->
-      <div class="empty" id="details-empty">
-        <p data-i18n="detailsEmpty">No file yet. Choose a PDF to see its details.</p>
-        <p class="drop-hint" data-i18n="splitDrop">You can also drag and drop it here.</p>
+      <!-- A PDF and photos have a screen each, and photos.js shows the one for the chosen files. Both file
+           buttons take PDFs too: when a button only takes images, Android opens its photo picker, and
+           that one hides from the page where a photo was taken. -->
+      <div id="details-part">
+        <!-- details.js fills these in. First what the new PDF says about itself, then what can be changed. -->
+        <div class="empty" id="details-empty">
+          <p data-i18n="detailsEmpty">No files yet. Choose a PDF, or one or more JPG or PNG photos.</p>
+          <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
+        </div>
+        <ul class="strip" id="details-strip" aria-label="All pages of this PDF" data-i18n-label="splitStripAll" hidden></ul>
+        <p class="sum" id="details-sum" hidden></p>
+        <div class="files single" id="details-file" hidden>
+          <div class="file" id="details-about"></div>
+          <form class="details" id="details-form" hidden>
+            <div class="all">
+              <button type="button" class="button" id="details-clear" data-i18n="detailsClear">Remove all details</button>
+              <button type="button" class="button quiet" id="details-undo" data-i18n="detailsUndo">Undo all changes</button>
+            </div>
+            <div class="fields" id="details-fields"></div>
+            <fieldset class="rest" id="details-rest">
+              <legend data-i18n="restTitle">Also in this file</legend>
+            </fieldset>
+            <p class="hint" data-i18n="detailsLimits">What stays as it is: names in the text of the pages, the name of the file, and its dates on your device.</p>
+          </form>
+        </div>
+        <ul class="problems" id="details-problems" role="alert"></ul>
+        <div class="actions">
+          <button type="submit" class="button main" id="details-go" form="details-form" data-i18n="detailsGo" hidden>Save and download</button>
+          <button type="button" class="button" id="details-add">Choose files</button>
+          <input type="file" id="details-input" accept=".pdf,application/pdf,image/jpeg,image/png" multiple hidden>
+        </div>
+        <p class="status" id="details-status" role="status"></p>
+        <p class="only-heard" id="details-said" role="status"></p>
       </div>
-      <ul class="strip" id="details-strip" aria-label="All pages of this PDF" data-i18n-label="splitStripAll" hidden></ul>
-      <p class="sum" id="details-sum" hidden></p>
-      <div class="files single" id="details-file" hidden>
-        <div class="file" id="details-about"></div>
-        <form class="details" id="details-form" hidden>
-          <div class="all">
-            <button type="button" class="button" id="details-clear" data-i18n="detailsClear">Remove all details</button>
-            <button type="button" class="button quiet" id="details-undo" data-i18n="detailsUndo">Undo all changes</button>
-          </div>
-          <div class="fields" id="details-fields"></div>
-          <fieldset class="rest" id="details-rest">
-            <legend data-i18n="restTitle">Also in this file</legend>
-          </fieldset>
-          <p class="hint" data-i18n="detailsLimits">What stays as it is: names in the text of the pages, the name of the file, and its dates on your device.</p>
-        </form>
+      <div id="photos-part" hidden>
+        <!-- photos.js and file-list.js fill these in. First the new photos, then what the old ones say. -->
+        <div class="empty" id="photos-empty">
+          <p data-i18n="detailsEmpty">No files yet. Choose a PDF, or one or more JPG or PNG photos.</p>
+          <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
+        </div>
+        <ul class="strip pictures" id="photos-strip" aria-label="The new photos" data-i18n-label="photosStrip" hidden></ul>
+        <p class="sum" id="photos-sum" hidden></p>
+        <ol class="files" id="photos-files" aria-label="Photos and their details" data-i18n-label="photosList" hidden></ol>
+        <button type="button" class="link" id="photos-more" hidden></button>
+        <p class="hint" id="photos-limits" data-i18n="photosLimits" hidden>What stays as it is: what the picture shows, and the name of the file, which can have the date in it.</p>
+        <ul class="problems" id="photos-problems" role="alert"></ul>
+        <div class="actions">
+          <button type="button" class="button main" id="photos-go" data-i18n="photosGo" hidden>Remove details and download</button>
+          <button type="button" class="button" id="photos-add">Choose files</button>
+          <button type="button" class="button quiet" id="photos-clear" data-i18n="photosClear" hidden>Clear the list</button>
+          <input type="file" id="photos-input" accept=".pdf,application/pdf,image/jpeg,image/png" multiple hidden>
+        </div>
+        <p class="status" id="photos-status" role="status"></p>
+        <p class="only-heard" id="photos-said" role="status"></p>
       </div>
-      <ul class="problems" id="details-problems" role="alert"></ul>
-      <div class="actions">
-        <button type="submit" class="button main" id="details-go" form="details-form" data-i18n="detailsGo" hidden>Save and download</button>
-        <button type="button" class="button" id="details-add">Choose a PDF</button>
-        <input type="file" id="details-input" accept=".pdf,application/pdf" hidden>
-      </div>
-      <p class="status" id="details-status" role="status"></p>
-      <p class="only-heard" id="details-said" role="status"></p>
     </section>
   </main>
 
@@ -157,6 +183,7 @@
   <script src="pdf-work.js"></script>
   <script src="pdf-details.js"></script>
   <script src="image-work.js"></script>
+  <script src="photo-details.js"></script>
   <script src="shared.js"></script>
   <script src="offline.js"></script>
   <script src="file-list.js"></script>
@@ -165,5 +192,6 @@
   <script src="split.js"></script>
   <script src="images.js"></script>
   <script src="details.js"></script>
+  <script src="photos.js"></script>
 </body>
 </html>

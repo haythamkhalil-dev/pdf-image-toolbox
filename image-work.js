@@ -138,7 +138,7 @@
   }
 
   // For a JPG that is in a PDF already: finds the same hidden data. Gives a list of
-  // { from, to, exif }, which is empty when there is none or when it isn't a JPG.
+  // { from, to }, which is empty when there is none or when it isn't a JPG.
   function findHidden(bytes) {
     const first = textAt(bytes, 0, 1024).indexOf("\xff\xd8\xff"); // PDF programs skip what is before it
     if (first < 0) return [];
@@ -149,9 +149,7 @@
       const extra = findExtra(jpg, segment);
       // Without these, some programs would show other colors. But a long JFIF has a preview.
       const needed = extra === "Adobe" || extra === "ICC_PROFILE" || (extra === "JFIF" && end - start <= 14);
-      if (extra && !needed) {
-        hidden.push({ from: first + at, to: first + end, exif: extra === "Exif" ? jpg.subarray(start + 6, end) : null });
-      }
+      if (extra && !needed) hidden.push({ from: first + at, to: first + end });
       // What comes after the picture, such as a video. One or two bytes are just a line break.
       if (marker === END_OF_IMAGE && jpg.length - end > 2) hidden.push({ from: first + end, to: bytes.length });
     }
@@ -179,20 +177,14 @@
     return clean;
   }
 
-  // Tells what the hidden data of a JPG says: { place, time, camera, name }, or null without any.
-  function readHidden(bytes) {
-    const hidden = findHidden(bytes);
-    const found = hidden.find(function (part) { return part.exif; });
-    return hidden.length ? readExif(found ? found.exif : new Uint8Array(0)) : null;
-  }
-
-  // The picture itself has no length. It ends at the next marker that isn't part of it.
+  // The picture itself has no length. It ends at the next marker that isn't part of it. In a damaged
+  // one there can be numbers that aren't markers at all: programs show the rest anyway.
   function endOfScan(bytes, at) {
     while (true) {
       at = bytes.indexOf(0xff, at);
       if (at < 0 || at + 1 >= bytes.length) return bytes.length;
       const next = bytes[at + 1];
-      if (next !== 0 && next !== 0xff && !(next >= 0xd0 && next <= 0xd7)) return at;
+      if (next >= 0xc0 && next !== 0xff && !(next >= 0xd0 && next <= 0xd7)) return at;
       at += next === 0xff ? 1 : 2;
     }
   }
@@ -220,51 +212,23 @@
     return { view, little, first: view.getUint32(4, little) };
   }
 
-  // Finds the number for how to show a photo. Without a good one it's 1.
+  // Finds the number for how to show a photo. Without a good one it's 1. Some programs write it in
+  // the second list, where it doesn't belong, and browsers look there too.
   function findOrientation(exif) {
     try {
       const { view, little, first } = openExif(exif);
-      for (const { tag, at } of readEntries(view, first, little)) {
-        if (tag !== 0x0112) continue;
-        const value = view.getUint16(at, little);
-        return ORIENTATIONS[value] ? value : 1;
-      }
+      let second = 0;
+      const look = function (list) {
+        for (const { tag, at } of readEntries(view, list, little)) {
+          if (tag === 0x0112) return view.getUint16(at, little);
+          if (tag === 0x8769) second = view.getUint32(at, little);
+        }
+        return null;
+      };
+      const value = look(first) ?? (second ? look(second) : 1);
+      return ORIENTATIONS[value] ? value : 1;
     } catch (error) { /* cut off */ }
     return 1;
-  }
-
-  // Finds what Exif data tells about the person: { place, time, camera, name }, each a text or "".
-  function readExif(exif) {
-    const texts = {}, places = {};
-    try {
-      const { view, little, first } = openExif(exif);
-      const text = function ({ at, count }) { return new TextDecoder().decode(exif.subarray(at, at + count)).split("\0")[0].trim(); };
-      const number = function (at) { return view.getUint32(at, little) / view.getUint32(at + 4, little); };
-      const lists = [first];
-      while (lists.length) {
-        for (const entry of readEntries(view, lists.pop(), little)) {
-          const { tag, type, at } = entry;
-          if (tag === 0x8769) lists.push(view.getUint32(at, little)); // more about the photo
-          else if (tag === 0x8825) { // the place: a list of its own
-            for (const part of readEntries(view, view.getUint32(at, little), little)) {
-              if (part.tag === 1 || part.tag === 3) places[part.tag] = text(part);
-              if ((part.tag === 2 || part.tag === 4) && part.count === 3) {
-                places[part.tag] = number(part.at) + number(part.at + 8) / 60 + number(part.at + 16) / 3600;
-              }
-            }
-          } else if (type === 2) texts[tag] = text(entry);
-        }
-      }
-    } catch (error) { /* cut off: keep what was found */ }
-
-    const maker = texts[0x010f] || "", model = texts[0x0110] || "";
-    const north = places[2] * (places[1] === "S" ? -1 : 1), east = places[4] * (places[3] === "W" ? -1 : 1);
-    return {
-      place: Math.abs(north) + Math.abs(east) > 0 ? north.toFixed(5) + ", " + east.toFixed(5) : "",
-      time: (texts[0x9003] || texts[0x0132] || "").replace(/^(\d{4}):(\d\d):(\d\d)/, "$1-$2-$3"),
-      camera: model.toLowerCase().startsWith(maker.toLowerCase()) ? model : (maker + " " + model).trim(),
-      name: texts[0xa430] || texts[0x013b] || "",
-    };
   }
 
   // A color profile says exactly which red "red" is. It must fit the colors of the picture.
@@ -281,7 +245,7 @@
   const SAMPLES = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 
   async function openPng(bytes) {
-    const png = readChunks(bytes);
+    const png = readPng(bytes);
     const { width, height, depth, type, step, rowBytes } = png;
     const gray = type === 0 || type === 4;
     const image = {
@@ -308,14 +272,25 @@
     return { ...image, data: await deflate(filter(await flatten(png, raw), width, gray ? 1 : 3)) };
   }
 
-  function readChunks(bytes) {
+  // Gives the chunks one by one, as { name, at, start, end }: "at" is where it begins, and its
+  // data goes from "start" to "end". A check sum of 4 bytes follows. The last one is "IEND".
+  function* readChunks(bytes) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+    let at = 8;
+    while (at + 8 <= bytes.length) {
+      const start = at + 8, end = start + view.getUint32(at);
+      const name = textAt(bytes, at + 4, 4);
+      yield { name, at, start, end };
+      if (name === "IEND") return;
+      at = end + 4;
+    }
+  }
+
+  function readPng(bytes) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
     const png = { data: [], kept: [bytes.subarray(0, 8)], orientation: 1, ended: false };
-    let at = 8;
-    while (at + 8 <= bytes.length && !png.ended) {
-      const start = at + 8, end = start + view.getUint32(at) + 4;
-      const name = textAt(bytes, at + 4, 4);
-      const data = bytes.subarray(start, end - 4);
+    for (const { name, at, start, end } of readChunks(bytes)) {
+      const data = bytes.subarray(start, end);
       if (name === "IHDR") {
         Object.assign(png, {
           width: view.getUint32(start), height: view.getUint32(start + 4), depth: data[8], type: data[9], interlaced: data[12] === 1,
@@ -326,8 +301,7 @@
       else if (name === "IEND") png.ended = true;
       else if (name === "eXIf") png.orientation = findOrientation(data);
       else if (name === "iCCP") png.profile = data.subarray(data.indexOf(0) + 2);
-      if (["IHDR", "PLTE", "tRNS", "IDAT", "IEND"].includes(name)) png.kept.push(bytes.subarray(at, end));
-      at = end;
+      if (["IHDR", "PLTE", "tRNS", "IDAT", "IEND"].includes(name)) png.kept.push(bytes.subarray(at, end + 4));
     }
 
     const bits = SAMPLES[png.type] * png.depth;
@@ -580,5 +554,9 @@
   }
   function short(number) { return String(Number(number.toFixed(3))); }
 
-  window.ImageWork = { openImage, cleanJpg, readHidden, placeImage, makeImagePdf, unfilter }; // the last one for tests.js
+  window.ImageWork = {
+    openImage, cleanJpg, placeImage, makeImagePdf, unfilter, // the last one for tests.js
+    // For photo-details.js.
+    tools: { problem, textAt, findKind, readSegments, findExtra, findHidden, findOrientation, openExif, readEntries, readChunks, inflateAll, END_OF_IMAGE },
+  };
 })();

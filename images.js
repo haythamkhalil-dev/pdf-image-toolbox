@@ -14,7 +14,7 @@
   const App = window.Toolbox;
   const say = App.say;
   const Work = window.ImageWork;
-  const { make, makeSheetRow, makeSkipped, makeUnknownSheet, newFile, baseName } = App.shared;
+  const { make, makeSmall, makePictureStrip, makePictureSheet, newFile, baseName } = App.shared;
 
   // ---------------------------------------------------------------------------
   // 1. Images
@@ -38,7 +38,7 @@
     }
     try {
       file.image = await Work.openImage(bytes);
-      file.small = await makeSmall(file.image);
+      file.small = await makeSmall(file.image.preview);
     } catch (error) {
       file.kind = error.kind;
       return { notImage: "errorNotImage", otherImage: "errorOtherImage" }[error.code] || "errorDamaged";
@@ -46,22 +46,6 @@
     if (file.image.incomplete) file.notes = ["cut"];
     file.state = "ready";
     drawPictures(file);
-  }
-
-  // Photos are far too large to show many of them at once. This also finds out whether the
-  // browser can read the picture at all.
-  const SMALL = 360; // the longest side, in pixels
-  async function makeSmall(image) {
-    const full = await createImageBitmap(image.preview);
-    const scale = Math.min(1, SMALL / Math.max(full.width, full.height));
-    const small = make("canvas");
-    small.width = Math.max(1, Math.round(full.width * scale));
-    small.height = Math.max(1, Math.round(full.height * scale));
-    const pen = small.getContext("2d");
-    pen.imageSmoothingQuality = "high";
-    pen.drawImage(full, 0, 0, small.width, small.height);
-    full.close();
-    return small;
   }
 
   // Draws the small picture the right way up. makeImagePdf() does the same in the PDF.
@@ -95,42 +79,17 @@
   // 2. Drawing
   // ---------------------------------------------------------------------------
 
-  // Pages in the strip: the first ones, a count, and the last one.
-  const MOST_PAGES = 12;
-
   const options = document.getElementById("images-options");
   function pageSize() { return options.querySelector("input:checked").value; }
 
-  function drawStrip(files) {
-    files.forEach(function (file, i) {
-      const pointed = file.group.classList.contains("pointed");
-      file.group.className = "group" + (pointed ? " pointed" : "");
-      file.group.replaceChildren(file.image ? makePage(file) : makeUnknownSheet(), makeCaption(make("b", "", String(i + 1))));
-    });
-    const groups = files.map(function (file) { return file.group; });
-    if (files.length <= MOST_PAGES) return groups;
-
-    const from = MOST_PAGES - 1, to = files.length - 1; // numbers of the pages left out
-    const sheets = makeSheetRow();
-    sheets.append(makeSkipped(to - from + 1));
-    const skipped = make("li", "group", sheets);
-    skipped.append(makeCaption(say("pageRange", { n: to - from + 1, from: from, to: to })));
-    return [...groups.slice(0, MOST_PAGES - 2), skipped, groups[groups.length - 1]];
-  }
-  function makeCaption(content) { return make("span", "caption", content); }
+  function tellRange(from, to) { return say("pageRange", { n: to - from + 1, from: from, to: to }); }
 
   // The page as it will be in the PDF, with the picture on it.
   function makePage(file) {
     const page = Work.placeImage(file.image, pageSize());
-    const longest = Math.max(page.width, page.height);
-    const sheet = make("i", "", file.onPage);
-    sheet.style.setProperty("--w", (page.width / longest).toFixed(3));
-    sheet.style.setProperty("--h", (page.height / longest).toFixed(3));
     file.onPage.style.width = (page.across / page.width * 100).toFixed(1) + "%";
     file.onPage.style.height = (page.down / page.height * 100).toFixed(1) + "%";
-    const sheets = makeSheetRow();
-    sheets.append(sheet);
-    return sheets;
+    return makePictureSheet(page, file.onPage);
   }
 
   // ---------------------------------------------------------------------------
@@ -143,7 +102,7 @@
     newFile: newImage,
     buttons: { rotate },
     open: openImage,
-    drawStrip,
+    drawStrip: function (files) { return makePictureStrip(files, makePage, tellRange); },
     make: async function (files) {
       const images = files.map(function (file) { return file.image; });
       const name = files.length === 1 ? baseName(files[0].name, "image") : "images";

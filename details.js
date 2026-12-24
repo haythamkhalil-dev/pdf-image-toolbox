@@ -1,5 +1,6 @@
-// PDF & Image Toolbox: the File details screen. pdf-details.js reads and changes the details, and
-// one-file.js has the file, the messages and the buttons, the same as in Split.
+// PDF & Image Toolbox: the File details screen for a PDF. pdf-details.js reads and changes the details,
+// and one-file.js has the file, the messages and the buttons, the same as in Split. photos.js is the
+// screen for photos, and decides which of the two gets the chosen files.
 //
 // 1. Fields    title, author, dates and so on
 // 2. The rest  what else is in the file, to tick
@@ -15,7 +16,7 @@
 
   const App = window.Toolbox;
   const say = App.say;
-  const { make, makeIcon, planStrip, makeSheets, makeGroup, sizeText, baseName } = App.shared;
+  const { make, makeIcon, planStrip, makeSheets, makeGroup, tellPhoto, sizeText, baseName } = App.shared;
   const { readDetails, changeDetails, readDate } = window.PdfDetails;
 
   const find = function (name) { return document.getElementById("details-" + name); };
@@ -104,7 +105,7 @@
   const GROUPS = [
     ["comments", "restComments", function () { return details.comments.map(own); }],
     ["photos", "restPhotos", function () {
-      const lines = Array.from(new Set(details.photos.map(describePhoto).filter(Boolean)));
+      const lines = Array.from(new Set(details.photos.map(function (facts) { return tellPhoto(facts).join(". "); }).filter(Boolean)));
       return lines.length ? lines : [say("photoOther")];
     }],
     ["files", "restFiles", function () {
@@ -127,12 +128,6 @@
     const line = document.createDocumentFragment();
     line.append(own(name), ": ", own(text));
     return line;
-  }
-
-  function describePhoto({ place, time, camera, name }) {
-    return [["photoPlace", place], ["photoTime", time], ["photoCamera", camera], ["photoName", name]]
-      .filter(function (part) { return part[1]; })
-      .map(function ([key, text]) { return say(key, { text: text }); }).join(". ");
   }
 
   function has(group) {
@@ -279,7 +274,9 @@
   // ---------------------------------------------------------------------------
 
   const screen = App.startOneFile("details", {
-    texts: { working: "savingDetails", manyFiles: "errorOneFileDetails" },
+    section: find("part"),
+    texts: { choose: "chooseFiles", other: "chooseOtherFiles", working: "savingDetails", manyFiles: "errorOneFileDetails" },
+    choose: function (sources) { App.sortDetails(sources); }, // in photos.js
     field: fields[0].input,
     opened: function (file) {
       details = readDetails(file.doc);
@@ -308,6 +305,8 @@
       return { notClean: "errorNotClean", unreadable: "errorUnreadable" }[error.code] || "errorDetails";
     },
   });
+
+  App.detailsScreen = screen; // for photos.js
 
   clearButton.addEventListener("click", clearAll);
   undoButton.addEventListener("click", function () {

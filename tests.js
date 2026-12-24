@@ -826,6 +826,202 @@
     equal(codes, ["WebP", "HEIC", "AVIF", "GIF", "BMP", "TIFF", "notImage", "notImage", "damaged", "damaged"]);
   });
 
+  group("Details of a photo");
+
+  const Photos = window.PhotoDetails;
+  const AT = "http:" + "//ns."; // the addresses are only names, nothing is loaded from them
+
+  const two = function (n) { return [n >> 8 & 255, n & 255]; };
+  const four = function (n) { return [...two(n >>> 16), ...two(n)]; };
+  const codes = function (text) { return Array.from(new TextEncoder().encode(text)); };
+  // A segment of a JPG, and a chunk of a PNG. Nobody checks the sum here.
+  function segment(marker, ...parts) { return [0xff, marker, ...two(parts.flat().length + 2), ...parts.flat()]; }
+  function chunk(name, ...parts) { return [...four(parts.flat().length), ...codes(name), ...parts.flat(), 0, 0, 0, 0]; }
+
+  // Exif data, from lists of entries: { tag: [type, count, bytes] }, or { tag: { ... } } for a list
+  // below it. "next" is the list about the small copy.
+  function exifWith(list, next) {
+    const write = function (list, start, next) {
+      const tags = Object.keys(list).map(Number);
+      const after = [];
+      const place = function () { return start + 6 + 12 * tags.length + after.length; };
+      const lines = tags.flatMap(function (tag) {
+        const value = list[tag];
+        if (!Array.isArray(value)) {
+          const at = place();
+          after.push(...write(value, at));
+          return [...two(tag), 0, 4, 0, 0, 0, 1, ...four(at)];
+        }
+        const [type, count, bytes] = value;
+        if (bytes.length <= 4) return [...two(tag), 0, type, ...four(count), ...[...bytes, 0, 0, 0].slice(0, 4)];
+        const at = place();
+        after.push(...bytes);
+        return [...two(tag), 0, type, ...four(count), ...four(at)];
+      });
+      const end = next ? place() : 0;
+      return [...two(tags.length), ...lines, ...four(end), ...after, ...(next ? write(next, end) : [])];
+    };
+    return [0x4d, 0x4d, 0, 42, 0, 0, 0, 8, ...write(list, 8, next)];
+  }
+  const words = function (text) { return [2, text.length + 1, [...codes(text), 0]]; };
+  const angle = function (...numbers) { return [5, 3, numbers.flatMap(function (n) { return [...four(n * 100), ...four(100)]; })]; };
+  const PLACE = { 1: words("N"), 2: angle(30, 2, 39.84), 3: words("E"), 4: angle(31, 14, 8.52) };
+  const CAMERA = {
+    0x010e: words("SecretText"), 0x010f: words("Canon"), 0x0110: words("Canon SecretCamera"), 0x0112: [3, 1, [0, 6]], 0x013b: words("Sara SecretName"),
+    0x8298: words("(c) Sara SecretName"), 0x8769: { 0x9003: words("2024:03:12 09:30:00"), 0xa431: words("0123") }, 0x8825: PLACE,
+  };
+
+  // photo.jpg without anything hidden, and a way to put more in it: right after its start, and after its end.
+  async function plainJpg() { return window.ImageWork.cleanJpg(new Uint8Array(await sample("photo.jpg"))); }
+  async function jpgWith(parts, after = []) {
+    const plain = await plainJpg();
+    return new Uint8Array([...plain.subarray(0, 2), ...parts.flat(), ...plain.subarray(2), ...after]);
+  }
+  const exifIn = function (...lists) { return segment(0xe1, codes("Exif\0\0"), exifWith(...lists)); };
+  function xmpIn(inside) {
+    return segment(0xe1, codes(AT + "adobe.com/xap/1.0/\0" + '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http:' + '//www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+      "<rdf:Description " + inside + "</rdf:Description></rdf:RDF></x:xmpmeta>"));
+  }
+  async function clean(bytes) {
+    const { bytes: made, ...rest } = await Photos.cleanPhoto(bytes);
+    return { ...rest, made, text: new TextDecoder("latin1").decode(made) };
+  }
+  async function refusal(bytes) { try { await Photos.cleanPhoto(bytes); return "fine"; } catch (error) { return error.code; } }
+  const NOTHING = { place: "", time: "", camera: "", name: "", text: "", wiped: false, copy: false, video: false };
+
+  test("the camera's own data is found and removed, and the picture stays the same", async function () {
+    const photo = await jpgWith([exifIn(CAMERA, { 0x0201: [4, 1, four(9)] }), segment(0xfe, codes("SecretComment"))], codes("....ftypmp42 SecretVideo"));
+    const { facts, changed, text, made } = await clean(photo);
+    equal(facts, {
+      place: "30.04440, 31.23570", time: "2024-03-12 09:30:00", camera: "Canon SecretCamera (#0123)", name: "Sara SecretName", text: "SecretText. SecretComment",
+      wiped: false, copy: true, video: true,
+    });
+    equal([changed, text.match(/Secret|Canon|2024/g)], [true, null]);
+    equal(pictureIn(made), pictureIn(await plainJpg()));
+    // Cleaning it again changes nothing, and the colors are still described.
+    const again = await clean(made);
+    equal([again.changed, again.facts, text.includes("ICC_PROFILE")], [false, NOTHING, true]);
+  });
+  test("what programs write is found too: XMP, IPTC, and names of people in the picture", async function () {
+    const xmp = xmpIn('xmlns:e="' + AT + 'adobe.com/exif/1.0/" xmlns:d="http:' + '//purl.org/dc/elements/1.1/" xmlns:r="http:' + '//www.metadataworkinggroup.com/schemas/regions/" xmlns:t="' + AT +
+      'adobe.com/tiff/1.0/" t:Model="FP4" e:GPSLatitude="33,52.128S" e:GPSLongitude="70,30W" e:DateTimeOriginal="2021-05-06T07:08:09+02:00">' +
+      "<d:creator><rdf:Seq><rdf:li>Sara</rdf:li></rdf:Seq></d:creator><r:Regions><r:RegionList><rdf:Bag><rdf:li><rdf:Description r:Name='Omar'/></rdf:li><rdf:li><rdf:Description r:Name='Om'/></rdf:li></rdf:Bag></r:RegionList></r:Regions>");
+    equal((await clean(await jpgWith([xmp]))).facts, { ...NOTHING, place: "-33.86880, -70.50000", time: "2021-05-06 07:08:09", camera: "FP4", name: "Sara, Omar, Om" });
+    const entry = function (kind, text) { return [0x1c, 2, kind, ...two(codes(text).length), ...codes(text)]; };
+    const iptc = [...entry(90, "القاهرة"), ...entry(55, "20200102"), ...entry(80, "Sara"), ...entry(120, "At home")];
+    const photo = await jpgWith([segment(0xed, codes("Photoshop 3.0\0" + "8BIM"), [4, 4, 0, 0], four(iptc.length), iptc)]);
+    equal((await clean(photo)).facts, { ...NOTHING, place: "القاهرة", time: "2020-01-02", name: "Sara", text: "At home" });
+  });
+  test("photos still show the right way up, and only that is kept", async function () {
+    for (let number = 1; number <= 8; number++) {
+      const photo = await jpgWith([exifIn({ ...CAMERA, 0x0112: [3, 1, [0, number]] })]);
+      const { made, text } = await clean(photo);
+      equal([(await Images.openImage(made)).turns, (await Images.openImage(made)).mirrored], [(await Images.openImage(photo)).turns, (await Images.openImage(photo)).mirrored]);
+      const shown = await createImageBitmap(new Blob([made]));
+      equal([number, shown.width, shown.height, text.includes("Exif")], number > 4 ? [number, 24, 32, true] : [number, 32, 24, number > 1]);
+    }
+    // Some programs write it in the second list.
+    const other = await clean(await jpgWith([exifIn({ 0x8769: { 0x0112: [3, 1, [0, 8]] } })]));
+    equal((await Images.openImage(other.made)).turns, 3);
+  });
+  test("a place that the phone wiped is told apart from no place", async function () {
+    const wiped = { 1: [2, 2, [0, 0]], 2: [5, 3, new Array(24).fill(0)], 3: [2, 2, [0, 0]], 4: [5, 3, new Array(24).fill(0)] };
+    equal((await clean(await jpgWith([exifIn({ 0x8825: wiped })]))).facts, { ...NOTHING, wiped: true });
+    equal((await clean(await jpgWith([exifIn({ 0x0110: words("X") })]))).facts, { ...NOTHING, camera: "X" });
+  });
+  test("colors that only the camera's data describes are kept", async function () {
+    const plain = await plainJpg();
+    // Without its color profile, which would say it better.
+    const start = new TextDecoder("latin1").decode(plain).indexOf("ICC_PROFILE") - 4;
+    const bare = [...plain.subarray(2, start), ...plain.subarray(start + 2 + (plain[start + 2] << 8 | plain[start + 3]))];
+    const photo = new Uint8Array([0xff, 0xd8, ...exifIn({ ...CAMERA, 0x8769: { 0xa001: [3, 1, [255, 255]], 0xa005: { 1: words("R03") } } }), ...bare]);
+    const { text, made } = await clean(photo);
+    equal([text.includes("R03"), text.includes("Secret"), (await clean(made)).changed], [true, false, false]);
+  });
+  test("a photo without anything hidden stays byte for byte the same", async function () {
+    const plain = await plainJpg();
+    const { changed, facts, made } = await clean(plain);
+    equal([changed, facts, Array.from(made)], [false, NOTHING, Array.from(plain)]);
+    const png = await makePng(2, 8, 2, [[1, 2, 3, 4, 5, 6]]);
+    equal([(await clean(png)).changed, Array.from((await clean(png)).made)], [false, Array.from(png)]);
+  });
+  test("damaged photos are refused, or keep what is left of them", async function () {
+    const plain = await plainJpg();
+    const cut = await clean(plain.slice(0, -20));
+    equal([cut.cut, cut.made.length], [true, plain.length - 20]);
+    const at = plain.length - 2; // a part of the picture could be in what isn't known
+    equal([await refusal(new Uint8Array([...plain.subarray(0, at), 0xff, 0xe5, 0, 2, 1, 2, 3, 0xff, 0xd9])), await refusal(plain.slice(0, 60))], ["damaged", "damaged"]);
+    const png = await makePng(2, 8, 2, [[1, 2, 3, 4, 5, 6]]);
+    equal(await refusal(png.slice(0, -14)), "damaged");
+  });
+  test("the texts of a PNG are found and removed, also packed ones and what was cropped", async function () {
+    const rows = [[1, 2, 3, 4, 5, 6]];
+    const plain = await makePng(2, 8, 2, rows);
+    const digits = codes("\nexif\n  10\n" + [...codes("Exif\0\0"), ...exifWith({ 0x8825: PLACE })].map(function (n) { return n.toString(16).padStart(2, "0"); }).join("").replace(/(.{72})/g, "$1\n"));
+    const more = [
+      ...chunk("tEXt", codes("Author\0Sara")), ...chunk("tEXt", codes("parameters\0SecretWish")), ...chunk("tEXt", codes("Software\0SecretProgram")),
+      ...chunk("zTXt", codes("Raw profile type exif\0\0"), Array.from(await packed(new Uint8Array(digits), CompressionStream))),
+      ...chunk("iTXt", codes("Description\0"), [1, 0], codes("ar\0وصف\0"), Array.from(await packed(new Uint8Array(codes("وصف سري")), CompressionStream))),
+      ...chunk("tIME", [...two(2022), 2, 3, 4, 5, 6]), ...chunk("eXIf", exifWith({ 0x0112: [3, 1, [0, 6]] })), ...chunk("pHYs", [...four(72), ...four(36), 0]),
+    ];
+    const photo = new Uint8Array([...plain.subarray(0, 33), ...more, ...plain.subarray(33), ...plain.subarray(33)]);
+    const { facts, made, text } = await clean(photo);
+    equal(facts, { ...NOTHING, place: "30.04440, 31.23570", time: "2022-02-03", name: "Sara", text: "SecretWish. وصف سري", copy: true });
+    equal(text.match(/[A-Za-z]{4}(?=[^]{0,4})/g).filter(function (name) { return ["tEXt", "zTXt", "iTXt", "tIME", "eXIf", "pHYs", "IDAT", "IEND"].includes(name); }), ["eXIf", "pHYs", "IDAT", "IEND"]);
+    const image = await Images.openImage(made);
+    equal([image.turns, await pixelsOf(image)], [1, rows]);
+    equal(new DataView(made.buffer).getUint32(text.indexOf("eXIf") + 4 + 26), 0xd6674b69); // the check sum, worked out by another program
+  });
+
+  // A photo with an HDR layer of this shape, mentioned the way Google does it, and in a list.
+  async function hdrPhoto(width, height) {
+    const hdr = 'xmlns:h="' + AT + 'adobe.com/hdr-gain-map/1.0/" h:Version="1.0"';
+    const small = await plainJpg();
+    const size = small.findIndex(function (byte, i) { return byte === 0xff && small[i + 1] === 0xc0; }) + 5;
+    small.set([...two(height), ...two(width)], size);
+    const layer = [0xff, 0xd8, ...xmpIn(hdr + ' h:HDRCapacityMax="2.5" h:Other="SecretLayer"><h:GainMapMax><rdf:Seq><rdf:li>1</rdf:li><rdf:li>2</rdf:li><rdf:li>3</rdf:li></rdf:Seq></h:GainMapMax>'),
+      ...exifIn(CAMERA), ...small.subarray(2)];
+    return jpgWith([exifIn(CAMERA), xmpIn(hdr + ">SecretXmp"), segment(0xe2, codes("MPF\0SecretList"))], [...layer, ...codes("ftyp SecretVideo")]);
+  }
+  test("the layer for HDR screens is kept, without what is hidden in it", async function () {
+    const { made, text, dimmed, facts } = await clean(await hdrPhoto(32, 24));
+    equal([dimmed, facts.video, text.match(/Secret|Canon/g)], [false, true, null]);
+    // The list says where the layer begins, counted from inside the list.
+    const list = text.indexOf("MPF\0") + 4, view = new DataView(made.buffer);
+    const start = view.getUint32(list + 50 + 16 + 8) + list, length = view.getUint32(list + 50 + 16 + 4);
+    equal([start, start + length], [view.getUint32(list + 50 + 4), made.length]);
+    equal([text.slice(start - 2, start + 2), text.slice(-2)], ["\xff\xd9\xff\xd8", "\xff\xd9"]);
+    equal(text.includes('Item:Length="' + length + '"'), true);
+    const layer = text.slice(start);
+    equal(['hdrgm:HDRCapacityMax="2.5"', "<hdrgm:GainMapMax><rdf:Seq><rdf:li>1</rdf:li><rdf:li>2</rdf:li><rdf:li>3</rdf:li></rdf:Seq>"].map(function (part) { return layer.includes(part); }), [true, true]);
+    equal(pictureIn(made.subarray(start)), pictureIn(await plainJpg()));
+  });
+  test("a layer that doesn't fit the photo goes, and that is said", async function () {
+    const { made, dimmed } = await clean(await hdrPhoto(32, 12));
+    equal([dimmed, pictureIn(made), made.length < 2 * (await plainJpg()).length], [true, pictureIn(await plainJpg()), true]);
+  });
+  test("a photo in a PDF is read the same way", async function () {
+    equal(Photos.readHidden(await jpgWith([exifIn(CAMERA)])).place, "30.04440, 31.23570");
+    equal([Photos.readHidden(await plainJpg()), Photos.readHidden(new Uint8Array(3))], [null, null]);
+  });
+  test("a ZIP is the same as when the library makes it from all files at once", async function () {
+    const files = { "a.jpg": new Uint8Array([1, 2, 3]), "صورة.png": new Uint8Array(70000).fill(7), "empty.pdf": new Uint8Array(0) };
+    const zip = new Uint8Array(await (await Work.makeZip(Object.entries(files).map(function ([name, bytes], i) { return [name, i ? new Blob([bytes]) : bytes]; }))).arrayBuffer());
+    const whole = window.fflate.zipSync(files, { level: 0 });
+    // The time is in it, and may be a moment later.
+    const withoutTime = function (bytes) {
+      const view = new DataView(bytes.buffer, bytes.byteOffset), copy = Array.from(bytes);
+      for (let i = 0; i + 4 <= bytes.length; i++) {
+        const mark = view.getUint32(i, true);
+        if (mark === 0x04034b50) copy.fill(0, i + 10, i + 14);
+        if (mark === 0x02014b50) copy.fill(0, i + 12, i + 16);
+      }
+      return copy;
+    };
+    equal(withoutTime(zip), withoutTime(whole));
+    equal(Object.keys(window.fflate.unzipSync(zip)), Object.keys(files));
+  });
+
   group("Making a PDF of images");
 
   const round = function (place) { return Object.values(place).map(Math.round); };
@@ -909,9 +1105,15 @@
       add: async function (...files) {
         const chosen = new app.DataTransfer();
         for (const [name, bytes] of files) chosen.items.add(new app.File([bytes], name));
+        // File details looks at the files before it opens them.
+        const sort = app.Toolbox.sortDetails;
+        let sorting = null;
+        app.Toolbox.sortDetails = function (...values) { return sorting = sort(...values); };
         const input = doc.getElementById(tool + "-input");
         input.files = chosen.files;
         input.dispatchEvent(new app.Event("change"));
+        app.Toolbox.sortDetails = sort;
+        await sorting;
         await until("the files to open", function () {
           return !all(".facts").some(function (el) { return el.textContent.includes("Opening"); });
         });
@@ -1298,13 +1500,13 @@
 
   test("it starts with one button, and shows what the file says", async function () {
     const page = await openTool("details");
-    const shown = function () { return page.texts(".actions .button:not([hidden])"); };
+    const shown = function () { return page.texts("#details-part .actions .button:not([hidden])"); };
     const value = function (key) { return page.find("#details-field-" + key).value; };
     try {
-      equal([shown(), page.find("#details-empty").hidden, page.find("#details-file").hidden], [["Choose a PDF"], false, true]);
+      equal([shown(), page.find("#details-empty").hidden, page.find("#details-file").hidden], [["Choose files"], false, true]);
       await page.add(["a.pdf", await makeDetailed()]);
       equal([shown(), page.texts(".caption"), page.texts("#details-sum")],
-        [["Save and download", "Choose another PDF"], ["SecretTitleSecretAuthor"], ["Nothing is changed yet."]]);
+        [["Save and download", "Choose other files"], ["SecretTitleSecretAuthor"], ["Nothing is changed yet."]]);
       equal([value("title"), value("created").slice(0, 16), value("changed"), page.find("#details-undo").hidden], ["SecretTitle", "2024-03-11T14:05", "", true]);
       equal([page.texts("#details-field-author-hint"), page.texts("#details-field-created-hint"), page.texts("#details-field-changed-hint")], [
         ["Another place in the file says SecretOther."], ["Time zone in the file: UTC+02:00"],
@@ -1386,7 +1588,7 @@
       fill(page, "title", "mine");
       await page.add(["photo.jpg", "not a pdf"]);
       equal([page.texts(".file-name"), page.find("#details-field-title").value, page.texts("#details-problems li")],
-        [["secret.pdf"], "mine", ["photo.jpg wasn't added, because it isn't a PDF."]]);
+        [["secret.pdf"], "mine", ["photo.jpg wasn't added, because it isn't a PDF, JPG or PNG."]]);
       equal((await saved(page)).details.fields.title.value, "mine");
     } finally { page.close(); }
   });
@@ -1398,7 +1600,7 @@
       await page.add(["a_very_long_file_name_without_any_spaces_in_it_at_all.pdf", await makeDetailed()]);
       fill(page, "title", "a_very_long_title_without_any_spaces_in_it_at_all_and_even_longer");
       tick(page, "photos");
-      for (const el of page.all("details")) el.open = true;
+      for (const el of page.all("#details-part details")) el.open = true;
       const root = page.doc.documentElement;
       for (const _ of [1, 2]) {
         const panel = page.find("#details-file").getBoundingClientRect();
@@ -1412,6 +1614,122 @@
       page.find("#lang-switch").click();
       equal([page.texts("#details-go"), page.find("#details-field-title").value.length, page.find('#details-rest input[value="photos"]').checked],
         [["حفظ وتنزيل"], 65, true]);
+    } finally {
+      page.close();
+      try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}
+    }
+  });
+
+  group("The File details screen for photos");
+
+  const shownIn = function (page, selector) { return page.all(selector).filter(function (el) { return el.checkVisibility(); }).map(function (el) { return el.textContent.replace(/[\u2066-\u2069]/g, ""); }); };
+  async function savedPhotos(page) {
+    page.find("#photos-go").click();
+    await until("the result", function () { return page.find("#photos-status a") || page.find("#photos-problems li"); }, 10);
+    equal(page.texts("#photos-problems li"), []);
+    const link = page.find("#photos-status a");
+    return { name: link.download, bytes: new Uint8Array(await (await fetch(link.href)).arrayBuffer()) };
+  }
+
+  test("a photo shows what it says, and is saved without it", async function () {
+    const page = await openTool("details");
+    try {
+      await page.add(["my photo.jpeg", await jpgWith([exifIn(CAMERA)], codes("ftyp"))]);
+      equal([shownIn(page, ".actions .button"), page.doc.activeElement.id], [["Remove details and download", "Add photos"], ""]);
+      equal(shownIn(page, "#photos-files li li"), [
+        "Place: 30.04440, 31.23570", "Time: 2024-03-12 09:30:00", "Camera: Canon SecretCamera (#0123)", "Name: Sara SecretName", "Text: SecretText", "Also: a short video",
+      ]);
+      equal([page.texts("#photos-sum"), shapes(page)], [[App.TEXT.en.sumPhotos.one], ["tall"]]);
+      const { name, bytes } = await savedPhotos(page);
+      equal([name, (await clean(bytes)).changed, (await clean(bytes)).facts], ["my photo-new.jpg", false, NOTHING]);
+      equal(page.texts("#photos-status")[0].startsWith("Your photo is ready: 1\u00a0KB. " + App.TEXT.en.photosGone.one), true);
+    } finally { page.close(); }
+  });
+  test("several photos come as a ZIP, each with a name of its own", async function () {
+    const page = await openTool("details");
+    try {
+      const plain = new Uint8Array(await picture(4, 2));
+      const png = new Uint8Array([...plain.subarray(0, 33), ...chunk("tEXt", codes("Author\0Sara")), ...plain.subarray(33)]);
+      await page.add(["a.jpg", await jpgWith([exifIn(CAMERA)])], ["b.png", png], ["A.jpg", await plainJpg()]);
+      equal(page.texts("#photos-sum"), ["Photos that say where they were taken: 1 of 3. " + App.TEXT.en.sumPhotos.other]);
+      equal(shownIn(page, "#photos-files li li").slice(-2), ["Name: Sara", App.TEXT.en.photoClean]);
+      equal(page.texts("#photos-said"), ["3 files added. " + page.texts("#photos-sum")[0]]);
+      const zip = await savedPhotos(page);
+      await Work.makeZip([]); // loads the ZIP library in this window too
+      const files = window.fflate.unzipSync(zip.bytes);
+      equal([zip.name, Object.keys(files)], ["photos-new.zip", ["a-new.jpg", "b-new.png", "A-new-2.jpg"]]);
+      for (const name in files) equal((await clean(files[name])).changed, false);
+      equal(page.texts("#photos-status")[0].startsWith("Your ZIP file is ready: 3 photos, "), true);
+      page.all("#photos-files .remove")[2].click();
+      equal([page.find("#photos-status a"), page.texts("#photos-files .file-name")], [null, ["a.jpg", "b.png"]]); // out of date
+    } finally { page.close(); }
+  });
+  test("a photo without anything hidden isn't offered as a new one", async function () {
+    const page = await openTool("details");
+    try {
+      await page.add(["a.jpg", await plainJpg()]);
+      equal([shownIn(page, ".actions .button"), page.texts("#photos-sum"), shownIn(page, "#photos-files li li")], [["Add photos"], [App.TEXT.en.sumPhotosClean.one], []]);
+      await page.add(["b.jpg", await jpgWith([segment(0xe5, codes("something"))])]);
+      equal([shownIn(page, ".actions .button").length, shownIn(page, "#photos-files li li")], [2 + 1, [App.TEXT.en.photoClean, App.TEXT.en.photoMore]]);
+    } finally { page.close(); }
+  });
+  test("PDFs and photos each get their own screen, and wrong files change nothing", async function () {
+    const page = await openTool("details");
+    const pdf = await makePdf([[100, 200]]), photo = await jpgWith([exifIn(CAMERA)]);
+    const see = function () { return [shownIn(page, ".file-name"), shownIn(page, ".problems li")]; };
+    const heic = codes("\0\0\0\x18ftypheic....");
+    try {
+      await page.add(["a.pdf", pdf]);
+      await page.add(["x.heic", new Uint8Array(heic)], ["x.txt", "hello"]);
+      equal(see(), [["a.pdf"], ["x.heic wasn't added, because it's a HEIC image. Save it as JPG or PNG first.", "x.txt wasn't added, because it isn't a PDF, JPG or PNG."]]);
+      await page.add(["a.pdf", pdf], ["one.jpg", photo], ["two.jpg", photo]);
+      equal(see(), [["one.jpg", "two.jpg"], [App.TEXT.en.errorMixed]]);
+      await page.add(["three.jpg", photo], ["x.txt", "hello"]);
+      equal(see(), [["one.jpg", "two.jpg", "three.jpg"], ["x.txt wasn't added, because it isn't a PDF, JPG or PNG."]]);
+      await page.add(["photo.jpg", pdf]); // the name is wrong
+      equal([see(), page.all("#photos-files > li").length], [[["photo.jpg"], []], 0]);
+      await page.add(["one.jpg", photo]);
+      page.find("#photos-files .remove").click();
+      equal([shownIn(page, ".empty p").length > 0, shownIn(page, ".actions .button"), page.doc.activeElement.id], [true, ["Choose files"], "photos-add"]);
+    } finally { page.close(); }
+  });
+  test("with many photos the first ones are listed, and the rest with a click", async function () {
+    const page = await openTool("details");
+    try {
+      const photo = await jpgWith([exifIn(CAMERA)]);
+      await page.add(...Array.from({ length: 14 }, function (_, i) { return ["p" + i + ".jpg", photo]; }));
+      equal([shownIn(page, "#photos-files .file-name").length, page.all("#photos-strip .group").length, page.texts("#photos-strip .caption")[10], page.texts("#photos-more")], [6, 12, "11\u201313", ["Show all 14"]]);
+      page.find("#photos-more").click();
+      equal([shownIn(page, "#photos-files .file-name").length, page.doc.activeElement === page.all("#photos-files .remove")[6], page.find("#photos-more").hidden], [14, true, true]);
+      page.find("#photos-clear").click();
+      equal([shownIn(page, ".file-name"), page.texts("#photos-said"), page.doc.activeElement.id], [[], ["All files removed."], "photos-add"]);
+    } finally { page.close(); }
+  });
+  test("both file buttons take PDFs too, so that phones don't hide the place", async function () {
+    const page = new DOMParser().parseFromString(await read("index.html"), "text/html");
+    equal(["details", "photos"].map(function (part) { return page.getElementById(part + "-input").accept; }), Array(2).fill(".pdf,application/pdf,image/jpeg,image/png"));
+  });
+  test("the photos stay when the language changes, and nothing is cut off at 320 px", async function () {
+    const page = await openTool("details");
+    const before = (function () { try { return localStorage.getItem(App.LANG_KEY); } catch (e) { return null; } })();
+    try {
+      page.app.frameElement.style.width = "322px";
+      const long = { ...CAMERA, 0x010e: words("a_very_long_text_without_any_spaces_in_it_at_all_and_even_longer") };
+      const wiped = { 0x8825: { 2: [5, 3, new Array(24).fill(0)], 4: [5, 3, new Array(24).fill(0)] } };
+      await page.add(["a_very_long_file_name_without_any_spaces_in_it_at_all.jpg", await jpgWith([exifIn(long)], codes("ftyp"))], ["b.jpg", await jpgWith([exifIn(wiped)])]);
+      const root = page.doc.documentElement;
+      for (const _ of [1, 2]) {
+        const list = page.find("#photos-files").getBoundingClientRect();
+        const cut = page.all("#photos-files *").filter(function (el) {
+          const box = el.getBoundingClientRect();
+          return box.width && (box.left < list.left - 1 || box.right > list.right + 1);
+        });
+        equal([root.scrollWidth <= root.clientWidth, cut.map(function (el) { return el.tagName; })], [true, []]);
+        page.find("#lang-switch").click();
+      }
+      page.find("#lang-switch").click();
+      equal([page.texts("#photos-go"), page.texts("#photos-add"), shownIn(page, "#photos-files li li")[0], shownIn(page, ".notes li")],
+        [["إزالة التفاصيل والتنزيل"], ["إضافة صور"], "المكان: 30.04440, 31.23570", [App.TEXT.ar.noteWiped]]);
     } finally {
       page.close();
       try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}
