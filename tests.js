@@ -2570,8 +2570,9 @@
   let shownGroup = null;
   const [part, parts] = (new URLSearchParams(location.search).get("part") || "1/1").split("/").map(Number);
   const chosen = tests.filter(function (_, i) { return i % parts === part - 1; });
+  // The live site can be slow.
   const tooLong = function () {
-    return new Promise(function (_, failed) { setTimeout(function () { failed(new Error("not finished after 40 seconds")); }, 40000); });
+    return new Promise(function (_, failed) { setTimeout(function () { failed(new Error("not finished after 2 minutes")); }, 120000); });
   };
   for (const t of chosen) {
     if (t.group !== shownGroup) {

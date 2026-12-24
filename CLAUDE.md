@@ -139,6 +139,8 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - Pages and size: 1,252 pages opened in 0.4 seconds, and 40 color scans (50 MB) in 0.3, with pictures after 0.5 seconds. Going
   through all of them took about 350 MB of memory more. With the processor slowed down 4 times: 1 second. 15,000 pages work, but use about 1.4 GB more, and the
   page is frozen for up to 1 second.
+- The live site with Pages (2026-12-24): its files match the repo, and all 160 tests pass there in both browsers. In Brave, the tool also
+  works there without internet, and it contacts no other site.
 - Merge and Split copied files that are attached to a single page, although they say that attached files are left out. Fixed.
 - The shared code changed: screenshots of Merge, Split and Images to PDF are identical, except for the links at the top. Those are
   closer together on phones, so that six of them still fit in two lines from 320 px on.
