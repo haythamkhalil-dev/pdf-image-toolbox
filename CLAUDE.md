@@ -4,8 +4,9 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-24: version 1.0 is published**, with Merge, Split and Images to PDF, in English and Arabic, also offline. The
-maintainer reviewed the Arabic. Still to do for it: the maintainer's test on the phone, at the new address.
+**2026-12-24: everything for version 1.0 is on the live site**: Merge, Split and Images to PDF, in English and Arabic,
+also offline, with the reviewed Arabic, the new name and the new icon. **It isn't released yet:** the maintainer tests it
+on the phone first. Make the tag `v1.0.0` only when the maintainer says so, and change the status in the README then.
 
 The app was called PDF Toolbox until that day. It's now **PDF & Image Toolbox**, because the tools planned for
 `image-toolkit` are built here instead. That project had no tools yet, so there was nothing to move. The repo was renamed
@@ -61,14 +62,14 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - **The new name** (2026-12-24): all 86 tests pass in both browsers. In Brave, the update from the version with the old
   name was offered and taken, removed the old copy, kept those of other projects, and works offline. The name fits at
   320 px in both languages.
-- **Version 1.0** (2026-12-24): all 86 tests pass in both browsers. The reviewed texts fit at 320 px in both languages
+- **The reviewed Arabic** (2026-12-24): all 86 tests pass in both browsers. The reviewed texts fit at 320 px in both languages
   (Brave), and the update from the version before was taken and works offline (Brave).
 - The live site at the new address (2026-12-24): its files match the repo, and all 86 tests pass there in both browsers.
   In Brave, all three tools work there without internet, and opening it contacts no other site.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone.
 
-**Next step:** the phone test of version 1.0, then "Remove hidden data" (step 10 below).
+**Next step:** the maintainer's phone test and the release (step 9 below), then "Remove hidden data" (step 10).
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -124,7 +125,7 @@ watermark, metadata remover.
 6. **Offline and install**: done.
 7. **Arabic wording review**: done.
 8. **New name**: done.
-9. **Release 1.0**: published. The phone test is still to do (see Status).
+9. **Release 1.0**: on the live site, but not released yet (see Status).
 10. **Remove hidden data.**
 11. **Resize images.** With five tools, check that the links at the top still work well on phones.
 12. **Release 1.1**, with a short review of the new Arabic texts.
@@ -190,6 +191,8 @@ watermark, metadata remover.
   code that reads images, and smaller images make smaller PDFs.
 - The name is "PDF & Image Toolbox", in Arabic "أدوات PDF والصور". Under the icon, where there is little room, it's
   "PDF & Images" and "PDF والصور".
+- The icon is a page and a picture on a line, chosen on 2026-12-24 from four options. It shows what the app works with,
+  not a single tool, so new tools don't need a new icon. `icon.svg` says how the PNG files are made from it.
 - No page thumbnails in the first version (1.7 MB). The page strip is enough.
 - Split gives one PDF by default, and one PDF per range in a ZIP as an option.
 - Images to PDF makes A4 pages by default, with Letter and "same shape as the image" as options. Wide images get a
