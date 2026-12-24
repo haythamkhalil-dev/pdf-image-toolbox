@@ -280,8 +280,8 @@ h1:lang(ar) { letter-spacing: 0; line-height: 1.4; }
 }
 .button.main { background: var(--accent); color: var(--on-accent); }
 @media (hover: hover) { /* on touch screens, the last button would keep it */
-  .button:not(.quiet):hover { background: var(--tint); }
-  .button.main:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+  .button:not(.quiet, :disabled, [aria-disabled="true"]):hover { background: var(--tint); }
+  .button.main:not(:disabled, [aria-disabled="true"]):hover { background: var(--accent-strong); border-color: var(--accent-strong); }
 }
 .button:active { transform: translateY(1px); }
 .button.quiet {

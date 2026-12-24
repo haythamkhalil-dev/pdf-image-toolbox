@@ -671,7 +671,13 @@
     });
 
     document.querySelector(".tabs").addEventListener("scroll", showMore, { passive: true });
-    window.addEventListener("resize", showLink);
+    // Only for another width: on phones, the address bar changes the height all the time.
+    let width = window.innerWidth;
+    window.addEventListener("resize", function () {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      showLink();
+    });
     if (document.fonts) document.fonts.ready.then(showLink); // the links are a bit wider in their own font
 
     window.addEventListener("hashchange", function () {
