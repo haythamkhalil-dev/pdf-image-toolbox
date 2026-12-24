@@ -110,8 +110,8 @@
     const date = /^(D:\d{4}|\d{4}-\d\d-\d\dT)/.test(text) && readDate(text);
     return date ? date.time.replace("T", " ") : text;
   }
-  // "a; b" and "a, b" say the same.
-  function words(text) { return text.split(/[\s,;]+/).filter(Boolean).join(" "); }
+  // "a; b" and "a, b" say the same. The last two are the Arabic ones.
+  function words(text) { return text.split(/[\s,;\u060c\u061b]+/).filter(Boolean).join(" "); }
 
   // ---- Info ----
 

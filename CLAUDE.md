@@ -76,7 +76,7 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   picture): ExifTool finds nothing in the photos of the result, and all pages look exactly the same. So do those of 13
   real PDFs with 436 pages. It costs 0.6 seconds more for 15,000 pages, and 0.2 for 150 MB of photos.
 - **Locked files from LibreOffice** (RC4 and AES-256, 300 pages): the text of the result is the same as with qpdf.
-- **File details** (2026-12-24): all 106 tests pass in both browsers, and it works in both when opened from the folder. In
+- **File details** (2026-12-24): all 107 tests pass in both browsers, and it works in both when opened from the folder. In
   Brave only: keyboard only, dropping files, 320 px and 200% zoom, light and dark, and the update from the version before,
   which then works offline.
 - 38 PDFs went through it in both browsers, once with a new title and author, and once with everything removed. They came
@@ -86,6 +86,7 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   paper clips of removed files. Tags, page labels, form fields, layers and files that weren't ticked were still there.
 - File details and size: 155 MB opened in 0.6 seconds and was saved in 2, with about 640 MB of memory more. 15,000 pages took
   2 and 11 seconds, with the page frozen for up to 0.8 seconds.
+- The live site with File details (2026-12-24): its files match the repo, and all tests pass there in both browsers.
 - Moving Split's screen to `one-file.js` changed nothing: screenshots of Merge, Split and Images to PDF are identical.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone, File details on a phone.

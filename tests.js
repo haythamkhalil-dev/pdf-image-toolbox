@@ -632,6 +632,16 @@
       extra: [], xmp: null, marks: [], photos: [], programs: null, comments: [], files: [],
     });
   });
+  test("the two lists can write the same keywords in different ways", async function () {
+    const other = async function (keywords, list) {
+      const xmp = xmpWith("><pdf:Keywords>" + list + "</pdf:Keywords>");
+      return (await readAll(await makePdf([[9, 9]], function (doc, Lib) {
+        doc.context.trailerInfo.Info = doc.context.register(doc.context.obj({ Keywords: Lib.PDFHexString.fromText(keywords) }));
+        doc.catalog.set(Lib.PDFName.of("Metadata"), doc.context.register(doc.context.stream(new TextEncoder().encode(xmp), { Type: "Metadata", Subtype: "XML" })));
+      }))).fields.keywords.other;
+    };
+    equal([await other("one; two", "one, two"), await other("عقد، شقة", "عقد, شقة"), await other("one", "two")], ["", "", "two"]);
+  });
   test("details that are only in XMP are kept, and a broken XMP does no harm", async function () {
     const withXmp = function (bytes) {
       return makePdf([[9, 9]], function (doc, Lib) {
