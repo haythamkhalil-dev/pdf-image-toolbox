@@ -395,7 +395,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 4px 8px;
   padding-block: 11px;
   padding-inline: 16px 8px;
   background: var(--surface);
@@ -576,6 +576,8 @@ a { color: var(--accent); text-underline-offset: 4px; }
 #pages-form:not([hidden]) ~ .bar .actions { flex-wrap: nowrap; gap: 8px; margin-block-start: 8px; }
 #pages-form:not([hidden]) ~ .bar .actions .button { flex: 1 1 auto; padding-inline: 6px; line-height: 1.25; }
 .bar .problems li, .bar .status { margin-block-start: 8px; }
+.bar .status:has(a) { padding-block: 8px; }
+.bar .status:has(a)::before { inset-block-start: 10px; }
 .tools, .acts { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
 .tools .sum { flex: 1 1 0; margin: 0; }
 .tools .link { flex: none; margin: 0; }
@@ -632,7 +634,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
 
 /* ---- Resize images: under the strip too, because the new images follow them ---- */
 
-.choices { gap: 12px 16px; }
+.choices { align-items: flex-start; gap: 12px 16px; }
 .choice { flex: 1 1 130px; min-width: 0; max-width: 280px; }
 .choice label { font-weight: 600; }
 .choice { position: relative; }
@@ -748,7 +750,15 @@ a { color: var(--accent); text-underline-offset: 4px; }
 }
 
 /* A file is held over the page. */
-.dropping .stage, .stage.dropping { box-shadow: inset 0 0 0 3px var(--accent); }
+.dropping::after { /* around the whole window, because the file can be dropped anywhere */
+  content: "";
+  position: fixed;
+  inset: 6px;
+  z-index: 4;
+  border: 3px dashed var(--accent);
+  border-radius: var(--radius);
+  pointer-events: none;
+}
 .dropping .empty { background: var(--tint); border-style: solid; }
 
 footer {
@@ -774,7 +784,8 @@ footer p { margin: 8px 0; }
   .strip { --sheet: 50px; margin-block-start: 32px; }
   .empty { --inside: 40px; grid-template-columns: minmax(0, 1fr) auto; align-content: start; margin-block-start: 28px; }
   .empty p { grid-column: 1; }
-  .sketch { grid-area: 1 / 2 / span 3; height: 98px; margin-block: 16px -60px; }
+  .sketch { grid-area: 1 / 2 / span 3; height: 98px; margin-block-end: 0; }
+  @supports selector(:has(a)) { .sketch { margin-block: 16px -60px; } } /* beside the button too */
   .empty:not([hidden]) ~ .bar .actions, .stage:has(> .empty:not([hidden])) ~ .actions { margin-block: calc(-52px - 42px - var(--below)) calc(42px + var(--below)); margin-inline: 42px; }
   .strip.pictures { --sheet: 128px; }
   .grid { --cell: 150px; --space: 10px; }
