@@ -4,9 +4,9 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-24: version 1.0 is ready and on the live site**: Merge, Split and Images to PDF, in English and Arabic, also
-offline, with the reviewed Arabic, the new name and the new icon. The maintainer tested it on the phone: all fine. **Only
-the release itself is left:** make the tag `v1.0.0` when the maintainer says so, and change the status in the README then.
+**2026-12-24: version 1.0** is on the live site: Merge, Split and Images to PDF, in English and Arabic, also offline, with
+the reviewed Arabic, the new name and the new icon. The maintainer tested it on the phone: all fine. The tag `v1.0.0`
+belongs on the commit that changed the status in the README to version 1.0. The maintainer makes it on GitHub.
 
 The app was called PDF Toolbox until that day. It's now **PDF & Image Toolbox**, because the tools planned for
 `image-toolkit` are built here instead. That project had no tools yet, so there was nothing to move. The repo was renamed
@@ -130,7 +130,7 @@ watermark.
 6. **Offline and install**: done.
 7. **Arabic wording review**: done.
 8. **New name**: done.
-9. **Release 1.0**: ready. Only the tag is left (see Status).
+9. **Release 1.0**: done (for the tag, see Status).
 10. **File details for PDFs.** Start with the leftovers in Merge and Split (see Technical notes).
 11. **File details for photos**, on the same screen.
 12. **Resize images.** With five tools, check that the links at the top still work well on phones.

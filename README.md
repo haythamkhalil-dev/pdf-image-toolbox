@@ -4,9 +4,9 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 
 **[Open the app](https://haythamkhalil.dev/pdf-image-toolbox/)**
 
-> **Status: almost ready for the first release.** Three tools work: Merge, Split and Images to PDF. They were tested in
-> Brave and Firefox on a Linux laptop, and in Brave on an Android phone. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels
-> and announcements for screen readers, but nobody has tried it with one.
+> **Status: version 1.0.** Three tools work: Merge, Split and Images to PDF. They were tested in Brave and Firefox on a
+> Linux laptop, and in Brave on an Android phone. **Not tested yet:** iPhone and Safari, and screen readers. The app has
+> labels and announcements for screen readers, but nobody has tried it with one.
 
 ## Features
 
