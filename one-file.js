@@ -1,4 +1,4 @@
-// PDF & Image Toolbox: the screen of a tool that works on one PDF at a time. Split and File details both
+// PDF & Image Toolbox: the screen of a tool that works on one PDF at a time. Split, Pages and File details
 // work this way: choose a file, say what to do with it, download the result.
 //
 // 1. File     choosing and unlocking it
@@ -19,7 +19,7 @@
   //   section              (optional) the element that has all of it, if that isn't the whole tool
   //   texts                the text keys for { choose, other, working, manyFiles }. The first two are
   //                        the button for choosing a file, before and after there is one
-  //   field                the first field, for the keyboard after a password
+  //   field                the first field, for the keyboard after a password. Anything with a focus()
   //   typeFirst            put the cursor there after opening a file too
   //   choose(sources)      (optional) gets the chosen files first, and calls take() for those that
   //                        belong here
@@ -151,7 +151,7 @@
     }
 
     function drawStatus() {
-      panel.inert = addButton.disabled = busy;
+      panel.inert = form.inert = addButton.disabled = busy; // the form isn't always in the panel
       goButton.setAttribute("aria-disabled", String(busy));
       if (busy) status.textContent = say(progress[0], progress[1]);
       else if (result) drawResult(status, own.ready(result), result);

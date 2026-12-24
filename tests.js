@@ -2,6 +2,8 @@
 //
 // To add one: test("what it checks", function () { equal(actual, expected); });
 // A test may be async. Start a new group with group("name").
+//
+// tests.html?part=2/4 runs only the second quarter of them, so that several windows can share the work.
 
 (async function () {
   "use strict";
@@ -472,6 +474,98 @@
     equal([pages.length, notes], [2, []]);
   });
 
+  group("Turning and moving pages");
+
+  test("pages are turned further from how they were, in their new order", async function () {
+    // Page 1 gets its turn from the list above it, page 3 has a broken one, and page 4 a negative one.
+    const file = await makePdf([[101, 200], [102, 200], [103, 200], [104, 200]], function (doc, Lib) {
+      doc.catalog.Pages().set(Lib.PDFName.of("Rotate"), Lib.PDFNumber.of(90));
+      for (const [i, angle] of [[1, 180], [2, 45], [3, -90]]) doc.getPage(i).node.set(Lib.PDFName.of("Rotate"), Lib.PDFNumber.of(angle));
+    });
+    const { doc } = await Work.openPdf(file);
+    const turned = await Work.openPdf(await Work.takePages(doc, [4, 1, 3, 2], { 1: 1, 2: 6, 3: -1, 4: -3 }));
+    equal(turned.doc.getPages().map(function (page) { return [page.getWidth(), page.getRotation().angle]; }), [[104, 0], [101, 180], [103, 270], [102, 0]]);
+    // The open file stayed as it was, so it can be used again.
+    const again = await Work.openPdf(await Work.takePages(doc, [1, 2], { 2: 4 }));
+    equal(again.doc.getPages().map(function (page) { return page.getRotation().angle; }), [90, 180]);
+  });
+  test("selected pages move together, and the others keep their order", function () {
+    const move = function (selected, place) { return App.movePages([1, 2, 3, 4, 5, 6], new Set(selected), place).join(""); };
+    equal([move([3], 0), move([3], 3), move([5, 2], 3), move([1, 2], 99), move([6], -4), move([2, 3], 1)],
+      ["312456", "124356", "134256", "345612", "612345", "123456"]);
+  });
+  test("the place of selected pages is found, and whether they are side by side", function () {
+    const where = function (selected) { return App.findSelected([4, 1, 3, 2], new Set(selected)); };
+    equal([where([]), where([1, 3]), where([4, 3])],
+      [null, { first: 1, last: 2, together: true }, { first: 0, last: 2, together: false }]);
+  });
+  test("a sheet fits in its cell, upright and on its side", function () {
+    equal(App.fitSheet({ width: 100, height: 200 }, 2), { upright: [1, 1], sideways: [1, 0.25], scale: 0.5 });
+    equal(App.fitSheet({ width: 200, height: 100 }, 1), { upright: [1, 0.5], sideways: [0.5, 1], scale: 1 });
+  });
+
+  group("Pictures of pages");
+
+  // Draws a page of a PDF, and says how dark some places are, given from 0 to 1: "#" is dark and "." is light. Some browsers
+  // change pixels a little, so exact values say nothing.
+  async function lookAt(file, number, places, password, app = window) {
+    const pictures = await app.PdfPictures.openPictures(new app.Blob([file]), password);
+    try {
+      const canvas = await pictures.draw(number, 100);
+      const pen = canvas.getContext("2d");
+      const seen = places.map(function ([x, y]) {
+        const [red, green, blue] = pen.getImageData(Math.floor(x * canvas.width), Math.floor(y * canvas.height), 1, 1).data;
+        return red + green + blue < 380 ? "#" : ".";
+      }).join("");
+      return [pictures.count, canvas.width + "x" + canvas.height, seen];
+    } finally { pictures.close(); }
+  }
+  const CORNERS = [[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]];
+
+  test("a page is drawn the way it's seen in the PDF", async function () {
+    const file = await makePdf([[100, 200], [100, 200]], function (doc, Lib) {
+      doc.getPage(1).drawRectangle({ x: 0, y: 150, width: 50, height: 50, color: Lib.rgb(0, 0, 0) }); // at the top left
+      doc.getPage(1).setRotation(Lib.degrees(90));
+    });
+    equal([await lookAt(file, 1, CORNERS), await lookAt(file, 2, CORNERS)], [[2, "50x100", "...."], [2, "100x50", ".#.."]]);
+  });
+  test("scanned pages are drawn too, in the three ways that scanners pack them", async function () {
+    // The left half of each is black.
+    const scans = {
+      CCITTFaxDecode: "JqC////////gAgAg",
+      JBIG2Decode: "AAAAADAAAQAAABMAAAAgAAAAEAAAAAAAAAAAAQAAAAAAASYAAQAAACcAAAAgAAAAEAAAAAAAAAAAAAAD//3/Av7+/v8hK6YxJzYQP/9//6w=",
+      JPXDecode: "/0//UQApAAAAAAAgAAAAEAAAAAAAAAAAAAAAIAAAABAAAAAAAAAAAAABBwEB/1IADAAAAAEABAQEAAH/XAAQQEBISFBISFBISFBISFD/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAKAAAAAAA7AAH/k9+AGAbizcfaBgAJg7vPwBgOCz0K7KnPwCghbga+x6CPgSI/x9oMADXyOxf/f//Z",
+    };
+    // In the real page, because its security rule must allow the parts that read them.
+    const app = await openApp("#pages");
+    app.frameElement.scrollIntoView();
+    try {
+      for (const filter in scans) {
+        equal([filter, ...await lookAt(await makeScan(filter, scans[filter]), 1, CORNERS, "", app)], [filter, 1, "100x50", "#.#."]);
+      }
+    } finally { closeApp(app); }
+  });
+  function makeScan(filter, data) {
+    return makePdf([[200, 100]], function (doc, Lib) {
+      const bytes = Uint8Array.from(atob(data), function (letter) { return letter.charCodeAt(0); });
+      const image = doc.context.stream(bytes, {
+        Type: "XObject", Subtype: "Image", Width: 32, Height: 16, ColorSpace: "DeviceGray", BitsPerComponent: filter === "JPXDecode" ? 8 : 1,
+        Filter: filter, ...(filter === "CCITTFaxDecode" ? { DecodeParms: { K: -1, Columns: 32, Rows: 16 } } : {}),
+      });
+      const page = doc.getPage(0).node;
+      page.set(Lib.PDFName.of("Resources"), doc.context.obj({ XObject: { Im: doc.context.register(image) } }));
+      page.set(Lib.PDFName.of("Contents"), doc.context.register(doc.context.stream("200 0 0 100 0 0 cm /Im Do")));
+    });
+  }
+  test("a locked PDF needs its password here too, and other files are refused", async function () {
+    const locked = await sample("locked.pdf");
+    equal((await lookAt(locked, 6, [], "abc"))[0], 6);
+    const open = function (file, password) { return window.PdfPictures.openPictures(new Blob([file]), password); };
+    for (const [file, password] of [[locked, ""], ["not a pdf", ""]]) {
+      equal(await open(file, password).then(function () { return "opened"; }, function () { return "refused"; }), "refused");
+    }
+  });
+
   group("Hidden data in Merge and Split");
 
   // Makes a PDF with two pages, and photo.jpg on the first one in two ways: as it is, and packed
@@ -519,6 +613,19 @@
         equal([String(get(image.dict, "Filter")), pictureIn(bytes), bytes.length - bytes.lastIndexOf(0xd9)], ["/DCTDecode", photo, 1]);
       }
       equal(String(get(get(images, "Im2").dict, "DecodeParms")).replace(/\s+/g, " "), "<< /ColorTransform 1 >>");
+    }
+  });
+  test("a file that is attached to a page is gone, and a picture with the same name stays", async function () {
+    const file = await makePdf([[100, 100]], function (doc, Lib) {
+      const context = doc.context, page = doc.getPage(0).node;
+      const attached = context.register(context.stream("the-invoice", { Type: "EmbeddedFile" }));
+      const image = context.register(context.stream("the-image", { Type: "XObject", Subtype: "Image", Width: 1, Height: 1, ColorSpace: "DeviceGray", BitsPerComponent: 8 }));
+      page.set(Lib.PDFName.of("AF"), context.obj([context.register(context.obj({ Type: "Filespec", F: Lib.PDFString.of("invoice.xml"), EF: { F: attached } }))]));
+      page.set(Lib.PDFName.of("Resources"), context.obj({ XObject: { AF: image } }));
+      page.set(Lib.PDFName.of("Contents"), context.register(context.stream("/AF Do")));
+    });
+    for (const { doc } of [await join(file, file), await take(file, [1])]) {
+      equal(["the-invoice", "invoice.xml", "the-image"].map(function (text) { return everythingIn(doc).includes(text); }), [false, false, true]);
     }
   });
   test("a photo without hidden data isn't touched, and other data isn't taken for a photo", async function () {
@@ -1535,6 +1642,263 @@
     }
   });
 
+  group("The Pages screen");
+
+  // What the screen shows, page by page: the number it had, "<", ">" or "v" when it's turned, and "*" when it's selected.
+  function pagesOn(page) {
+    return page.all("#pages-grid > li").map(function (el, i) {
+      equal(el.querySelector(".caption").textContent, String(i + 1));
+      const old = el.getAttribute("aria-label").replace(/[\u2066-\u2069]/g, "").match(/^Page (\d+)(?:, was page (\d+))?$/);
+      equal(old[1], String(i + 1));
+      const turned = el.querySelector("i").style.transform.match(/rotate\((-?\d+)deg/);
+      const angle = ((turned ? Number(turned[1]) : 0) % 360 + 360) % 360;
+      return (old[2] || old[1]) + { 0: "", 90: ">", 180: "v", 270: "<" }[angle] + (el.getAttribute("aria-selected") === "true" ? "*" : "");
+    }).join(" ");
+  }
+  function clickPages(page, places, options) {
+    for (const n of places) {
+      page.all("#pages-grid > li")[n - 1].dispatchEvent(new page.app.MouseEvent("click", { bubbles: true, ...options }));
+    }
+  }
+  function pressKey(page, key, options) {
+    page.doc.activeElement.dispatchEvent(new page.app.KeyboardEvent("keydown", { key, code: key.length === 1 ? "Key" + key.toUpperCase() : key, bubbles: true, cancelable: true, ...options }));
+  }
+  function typePlace(page, text) {
+    const field = page.find("#pages-place");
+    field.value = text;
+    field.dispatchEvent(new page.app.Event("change"));
+  }
+  async function newPdf(page) {
+    page.find("#pages-go").click();
+    await until("the result", function () { return page.find("#pages-status a"); }, 20);
+    const link = page.find("#pages-status a");
+    const { doc } = await Work.openPdf(await (await fetch(link.href)).arrayBuffer());
+    // The width says which page it is.
+    return [link.download, doc.getPages().map(function (p) { return p.getWidth() - 100 + ":" + p.getRotation().angle; }).join(" ")];
+  }
+
+  test("it starts with one button, and shows every page once a file is open", async function () {
+    const page = await openTool("pages");
+    const shown = function () {
+      return page.all("button").filter(function (el) { return el.getClientRects().length; }).map(function (el) { return el.textContent || el.getAttribute("aria-label"); });
+    };
+    const off = function () { return page.all(".tools :disabled").length; };
+    try {
+      equal(shown(), ["Choose a PDF"]);
+      await page.add(["a.pdf", await makePdf(numbered(5))]);
+      equal(shown(), ["Select all", "Undo", "Rotate left", "Rotate right", "Delete", "Move one place earlier", "Move one place later", "Save and download", "Choose another PDF"]);
+      equal([pagesOn(page), page.texts("#pages-sum"), off()], ["1 2 3 4 5", ["The new PDF will have 5 pages."], 7]);
+      clickPages(page, [2]);
+      equal([pagesOn(page), page.texts("#pages-sum"), off()], ["1 2* 3 4 5", ["1 page selected."], 1]); // no change to undo yet
+      clickPages(page, [2]);
+      equal([pagesOn(page), off()], ["1 2 3 4 5", 7]);
+    } finally { page.close(); }
+  });
+  test("pages are turned, deleted and moved, and the new PDF is what the screen shows", async function () {
+    const page = await openTool("pages");
+    const press = function (name) { page.find("#pages-" + name).click(); };
+    try {
+      await page.add(["my scan.pdf", await makePdf(numbered(6))]);
+      clickPages(page, [2, 3]);
+      press("right");
+      clickPages(page, [3]);
+      press("right");
+      press("left");
+      press("left");
+      press("left");
+      equal(pagesOn(page), "1 2<* 3> 4 5 6");
+      press("later");
+      equal(pagesOn(page), "1 3> 2<* 4 5 6");
+      clickPages(page, [3, 5]);
+      press("delete");
+      equal([pagesOn(page), page.texts("#pages-said"), page.doc.activeElement === page.all("#pages-grid > li")[4]],
+        ["1 3> 2< 4 6", ["1 page deleted."], true]);
+      clickPages(page, [1, 4]);
+      press("earlier"); // they come together
+      equal([pagesOn(page), page.find("#pages-earlier").disabled, page.find("#pages-place").value], ["1* 4* 3> 2< 6", true, "1"]);
+      typePlace(page, "\u0663"); // 3, on an Arabic keyboard
+      equal([pagesOn(page), page.texts("#pages-said")], ["3> 2< 1* 4* 6", ["2 pages moved. The first one is now page 3 of 5."]]);
+      equal(await newPdf(page), ["my scan-new.pdf", "3:90 2:270 1:0 4:0 6:0"]);
+      equal(page.texts("#pages-status")[0].startsWith("Your PDF is ready: 5 pages, "), true);
+      typePlace(page, "99");
+      equal([pagesOn(page), page.find("#pages-status a")], ["3> 2< 6 1* 4*", null]);
+      typePlace(page, "x");
+      equal([pagesOn(page), page.find("#pages-place").value], ["3> 2< 6 1* 4*", "4"]);
+    } finally { page.close(); }
+  });
+  test("every change can be undone, one by one", async function () {
+    const page = await openTool("pages");
+    const undo = page.find("#pages-undo");
+    try {
+      await page.add(["a.pdf", await makePdf(numbered(4))]);
+      page.find("#pages-all").click();
+      equal([pagesOn(page), page.texts("#pages-all"), undo.disabled], ["1* 2* 3* 4*", ["Select none"], true]);
+      page.find("#pages-left").click();
+      page.find("#pages-all").click();
+      clickPages(page, [4]);
+      page.find("#pages-delete").click();
+      equal(pagesOn(page), "1< 2< 3<");
+      undo.click();
+      equal(pagesOn(page), "1< 2< 3< 4<*");
+      typePlace(page, "1");
+      equal(pagesOn(page), "4<* 1< 2< 3<");
+      undo.click();
+      undo.click();
+      equal([pagesOn(page), undo.disabled, page.texts("#pages-said")], ["1* 2* 3* 4*", true, ["The last change is undone."]]);
+    } finally { page.close(); }
+  });
+  test("everything works with the keyboard, and the focus is never lost", async function () {
+    const page = await openTool("pages");
+    const at = function () { return page.all("#pages-grid > li").indexOf(page.doc.activeElement) + 1; };
+    const stops = function () { return page.all('#pages-grid > li[tabindex="0"]').length; };
+    try {
+      await page.add(["a.pdf", await makePdf(numbered(9))]);
+      const columns = page.app.getComputedStyle(page.find("#pages-grid")).gridTemplateColumns.split(" ").length;
+      equal([columns, stops()], [3, 1]);
+      page.all("#pages-grid > li")[0].focus();
+      pressKey(page, "ArrowRight");
+      pressKey(page, "ArrowDown");
+      pressKey(page, " ");
+      equal([at(), pagesOn(page), stops()], [5, "1 2 3 4 5* 6 7 8 9", 1]);
+      pressKey(page, "ArrowRight", { shiftKey: true });
+      pressKey(page, "ArrowRight", { shiftKey: true });
+      equal([at(), pagesOn(page)], [7, "1 2 3 4 5* 6* 7* 8 9"]);
+      pressKey(page, "Delete");
+      equal([at(), pagesOn(page), page.texts("#pages-said")], [5, "1 2 3 4 8 9", ["3 pages deleted."]]);
+      pressKey(page, "z", { ctrlKey: true });
+      equal([at() > 0, pagesOn(page)], [true, "1 2 3 4 5* 6* 7* 8 9"]);
+      pressKey(page, "Escape");
+      pressKey(page, "End");
+      pressKey(page, "Enter");
+      page.find("#pages-earlier").focus();
+      page.find("#pages-earlier").click();
+      equal([pagesOn(page), page.doc.activeElement.id], ["1 2 3 4 5 6 7 9* 8", "pages-earlier"]);
+      page.find("#pages-later").focus();
+      page.find("#pages-later").click();
+      equal([pagesOn(page), page.doc.activeElement.id], ["1 2 3 4 5 6 7 8 9*", "pages-earlier"]); // the other arrow can't be used at the end
+      page.all("#pages-grid > li")[8].focus();
+      pressKey(page, "a", { ctrlKey: true });
+      equal(page.texts("#pages-sum"), ["9 pages selected."]);
+      pressKey(page, "Delete");
+      equal([page.all("#pages-grid > li").length, page.texts("#pages-problems li")], [9, [App.TEXT.en.errorAllPages]]);
+    } finally { page.close(); }
+  });
+  test("saving without a change says what to do, and any change takes that away", async function () {
+    const page = await openTool("pages");
+    try {
+      await page.add(["a.pdf", await makePdf(numbered(3))]);
+      page.find("#pages-go").click();
+      equal([page.texts("#pages-problems li"), page.texts("#pages-status"), page.doc.activeElement === page.all("#pages-grid > li")[0]],
+        [[App.TEXT.en.errorNothing], [""], true]);
+      clickPages(page, [1]);
+      for (let i = 0; i < 4; i++) page.find("#pages-right").click(); // all the way around
+      equal(page.texts("#pages-problems li"), []);
+      page.find("#pages-go").click();
+      equal(page.texts("#pages-problems li"), [App.TEXT.en.errorNothing]);
+    } finally { page.close(); }
+  });
+  test("pages can be dragged with the mouse, also several at once", async function () {
+    const page = await openTool("pages");
+    const point = function (type, el, x, y) {
+      el.dispatchEvent(new page.app.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse", button: 0, buttons: 1, clientX: x, clientY: y }));
+    };
+    // Goes to the first or the second half of the page at "to".
+    const dragPage = function (from, to, part, end = "pointerup") {
+      const pages = page.all("#pages-grid > li");
+      const start = pages[from - 1].getBoundingClientRect(), stop = pages[to - 1].getBoundingClientRect();
+      const x = stop.left + stop.width * part, y = stop.top + stop.height / 3;
+      point("pointerdown", pages[from - 1], start.left + 20, start.top + 20);
+      point("pointermove", page.doc.body, start.left + 40, start.top + 30);
+      point("pointermove", page.doc.body, x, y);
+      const seen = [page.all(".held").length || page.doc.querySelectorAll(".held").length, page.all(".gap-before, .gap-after").length];
+      point(end, page.doc.body, x, y);
+      return seen;
+    };
+    try {
+      await page.add(["a.pdf", await makePdf(numbered(6))]);
+      page.find("#pages-grid").scrollIntoView();
+      equal([dragPage(1, 3, 0.8), pagesOn(page)], [[1, 1], "2 3 1* 4 5 6"]);
+      equal(page.doc.querySelectorAll(".held, .gap-before, .gap-after, .dragging").length, 0);
+      clickPages(page, [1]); // comes with the end of dragging, and isn't meant
+      equal(pagesOn(page), "2 3 1* 4 5 6");
+      equal([dragPage(2, 1, 0.2), pagesOn(page)], [[1, 1], "3* 2 1 4 5 6"]); // one that isn't selected goes alone
+      await new Promise(function (done) { setTimeout(done, 100); });
+      clickPages(page, [3]);
+      dragPage(1, 3, 0.8);
+      equal(pagesOn(page), "2 3* 1* 4 5 6");
+      dragPage(2, 1, 0.2, "pointercancel");
+      equal([pagesOn(page), page.doc.querySelectorAll(".held, .gap-before, .gap-after, .dragging").length], ["2 3* 1* 4 5 6", 0]);
+    } finally { page.close(); }
+  });
+  test("the pages get their pictures, and only numbers when they can't be shown", async function () {
+    const page = await openTool("pages");
+    const pictures = function () { return page.all("#pages-grid canvas").length; };
+    try {
+      page.app.frameElement.scrollIntoView(); // pages out of sight aren't drawn
+      await page.add(["a.pdf", await makePdf(numbered(3))]);
+      page.find("#pages-grid").scrollIntoView();
+      await until("the pictures", function () { return pictures() === 3; }, 20);
+      page.app.PdfPictures.openPictures = async function () { throw new Error("no"); };
+      await page.add(["b.pdf", await makePdf(numbered(4))]);
+      await until("the note", function () { return page.texts(".notes li").length; });
+      equal([page.texts(".notes li"), page.texts("#pages-grid i"), pictures()], [[App.TEXT.en.noteNoPictures], ["1", "2", "3", "4"], 0]);
+      // A library that sees other pages can't be trusted.
+      let closed = 0;
+      page.app.PdfPictures.openPictures = async function () { return { count: 9, draw: function () { throw new Error("used"); }, close: function () { closed++; } }; };
+      await page.add(["c.pdf", await makePdf(numbered(2))]);
+      await until("the note", function () { return page.texts(".notes li").length; });
+      equal([page.texts("#pages-grid i"), closed], [["1", "2"], 1]);
+    } finally { page.close(); }
+  });
+  test("a locked file asks for its password first, and a wrong file changes nothing", async function () {
+    const page = await openTool("pages");
+    try {
+      await page.add(["secret.pdf", await sample("locked.pdf")]);
+      equal([page.texts(".strip .caption"), page.find("#pages-form").hidden, page.find("#pages-go").hidden], [["locked"], true, true]);
+      const lock = page.all(".lock")[0];
+      lock.querySelector("input").value = "abc";
+      lock.requestSubmit();
+      await until("the file to open", function () { return lock.hidden; });
+      equal([pagesOn(page), page.doc.activeElement === page.all("#pages-grid > li")[0], page.texts(".notes li")], ["1 2 3 4 5 6", true, [App.TEXT.en.noteProtected]]);
+      clickPages(page, [2]);
+      page.find("#pages-delete").click();
+      await page.add(["photo.jpg", "not a pdf"], ["b.pdf", "neither"]);
+      equal([page.texts(".file-name"), pagesOn(page), page.texts("#pages-problems li")],
+        [["secret.pdf"], "1 3 4 5 6", [App.TEXT.en.errorOnePdf, "photo.jpg wasn't added, because it isn't a PDF."]]);
+      await page.add(["b.pdf", await makePdf(numbered(2))]);
+      equal([page.texts(".file-name"), pagesOn(page), page.find("#pages-undo").disabled], [["b.pdf"], "1 2", true]);
+    } finally { page.close(); }
+  });
+  test("the work stays when the language changes, and everything fits at 320 px", async function () {
+    const page = await openTool("pages");
+    const before = (function () { try { return localStorage.getItem(App.LANG_KEY); } catch (e) { return null; } })();
+    const lines = function (selector) {
+      return new Set(Array.from(page.doc.querySelectorAll(selector), function (el) { return Math.round(el.getBoundingClientRect().top + el.offsetHeight / 2); })).size;
+    };
+    try {
+      page.app.frameElement.style.width = "322px";
+      await page.add(["a_very_long_file_name_without_any_spaces_in_it_at_all.pdf", await makePdf([...numbered(120), [300, 100]])]);
+      page.find("#pages-all").click();
+      page.find("#pages-right").click();
+      const root = page.doc.documentElement;
+      for (const _ of [1, 2]) {
+        const bar = page.find("#pages-bar").getBoundingClientRect();
+        const cut = page.all("#pages-bar *").filter(function (el) {
+          const box = el.getBoundingClientRect();
+          return box.width && el.closest(".act") === null && (box.left < bar.left || box.right > bar.right);
+        });
+        equal([root.scrollWidth <= root.clientWidth, cut.map(function (el) { return el.id || el.tagName; }), lines(".tabs a"), lines(".acts > *")], [true, [], 2, 1]);
+        page.find("#lang-switch").click();
+      }
+      page.find("#lang-switch").click();
+      equal([page.texts("#pages-sum"), page.all("#pages-grid > li")[2].getAttribute("aria-label"), page.all('#pages-grid [aria-selected="true"]').length],
+        [["تم تحديد 121 صفحة."], "صفحة 3", 121]);
+    } finally {
+      page.close();
+      try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}
+    }
+  });
+
   group("The Images screen");
 
   // A real image of this size, as the bytes of a PNG.
@@ -2197,14 +2561,19 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Run them one by one and show the result.
+  // Run them one by one and show the result. A test that hangs counts as failed.
   // ---------------------------------------------------------------------------
 
   const results = document.getElementById("results");
   let failed = 0;
   let list = null;
   let shownGroup = null;
-  for (const t of tests) {
+  const [part, parts] = (new URLSearchParams(location.search).get("part") || "1/1").split("/").map(Number);
+  const chosen = tests.filter(function (_, i) { return i % parts === part - 1; });
+  const tooLong = function () {
+    return new Promise(function (_, failed) { setTimeout(function () { failed(new Error("not finished after 40 seconds")); }, 40000); });
+  };
+  for (const t of chosen) {
     if (t.group !== shownGroup) {
       shownGroup = t.group;
       const heading = document.createElement("h2");
@@ -2214,7 +2583,7 @@
     }
     const item = document.createElement("li");
     try {
-      await t.run();
+      await Promise.race([t.run(), tooLong()]);
       item.textContent = "✓ " + t.name;
     } catch (error) {
       failed++;
@@ -2227,6 +2596,6 @@
     list.append(item);
   }
   const summary = document.getElementById("summary");
-  summary.textContent = failed ? failed + " of " + tests.length + " tests failed" : "All " + tests.length + " tests passed";
+  summary.textContent = failed ? failed + " of " + chosen.length + " tests failed" : "All " + chosen.length + " tests passed";
   summary.style.color = failed ? "light-dark(#b42318, #ff8a80)" : "light-dark(#1a7f37, #5fd18a)";
 })();

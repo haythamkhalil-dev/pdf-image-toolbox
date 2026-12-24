@@ -2,8 +2,9 @@
 <html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8">
-  <!-- Only files from this site may load, and the page can't send data anywhere. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <!-- Only files from this site may load, and the page can't send data anywhere. The library that draws pages
+       needs "blob:" and "wasm-unsafe-eval" to start its own parts (see pdf-pictures.js). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -23,6 +24,7 @@
       <nav class="tabs" aria-label="Tools" data-i18n-label="navLabel">
         <a href="#merge" data-i18n="mergeTab">Merge</a>
         <a href="#split" data-i18n="splitTab">Split</a>
+        <a href="#pages" data-i18n="pagesTab">Pages</a>
         <a href="#images" data-i18n="imagesTab">Images to PDF</a>
         <a href="#resize" data-i18n="resizeTab">Resize images</a>
         <a href="#details" data-i18n="detailsTab">File details</a>
@@ -83,6 +85,49 @@
       </div>
       <p class="status" id="split-status" role="status"></p>
       <p class="only-heard" id="split-said" role="status"></p>
+    </section>
+    <section data-tool="pages" hidden>
+      <h1 tabindex="-1" data-i18n="pagesTitle">Organize pages</h1>
+      <p class="lead" data-i18n="pagesLead">Rotate, delete or move the pages of a PDF. Your file is safe and never leaves this device.</p>
+
+      <!-- pages.js fills these in. The pages are the result and also what the user works on, so the file's name
+           comes before them, and the buttons stay in sight below them. -->
+      <div class="empty" id="pages-empty">
+        <p data-i18n="pagesEmpty">No file yet. Choose a PDF to see its pages.</p>
+        <p class="drop-hint" data-i18n="splitDrop">You can also drag and drop it here.</p>
+      </div>
+      <div class="files single" id="pages-file" hidden>
+        <div class="file" id="pages-about"></div>
+      </div>
+      <ul class="strip" id="pages-strip" hidden></ul>
+      <form id="pages-form" hidden>
+        <p class="hint" id="pages-hint" data-i18n="pagesHint">Select pages to rotate, delete or move them. You can also hold a page and drag it.</p>
+        <ul class="grid" id="pages-grid" role="listbox" aria-multiselectable="true" aria-label="Pages of the new PDF" data-i18n-label="imagesStrip" aria-describedby="pages-hint"></ul>
+      </form>
+      <div class="bar" id="pages-bar">
+        <div class="tools">
+          <p class="sum" id="pages-sum" hidden></p>
+          <button type="button" class="link" id="pages-all">Select all</button>
+          <button type="button" class="link" id="pages-undo" data-i18n="undo">Undo</button>
+          <div class="acts">
+            <button type="button" class="act" id="pages-left"><span data-i18n="turnLeft">Rotate left</span></button>
+            <button type="button" class="act" id="pages-right"><span data-i18n="turnRight">Rotate right</span></button>
+            <button type="button" class="act" id="pages-delete"><span data-i18n="deletePages">Delete</span></button>
+            <label for="pages-place" data-i18n="moveTo">Move to</label>
+            <button type="button" class="act" id="pages-earlier" aria-label="Move one place earlier" data-i18n-label="moveEarlier"></button>
+            <input type="text" id="pages-place" dir="ltr" inputmode="numeric" autocomplete="off" enterkeyhint="go">
+            <button type="button" class="act" id="pages-later" aria-label="Move one place later" data-i18n-label="moveLater"></button>
+          </div>
+        </div>
+        <ul class="problems" id="pages-problems" role="alert"></ul>
+        <div class="actions">
+          <button type="submit" class="button main" id="pages-go" form="pages-form" data-i18n="detailsGo" hidden>Save and download</button>
+          <button type="button" class="button" id="pages-add">Choose a PDF</button>
+          <input type="file" id="pages-input" accept=".pdf,application/pdf" hidden>
+        </div>
+        <p class="status" id="pages-status" role="status"></p>
+      </div>
+      <p class="only-heard" id="pages-said" role="status"></p>
     </section>
     <section data-tool="images" hidden>
       <h1 tabindex="-1" data-i18n="imagesTitle">Images to PDF</h1>
@@ -248,6 +293,7 @@
 
   <script src="app.js"></script>
   <script src="pdf-work.js"></script>
+  <script src="pdf-pictures.js"></script>
   <script src="pdf-details.js"></script>
   <script src="image-work.js"></script>
   <script src="photo-details.js"></script>
@@ -258,6 +304,7 @@
   <script src="one-file.js"></script>
   <script src="merge.js"></script>
   <script src="split.js"></script>
+  <script src="pages.js"></script>
   <script src="images.js"></script>
   <script src="resize.js"></script>
   <script src="details.js"></script>

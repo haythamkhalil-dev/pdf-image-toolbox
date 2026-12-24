@@ -4,6 +4,9 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
+**2026-12-24, night: a sixth tool, Pages** (rotate, delete and move the pages of a PDF, on one screen), is on the live site. It isn't
+released as version 1.2 yet: the maintainer still has to test it on the phone and review its Arabic.
+
 **2026-12-24, evening: version 1.1** is on the live site, with five tools: Merge, Split, Images to PDF, **Resize images** and
 **File details** (for PDFs and photos), in English and Arabic, also offline. The maintainer tested all of it on the phone and
 reviewed all the Arabic: all fine. The tag is `v1.1.0`, on the commit "docs: version 1.1".
@@ -55,7 +58,7 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   there. All fine.
 - **Offline**, in both browsers, with a local server that behaves like GitHub Pages: with the server switched off, the
   app opens in a new tab and all three tools work, also in Arabic. The first visit downloads nothing twice (about
-  450 KB compressed, together with the copy).
+  450 KB compressed, together with the copy; about 1.2 MB since Pages).
 - **New versions**, in both: offered in the footer, not while files are open, and other tabs keep their files. Closing
   the app everywhere is enough too. A half-finished release isn't saved. The copies of other projects stay.
 - With storage blocked (Brave), and opened from the folder (both), all three tools still work.
@@ -127,12 +130,24 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - **Resize images on the maintainer's Android phone** (2026-12-24), from the live site: photos from the gallery and the camera, all
   the choices, a typed size, one image and a ZIP, screenshots, about 20 photos at once, Arabic, airplane mode, and the links at
   the top. All fine.
+- **Pages** (2026-12-24, on the laptop): all 160 tests pass in both browsers, and it works in both when opened from the folder. In
+  Brave only: keyboard only, dragging with mouse and touch, dropping a file, 320 px and 200% zoom, light and dark, and the update
+  from version 1.1, which then works offline.
+- 38 PDFs went through it in both browsers, with pages turned, deleted and moved at random: real manuals and forms, scans, locked,
+  signed, with layers and forms, and files made for this. Every page looks exactly like the original with Poppler, and every angle is
+  right. Its pictures of the pages were compared with Poppler too.
+- Pages and size: 1,252 pages opened in 0.4 seconds, and 40 color scans (50 MB) in 0.3, with pictures after 0.5 seconds. Going
+  through all of them took about 350 MB of memory more. With the processor slowed down 4 times: 1 second. 15,000 pages work, but use about 1.4 GB more, and the
+  page is frozen for up to 1 second.
+- Merge and Split copied files that are attached to a single page, although they say that attached files are left out. Fixed.
+- The shared code changed: screenshots of Merge, Split and Images to PDF are identical, except for the links at the top. Those are
+  closer together on phones, so that six of them still fit in two lines from 320 px on.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** the first of the later tools, "Rotate pages" (step 14). Before building it, decide whether rotating, deleting and
-reordering pages should be one screen. They work on the same pages, and a sixth, seventh and eighth link at the top would be too
-many on phones.
+**Next step:** the phone test and the Arabic review of Pages, then release 1.2 (step 14). After that, "PDF to images": the library that
+draws pages (`pdf-pictures.js`) is there now, so it's mostly a screen. A seventh link at the top won't fit in two lines on phones, so
+decide first where it goes.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -161,8 +176,9 @@ saves the upload, which matters on a slow connection.
 - **Resize images** (planned for `image-toolkit` before): change the size, the quality and the format (JPG, PNG, WebP)
   on one screen, and see the size before and after. Several at once, as a ZIP. It opens JPG, PNG, WebP, GIF, BMP and AVIF.
 
-**Later, one at a time:** rotate pages, delete or reorder pages, PDF to images, page numbers,
-watermark.
+- **Pages**: see the pages of a PDF, and rotate, delete or move them, one or many at once, with "Undo" for every step.
+
+**Later, one at a time:** PDF to images, page numbers, watermark.
 
 **Not for now:** PDF to Word, heavy compression.
 
@@ -172,8 +188,11 @@ watermark.
   large PDFs may fail, especially on phones.
 - Password-protected PDFs need the password. All PDF tools ask for it, and the result has no password.
 - Changing a signed PDF breaks its digital signature. All PDF tools say so, and keep only the signature's look.
-- Merge and Split keep bookmarks, links between pages, form fields and layers. They drop attached files (and
-  say so), and also page labels, scripts and accessibility tags (they don't say so).
+- Merge, Split and Pages keep bookmarks, links between pages, form fields and layers. They drop attached files (and
+  say so), and also page labels, scripts and accessibility tags (they don't say so). A paper clip on a page stays, with its file.
+- Pages shows small pictures. Text in fonts that aren't in the PDF can look different there, and Chinese, Japanese or Korean text in
+  such fonts can be missing. In the new PDF nothing changes. When a PDF can't be drawn, or the browser is too old for it, each
+  sheet has its number instead, and it says so.
 - A damaged PDF may open with pages missing. All PDF tools warn when they can tell.
 - File details always drops the second list of details (XMP), and with it the marks for archives (PDF/A) and accessibility
   (PDF/UA). It says so. The accessibility tags themselves stay.
@@ -297,18 +316,26 @@ watermark.
 - **ZIP library:** `fflate` 0.8.4, loaded only when Split or File details gives several files.
 - When saving, pass `updateFieldAppearances: false`, or the library redraws form fields in a font
   without Arabic.
-- **Showing pages** (thumbnails, PDF to images) needs Mozilla's `pdfjs-dist` (6.5.438, Apache-2.0).
-  It's about 1.7 MB in two files and only ships as ES modules, so it needs the `Blob` URL method
-  described below to work from disk. Its worker is a module too, which Chromium blocks there, so test
-  that part first. Leave it out until a tool needs it, and load it only when that tool opens.
+- **Showing pages** is in `pdf-pictures.js`, with Mozilla's `pdfjs-dist` (6.5.438, Apache-2.0). `lib/pdfjs.js` has four of its files as
+  texts (2.3 MB, 0.7 MB to download). It loads when a PDF is opened in Pages.
+  - Its worker is a module, which Chromium blocks from disk. The file needs only two small changes to run as a plain script, and
+    `asPlainScript()` makes them when it starts. Check that when updating the library.
+  - The "legacy" files are used: 5% larger, and they run in older browsers too.
+  - Scanners pack pages as fax (CCITT), JBIG2 or JPEG 2000. The library reads those with two WebAssembly files, so they are included,
+    and the security policy has `wasm-unsafe-eval`. Fonts and character tables for PDFs without their own are not (about 2 MB more).
+  - **Large images are made smaller before drawing** (`MOST_BYTES`). Without it, scans took three times the memory and time.
+  - It reads the file in parts, so a large PDF isn't in memory once more.
+  - For a damaged PDF, it may find other pages than the PDF library. Then no pictures are shown, because a wrong one is worse.
+- **Pages** makes the new PDF with `takePages()`, like Split, so nothing of deleted pages stays. Turning a page only changes the angle in
+  its description.
 - **Structure:** one page, with a link per tool such as `#merge`. The PDF library loads when a tool first needs it, so the
   first screen stays fast. Beside the files all family projects have:
   - The work, without interface code: `pdf-work.js` opens, joins and splits PDFs, `pdf-details.js` reads and changes what
-    a PDF says about itself, `image-work.js` reads images and makes a PDF of them, `photo-details.js` reads and removes
+    a PDF says about itself, `pdf-pictures.js` draws pages, `image-work.js` reads images and makes a PDF of them, `photo-details.js` reads and removes
     what a photo says about itself, and `resize-work.js` makes images smaller.
-  - The screens: each tool has its own file (`merge.js`, `split.js`, `images.js`, `resize.js`, `details.js`). `shared.js` has
+  - The screens: each tool has its own file (`merge.js`, `split.js`, `pages.js`, `images.js`, `resize.js`, `details.js`). `shared.js` has
     what they have in common (sheets, pictures, file, password, messages). `file-list.js` is the list of files that Merge, Images
-    to PDF, Resize images and photos in File details share, and `one-file.js` the screen for one file that Split and PDFs in File details share.
+    to PDF, Resize images and photos in File details share, and `one-file.js` the screen for one file that Split, Pages and PDFs in File details share.
   - File details has two screens in one place, one for a PDF (`details.js`) and one for photos (`photos.js`). `photos.js` looks
     inside the chosen files and shows the right one (`sortDetails()`).
   - `offline.js` is the page's side of `sw.js`: the new version message and the install button. `test-files/` holds small
@@ -321,6 +348,12 @@ watermark.
 - None at the moment.
 
 **Decided:**
+
+- Rotating, deleting and moving pages are one screen, "Pages" (2026-12-24). All three work on the same pages, people often need two of
+  them for one scan, and it's one link at the top instead of three.
+- Pages has real pictures, although the library for them is large: without them, nobody can see which page is sideways or blank.
+- Pages are selected first, and then a button changes all of them. That works the same for one page and for a hundred, by mouse,
+  finger and keyboard. "Move to" has arrows for one step and a field for far away, so dragging is never needed.
 
 - Resize images (2026-12-24): the usual size is "Medium", up to 1920 pixels on the longest side, with medium quality (0.8) and
   the same format. That's sharp on a full screen, and a photo of 2.2 MB became 0.3 MB. Three lists instead of a slider,
@@ -399,6 +432,8 @@ install it: `/plugin install frontend-design@claude-plugins-official`, then `/re
 - **In File details** the strip shows all pages, and the caption under them is the title and author, as PDF programs show
   them. It follows the typing. The sentence below says what the new PDF will still have, not what changes. "Remove all
   details" comes first in the list, because most people come for that.
+- **In Pages** the strip is what the user works on, so it's a grid of all pages, with gray edges. Purple marks what is selected, with a
+  check mark. The file's name comes before it, and the buttons stay at the bottom of the screen, because the grid can be very long.
 - **For photos in File details** the strip shows the new photos, turned the right way. The list below says what is in the old ones,
   with the place first and in bold. More than six photos are listed after a click, so that the button isn't far down.
 - **In Resize images** the strip shows the new images. The line above each number stands for the old file, and its thick part
@@ -506,7 +541,8 @@ unless the page must fetch its own files.
 **Running and testing**
 
 - To use the app, open `index.html`. To run the tests, serve the folder with
-  `python3 -m http.server 8001` and open `http://localhost:8001/tests.html`. Each family project
+  `python3 -m http.server 8001` and open `http://localhost:8001/tests.html`. With `?part=2/4` it runs the second quarter of
+  them, so several windows can share the work. Each family project
   has its own port, so one project's service worker can't take over another's page.
 - Before a commit, all tests must pass. Add tests along with new logic.
 - Check interface changes in a Chromium browser and in Firefox: both languages, light and dark,

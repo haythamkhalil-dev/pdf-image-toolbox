@@ -158,13 +158,14 @@
     return buildPdf(docs.map(function (doc) { return { doc }; }), onStep);
   }
 
-  // Gives the bytes of a new PDF with some pages of an open one: takePages(doc, [1, 2, 5]).
+  // Gives the bytes of a new PDF with some pages of an open one, in this order: takePages(doc, [1, 2, 5]).
   // Each page can be in it once. Nothing of the other pages goes along, not even hidden.
-  function takePages(doc, numbers) {
-    return buildPdf([{ doc, numbers }], function () {});
+  // "turns" says how far to turn a page to the right, in quarters: { 5: 1 }. The others stay as they are.
+  function takePages(doc, numbers, turns) {
+    return buildPdf([{ doc, numbers, turns }], function () {});
   }
 
-  // Each part is { doc, numbers }: an open PDF and the pages to take, or all without numbers.
+  // Each part is { doc, numbers, turns }: an open PDF and the pages to take, or all without numbers.
   async function buildPdf(parts, onStep) {
     const Lib = await loadLibrary();
     const { PDFDocument, PDFObjectCopier, PDFPage } = Lib;
@@ -177,7 +178,7 @@
 
     for (let i = 0; i < parts.length; i++) {
       await onStep(i);
-      const { doc, numbers } = parts[i];
+      const { doc, numbers, turns = {} } = parts[i];
       const copier = PDFObjectCopier.for(doc.context, out.context);
       const all = doc.getPages();
       const pages = numbers ? numbers.map(function (n) { return all[n - 1]; }) : all;
@@ -190,11 +191,13 @@
       if (numbers) leaveOutPages(Lib, doc, copier, pages);
 
       const source = { doc, copier, findTarget: targetFinder(Lib, doc) };
-      for (const page of pages) {
+      for (const [at, page] of pages.entries()) {
         const ref = copier.traversedObjects.get(page.ref);
         const node = copier.copy(numbers ? trimPage(Lib, page.node, copier) : page.node);
         out.context.assign(ref, node);
-        out.addPage(PDFPage.of(node, ref, out));
+        const added = PDFPage.of(node, ref, out);
+        out.addPage(added);
+        if (numbers && turns[numbers[at]]) turnPage(Lib, added, turns[numbers[at]]);
         fixAnnotations(Lib, node, source);
         // In long PDFs, let the browser react now and then, so the page doesn't seem stuck.
         if (Date.now() - paused > 100) {
@@ -213,11 +216,19 @@
     addLayers(Lib, out, layers.filter(Boolean));
 
     await onStep(parts.length);
-    for (const clean of [removeProgramData, cleanPhotos, removeUnused]) {
+    for (const clean of [removeProgramData, removePageFiles, cleanPhotos, removeUnused]) {
       clean(Lib, out);
       await pause();
     }
     return out.save({ useObjectStreams: true, updateFieldAppearances: false, objectsPerTick: 1500 });
+  }
+
+  // A PDF only says how to turn a page: what is on it stays the same. An angle that isn't a quarter
+  // is a mistake, and programs show such a page upright.
+  function turnPage(Lib, page, quarters) {
+    const { angle } = page.getRotation();
+    const before = angle % 90 ? 0 : angle;
+    page.setRotation(Lib.degrees((((before + quarters * 90) % 360) + 360) % 360));
   }
 
   // ---- Leaving things out ----
@@ -746,6 +757,18 @@
     });
   }
 
+  // A file can also be attached to a single page or picture ("AF"). Those of the whole document aren't copied at
+  // all. A paper clip on a page is something else: it can be seen, so it stays, like a comment.
+  function removePageFiles(Lib, doc) {
+    const { PDFName, PDFDict, PDFArray } = Lib;
+    visitAll(Lib, doc, function (dict) {
+      const files = dict.lookup(PDFName.of("AF"));
+      const first = files instanceof PDFArray && files.size() ? files.lookup(0) : files;
+      // A font or image could have the name "AF" too.
+      if (first instanceof PDFDict && first.has(PDFName.of("EF"))) dict.delete(PDFName.of("AF"));
+    });
+  }
+
   // Many programs put photos into a PDF as they are, with the place and time they were taken.
   // The pictures themselves stay exactly the same.
   function cleanPhotos(Lib, doc) {
@@ -824,7 +847,7 @@
   }
 
   window.PdfWork = {
-    loadLibrary, openPdf, joinPdfs, takePages, makeZip, problem, pause,
+    load, loadLibrary, openPdf, joinPdfs, takePages, makeZip, problem, pause,
     // For pdf-details.js. The first argument of each is the library.
     tools: { itemsOn, readNames, isSignature, makeStamp, visitAll, removeUnused, removeProgramData, cleanPhotos, readJpg },
   };

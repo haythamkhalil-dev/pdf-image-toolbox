@@ -110,16 +110,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* On phones and small tablets the tool links get their own line, under the name and language. */
 .tabs {
   order: 1;
-  flex-basis: 100%;
+  flex-basis: calc(100% + 2 * var(--tab-space));
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  margin-inline: calc(-1 * var(--tab-space)); /* in line with the name above them */
+  gap: var(--tab-gap);
+  --tab-space: 8px;
+  --tab-gap: 4px;
 }
 .tabs a {
   display: flex;
   align-items: center;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
-  padding: 3px 12px 0;
+  padding: 3px var(--tab-space) 0;
   border-block-end: 3px solid transparent;
   color: inherit;
   text-decoration: none;
@@ -137,8 +142,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   text-underline-offset: 4px;
 }
 
+/* All links in two lines, also on the smallest phones. */
+@media (max-width: 359px) { .tabs { --tab-space: 6px; --tab-gap: 0; } }
 @media (min-width: 900px) {
-  .tabs { order: 0; flex-basis: auto; }
+  .tabs { order: 0; flex-basis: auto; margin: 0; --tab-space: 12px; }
 }
 
 /* ---- Content ---- */
@@ -382,6 +389,116 @@ a { color: var(--accent); text-underline-offset: 4px; }
 .pages > .check, .options .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
 .pages > .check { margin-block-start: 8px; }
 
+/* ---- Pages: every page as a sheet to select, and the buttons that stay in sight ---- */
+
+#pages-form .hint { margin: 16px 0 0; }
+.grid {
+  --cell: 100px;
+  --space: 6px; /* around each page. Not between them, so that dragging has no holes */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--cell), 100%), 1fr));
+  margin: 12px calc(-1 * var(--space) - 8px) 16px;
+  padding: 0 8px;
+  overflow-x: clip; /* a page that is turning would make the screen wider for a moment */
+  list-style: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.grid.wide { --cell: 132px; }
+.grid > li {
+  position: relative;
+  padding: var(--space);
+  border-radius: var(--radius);
+  cursor: pointer;
+  scroll-margin-block: 12px 210px; /* the buttons cover the bottom of the screen */
+}
+.grid > li:focus-visible { outline-offset: -2px; }
+.cell { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 1 / var(--tall); }
+.grid i {
+  overflow: hidden;
+  background: #ffffff; /* paper, in dark mode too */
+  color: #525252;
+  outline: 1px solid var(--edge);
+  font-style: normal;
+  font-weight: 600;
+  transition: transform 180ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) { .grid i { transition: none; } }
+.grid .numbered { display: grid; place-items: center; }
+.grid canvas { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.grid .caption { padding-block-start: 2px; }
+/* Selected: an outline, a check mark and a bold number, not only a color. */
+[aria-selected="true"] i { outline: 3px solid var(--accent); }
+[aria-selected="true"] .caption { border-color: var(--accent); font-weight: 600; }
+.mark {
+  position: absolute;
+  inset-block-start: calc(50% - var(--down) * 50% - 9px);
+  inset-inline-end: calc(50% - var(--across) * 50% - 9px);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  background: var(--accent);
+  border: 2px solid var(--ground);
+  border-radius: 50%;
+  color: var(--on-accent);
+}
+:is(.mark, .act) svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mark svg { width: 16px; height: 16px; stroke-width: 3; }
+
+/* Dragging: the pages fade where they were, and a line shows where they go. */
+.dragging { cursor: grabbing; }
+.dragging > li { cursor: inherit; }
+.dragging > [aria-selected="true"] > * { opacity: 0.35; }
+:is(.gap-before, .gap-after)::before {
+  content: "";
+  position: absolute;
+  inset-block: var(--space);
+  inset-inline-start: -3px;
+  width: 6px;
+  background: var(--accent);
+  border-radius: 3px;
+}
+.gap-after::before { inset-inline: auto -3px; }
+.held { position: fixed; inset: 0 auto auto 0; z-index: 3; width: 0; pointer-events: none; }
+.held canvas { display: block; max-width: 90px; max-height: 90px; outline: 3px solid var(--accent); }
+.held b { position: absolute; inset-block-start: 14px; padding: 0 8px; background: var(--accent); border-radius: 12px; color: var(--on-accent); }
+
+/* The buttons stay at the bottom of the screen while the pages scroll, if there is room for both. */
+#pages-form[hidden] ~ .bar .tools { display: none; }
+#pages-form:not([hidden]) ~ .bar {
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 4px 12px 12px;
+  background: var(--surface);
+  border-block-start: 1px solid var(--edge);
+}
+@media (min-height: 500px) {
+  #pages-form:not([hidden]) ~ .bar { position: sticky; inset-block-end: 0; z-index: 2; }
+}
+#pages-form:not([hidden]) ~ .bar .actions { flex-wrap: nowrap; gap: 8px; margin-block-start: 8px; }
+#pages-form:not([hidden]) ~ .bar .actions .button { flex: 1 1 auto; padding-inline: 6px; line-height: 1.25; }
+.bar .problems li, .bar .status { margin-block-start: 8px; }
+.tools, .acts { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+.tools .sum { flex: 1 1 0; margin: 0; }
+.tools .link { flex: none; margin: 0; }
+.link:disabled { color: var(--muted); opacity: 0.6; cursor: default; text-decoration: none; }
+.acts { flex-basis: calc(100% + 22px); column-gap: 0; margin-inline: -11px; } /* the icons are in line with the text above */
+.acts label { margin-inline: auto 4px; }
+.acts input { width: 52px; padding-inline: 4px; text-align: center; }
+.act { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; padding: 0; background: none; border: 0; border-radius: var(--radius); }
+.act:hover:not(:disabled) { background: var(--ground); }
+.act:disabled, .acts input:disabled { opacity: 0.35; cursor: default; }
+.act svg { flex: none; width: 22px; height: 22px; }
+[dir="rtl"] :is(#pages-earlier, #pages-later) svg { transform: scaleX(-1); }
+@media (max-width: 359px) {
+  .act { min-width: 40px; }
+  .acts input { width: 44px; padding-inline: 2px; }
+}
+@media (max-width: 759px) {
+  .act span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
 /* ---- Images to PDF: the page size, under the pages it changes ---- */
 
 .options { display: flex; flex-wrap: wrap; column-gap: 24px; margin: 12px 0 0; padding: 0; border: 0; }
@@ -490,6 +607,13 @@ footer p { margin: 8px 0; }
   h1 { font-size: 2.5rem; }
   .strip { --sheet: 50px; margin-block-start: 32px; }
   .strip.pictures { --sheet: 128px; }
+  .grid { --cell: 150px; --space: 10px; }
+  .grid.wide { --cell: 190px; }
+  #pages-form:not([hidden]) ~ .bar { margin-inline: 0; padding: 6px 16px 14px; }
+  #pages-form:not([hidden]) ~ .bar .actions .button { flex: none; padding-inline: 22px; }
+  .acts { flex-basis: auto; margin-inline: 0 -10px; }
+  .act { padding-inline: 10px; }
+  .acts label { margin-inline: 16px 4px; }
   .files:not(.single) :is(.lock, .notes) { padding-inline-start: 60px; } /* in line with the file name */
   .files:not(.single) .picture ~ .notes { padding-inline-start: 116px; }
   .files.unordered .picture ~ :is(.found-in, .notes) { padding-inline-start: 92px; } /* the rows have no grip */

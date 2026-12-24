@@ -25,6 +25,11 @@
     down: "M12 5v14M5 12l7 7 7-7",
     remove: "M6 6l12 12M18 6L6 18",
     rotate: "M3 11h10v10H3zM9 4h4a5 5 0 0 1 5 5v5M14.5 11l3.5 3.5 3.5-3.5",
+    rotateLeft: "M21 11H11v10h10zM15 4h-4a5 5 0 0 0-5 5v5M9.5 11L6 14.5 2.5 11",
+    trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+    earlier: "M15 5l-7 7 7 7",
+    later: "M9 5l7 7-7 7",
+    check: "M5 12.5l4.5 4.5L19 7.5",
     grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
   };
 

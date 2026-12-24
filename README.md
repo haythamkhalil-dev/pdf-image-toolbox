@@ -4,9 +4,9 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 
 **[Open the app](https://haythamkhalil.dev/pdf-image-toolbox/)**
 
-> **Status: version 1.1.** All five tools were tested in Brave and Firefox on a Linux laptop, and in Brave on an Android
-> phone. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for screen
-> readers, but nobody has tried it with one.
+> **Status: version 1.1, and one more tool.** All tools were tested in Brave and Firefox on a Linux laptop, and all but the
+> newest, "Pages", in Brave on an Android phone. **Not tested yet:** iPhone and Safari, and screen readers. The app has
+> labels and announcements for screen readers, but nobody has tried it with one.
 
 ## Features
 
@@ -14,6 +14,8 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
   opens locked PDFs if you know the password.
 - **Split** a PDF: type the pages to keep, such as `1-3, 5, 8-10`, and get one PDF, or one for each range in a
   ZIP file. It also removes what the other pages would leave hidden in the new file, such as images.
+- **Pages**: see all pages of a PDF, and rotate, delete or move them, one or many at once. Drag them, or type the place
+  they should go to. Every step can be undone. Nothing of a deleted page stays hidden in the new file.
 - **Images to PDF**: turn JPG and PNG images into one PDF, in the order you choose, on A4, Letter or pages with the
   shape of the image. Photos keep their full quality, but not their hidden data, such as where they were taken.
 - **Resize images**: make JPG, PNG, WebP, GIF, BMP and AVIF images smaller, or save them as JPG, PNG or WebP. Choose the size,
@@ -26,15 +28,15 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
   and which names and texts are in it. Get the same photo without any of it, or several at once in a ZIP file. The picture
   isn't changed at all, and it still shows the right way up.
 
-Planned, one at a time: rotate, delete and reorder pages, PDF to images, page numbers and watermark.
+Planned, one at a time: PDF to images, page numbers and watermark.
 
 ## Good to know
 
 - Files are held in memory, so very large PDFs may fail, especially on phones.
 - The new PDF has no password, even if the original had one.
 - Digital signatures stay visible, but are no longer valid in the new PDF.
-- Merge and Split don't keep attached files, page labels, scripts and accessibility tags. File details keeps them all.
-- In Merge and Split, the title, author and dates of the original PDFs are not kept either, and neither is the place, time
+- Merge, Split and Pages don't keep attached files, page labels, scripts and accessibility tags. File details keeps them all.
+- In Merge, Split and Pages, the title, author and dates of the original PDFs are not kept either, and neither is the place, time
   and camera in photos that are already in a PDF. Names on comments are kept.
 - File details can't change names in the text of the pages, the name of the file or its dates on your device. The mark for
   archives (PDF/A) is lost. Someone may still be able to tell that the PDF was changed.
@@ -67,5 +69,5 @@ The full plan is in [CLAUDE.md](CLAUDE.md).
 
 ## License
 
-[MIT](LICENSE) © 2026 Haytham M. R. Khalil. The included library and fonts have their own licenses, listed in
+[MIT](LICENSE) © 2026 Haytham Khalil. The included library and fonts have their own licenses, listed in
 [lib/README.md](lib/README.md).

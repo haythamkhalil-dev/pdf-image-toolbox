@@ -3,9 +3,9 @@
   "name_localized": { "ar": { "value": "أدوات PDF والصور", "dir": "rtl" } },
   "short_name": "PDF & Images",
   "short_name_localized": { "ar": { "value": "PDF والصور", "dir": "rtl" } },
-  "description": "Merge and split PDFs, turn images into a PDF, make images smaller, and see or remove the details of PDFs and photos. Your files stay on this device.",
+  "description": "Merge and split PDFs, rotate, delete and move their pages, turn images into a PDF, make images smaller, and see or remove the details of PDFs and photos. Your files stay on this device.",
   "description_localized": {
-    "ar": { "value": "ادمج ملفات PDF وقسّمها، وحوّل الصور إلى PDF، وصغّر حجمها، واعرف تفاصيل ملفات PDF والصور أو أزلها. تبقى ملفاتك على هذا الجهاز.", "dir": "rtl" }
+    "ar": { "value": "ادمج ملفات PDF وقسّمها، ودوّر صفحاتها أو احذفها أو انقلها، وحوّل الصور إلى PDF، وصغّر حجمها، واعرف تفاصيل ملفات PDF والصور أو أزلها. تبقى ملفاتك على هذا الجهاز.", "dir": "rtl" }
   },
   "lang": "en",
   "dir": "ltr",
@@ -29,6 +29,11 @@
       "name": "Split a PDF",
       "name_localized": { "ar": { "value": "تقسيم ملف PDF", "dir": "rtl" } },
       "url": "./#split"
+    },
+    {
+      "name": "Organize pages",
+      "name_localized": { "ar": { "value": "تنظيم الصفحات", "dir": "rtl" } },
+      "url": "./#pages"
     },
     {
       "name": "Images to PDF",
