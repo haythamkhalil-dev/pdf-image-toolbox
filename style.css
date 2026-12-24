@@ -5,20 +5,24 @@
 :root {
   color-scheme: light dark;
 
-  /* Light mode. tests.js checks the contrast of these pairs. */
-  --ground: #f2f2f2;      /* page background */
-  --surface: #ffffff;     /* header, lists */
-  --text: #141414;
-  --muted: #525252;       /* secondary text */
-  --accent: #6a35c9;      /* main buttons, links, pages of files 1, 3, 5... */
-  --on-accent: #ffffff;   /* text on the accent */
-  --accent-soft: #d9caf5; /* pages of files 2, 4, 6..., always with an accent outline */
-  --stage: #e7def8;       /* lilac on white: the area with the title and the result */
-  --edge: #767676;        /* borders of controls and empty areas */
-  --danger: #a3123a;      /* problems, always with words too */
+  /* Light mode. The first colors are the brand's: ink, paper, white, purple and, for dark mode, lilac.
+     The others are mixed from them. tests.js checks the contrast. */
+  --ground: #f2f2f2;        /* paper: page background */
+  --surface: #ffffff;       /* white: header, lists */
+  --text: #141414;          /* ink */
+  --accent: #6a35c9;        /* purple: main buttons, links, pages of files 1, 3, 5... */
+  --on-accent: #ffffff;     /* text on the accent */
+  --accent-strong: #552aa1; /* a main button under the mouse */
+  --stage: #e7def8;         /* the area with the title and the result */
+  --tint: #f0eafb;          /* a row or button under the mouse, and the finished message */
+  --muted: #525252;         /* secondary text */
+  --edge: #767676;          /* borders of controls */
+  --line: #e4e4e4;          /* between rows, only decoration */
+  --danger: #a3123a;        /* problems, always with words too */
 
-  --radius: 6px;
+  --radius: 10px;    /* lists, buttons and fields. Pages have sharper corners. */
   --gutter: 20px;
+  --stage-end: 28px; /* room at the bottom of the colored area */
   --page-width: 1120px;
 }
 
@@ -27,18 +31,20 @@
     --ground: #141414;
     --surface: #212121;
     --text: #f2f2f2;
-    --muted: #b3b3b3;
     --accent: #ae91e8;
     --on-accent: #141414;
-    --accent-soft: #4a3a6e;
+    --accent-strong: #cab7f0;
     --stage: #2a2140;
+    --tint: #2a2140;
+    --muted: #b3b3b3;
     --edge: #8e8e8e;
+    --line: #383838;
     --danger: #ff9db0;
   }
 }
 
 @media (min-width: 760px) {
-  :root { --gutter: 40px; }
+  :root { --gutter: 40px; --stage-end: 36px; }
 }
 
 /* ---- Fonts: one family name, two scripts ---- */
@@ -84,6 +90,8 @@ body {
   background: var(--ground);
   color: var(--text);
   font: 1rem/1.5 "Plex", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-x: clip;
 }
 :lang(ar) { line-height: 1.65; }
 
@@ -179,16 +187,30 @@ main, footer {
   margin-inline: auto;
   padding-inline: var(--gutter);
 }
-main { flex: 1; padding-block: 24px 40px; }
+main { flex: 1; padding-block-end: 40px; }
+
+/* The colored area with the title and the result, from edge to edge. The work comes below it. */
+.stage {
+  display: flow-root;
+  margin-block-end: 28px;
+  padding-block: 28px var(--stage-end);
+  border-image: linear-gradient(var(--stage) 0 0) fill 0 / 0 / 0 100vmax; /* one color, wider than the content */
+}
+.stage.head { margin: 0; padding-block-end: 0; } /* the rest of it is in the part below */
+.stage.body { padding-block-start: 0; }
+section.stage { margin: 0; }
+@media (forced-colors: active) { .stage { border-image: none; } }
 
 h1 {
   margin: 0;
-  font-size: 2rem;
+  font-size: 2.125rem;
   font-weight: 600;
-  line-height: 1.2;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-wrap: balance;
 }
-h1:lang(ar) { line-height: 1.4; }
-.lead { margin: 4px 0 0; color: var(--muted); }
+h1:lang(ar) { letter-spacing: 0; line-height: 1.4; }
+.lead { max-width: 75ch; margin: 8px 0 0; color: var(--muted); font-size: 1.0625rem; text-wrap: pretty; }
 
 .empty {
   margin: 24px 0 0;
@@ -272,8 +294,8 @@ a { color: var(--accent); text-underline-offset: 4px; }
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 16px 14px;
-  margin-block: 24px 8px;
+  gap: 18px 20px;
+  margin-block: 28px 4px;
 }
 .group { max-width: 100%; }
 .sheets { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px; }
@@ -284,7 +306,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
   border: 1.5px solid var(--accent);
   border-radius: 2px;
 }
-.soft .sheets i { background: var(--accent-soft); }
+.soft .sheets i { background: var(--surface); }
 .plain .sheets i { background: none; } /* pages that aren't chosen yet */
 .sheets i.unknown { background: none; border: 2px dashed var(--edge); }
 
@@ -321,7 +343,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
 .pictures canvas { display: block; width: 100%; height: 100%; }
 
 /* What the strip shows, in a sentence. */
-.sum { margin: 12px 0 0; }
+.sum { margin: 16px 0 0; font-size: 1.0625rem; font-weight: 600; }
 
 /* ---- File list ---- */
 
@@ -463,7 +485,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
   width: 26px;
   height: 26px;
   background: var(--accent);
-  border: 2px solid var(--ground);
+  border: 2px solid var(--stage);
   border-radius: 50%;
   color: var(--on-accent);
 }
@@ -626,8 +648,10 @@ footer p { margin: 8px 0; }
 .update:empty { display: none; }
 
 @media (min-width: 760px) {
-  main { padding-block: 40px 56px; }
-  h1 { font-size: 2.5rem; }
+  main { padding-block-end: 56px; }
+  .stage:not(.body) { padding-block-start: 44px; }
+  h1 { font-size: 2.75rem; }
+  .lead { font-size: 1.125rem; }
   .strip { --sheet: 50px; margin-block-start: 32px; }
   .strip.pictures { --sheet: 128px; }
   .grid { --cell: 150px; --space: 10px; }

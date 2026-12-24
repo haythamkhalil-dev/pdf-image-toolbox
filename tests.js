@@ -2558,8 +2558,9 @@
     equal(blocks.length, 2);
     const pairs = [
       ["text", "ground", 4.5], ["text", "surface", 4.5], ["muted", "ground", 4.5], ["muted", "surface", 4.5],
-      ["accent", "ground", 4.5], ["accent", "surface", 4.5], ["on-accent", "accent", 4.5],
-      ["text", "accent-soft", 4.5], ["danger", "ground", 4.5], ["danger", "surface", 4.5], ["edge", "ground", 3], ["edge", "surface", 3],
+      ["accent", "ground", 4.5], ["accent", "surface", 4.5], ["on-accent", "accent", 4.5], ["on-accent", "accent-strong", 4.5],
+      ...["stage", "tint"].flatMap(function (back) { return [["text", back, 4.5], ["muted", back, 4.5], ["accent", back, 4.5], ["danger", back, 4.5], ["edge", back, 3]]; }),
+      ["danger", "ground", 4.5], ["danger", "surface", 4.5], ["edge", "ground", 3], ["edge", "surface", 3],
     ];
     const low = [];
     blocks.forEach(function (block, i) {

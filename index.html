@@ -42,17 +42,20 @@
   </header>
 
   <main>
-    <!-- One section per tool. app.js shows the one named in the address (#merge). -->
+    <!-- One section per tool. app.js shows the one named in the address (#merge). The "stage" is the colored area
+         with the title and the result. In Pages it has everything, because the result is what the user works on. -->
     <section data-tool="merge">
-      <h1 tabindex="-1" data-i18n="mergeTitle">Merge PDFs</h1>
-      <p class="lead" data-i18n="mergeLead">Join several PDFs into one. Your files are safe and never leave this device.</p>
+      <div class="stage">
+        <h1 tabindex="-1" data-i18n="mergeTitle">Merge PDFs</h1>
+        <p class="lead" data-i18n="mergeLead">Join several PDFs into one. Your files are safe and never leave this device.</p>
 
-      <!-- merge.js and file-list.js fill these in. First the result, page by page, then the files. -->
-      <div class="empty" id="merge-empty">
-        <p data-i18n="mergeEmpty">No files yet. Add two or more PDFs, then put them in order.</p>
-        <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
+        <!-- merge.js and file-list.js fill these in. First the result, page by page, then the files. -->
+        <div class="empty" id="merge-empty">
+          <p data-i18n="mergeEmpty">No files yet. Add two or more PDFs, then put them in order.</p>
+          <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
+        </div>
+        <ul class="strip" id="merge-strip" aria-label="Pages of the merged PDF" data-i18n-label="stripLabel" hidden></ul>
       </div>
-      <ul class="strip" id="merge-strip" aria-label="Pages of the merged PDF" data-i18n-label="stripLabel" hidden></ul>
       <ol class="files" id="merge-files" aria-label="Files, in order" data-i18n-label="filesLabel" hidden></ol>
       <ul class="problems" id="merge-problems" role="alert"></ul>
       <div class="actions">
@@ -65,16 +68,18 @@
       <p class="only-heard" id="merge-said" role="status"></p>
     </section>
     <section data-tool="split" hidden>
-      <h1 tabindex="-1" data-i18n="splitTitle">Split a PDF</h1>
-      <p class="lead" data-i18n="splitLead">Save the pages you need as a new PDF. Your file is safe and never leaves this device.</p>
+      <div class="stage">
+        <h1 tabindex="-1" data-i18n="splitTitle">Split a PDF</h1>
+        <p class="lead" data-i18n="splitLead">Save the pages you need as a new PDF. Your file is safe and never leaves this device.</p>
 
-      <!-- split.js fills these in. First the result, page by page, then the file and the pages. -->
-      <div class="empty" id="split-empty">
-        <p data-i18n="splitEmpty">No file yet. Choose a PDF, then type the pages to keep.</p>
-        <p class="drop-hint" data-i18n="splitDrop">You can also drag and drop it here.</p>
+        <!-- split.js fills these in. First the result, page by page, then the file and the pages. -->
+        <div class="empty" id="split-empty">
+          <p data-i18n="splitEmpty">No file yet. Choose a PDF, then type the pages to keep.</p>
+          <p class="drop-hint" data-i18n="splitDrop">You can also drag and drop it here.</p>
+        </div>
+        <ul class="strip" id="split-strip" hidden></ul>
+        <p class="sum" id="split-sum" hidden></p>
       </div>
-      <ul class="strip" id="split-strip" hidden></ul>
-      <p class="sum" id="split-sum" hidden></p>
       <div class="files single" id="split-file" hidden>
         <div class="file" id="split-about"></div>
         <form class="pages" id="split-form" hidden>
@@ -94,7 +99,7 @@
       <p class="status" id="split-status" role="status"></p>
       <p class="only-heard" id="split-said" role="status"></p>
     </section>
-    <section data-tool="pages" hidden>
+    <section class="stage" data-tool="pages" hidden>
       <h1 tabindex="-1" data-i18n="pagesTitle">Organize pages</h1>
       <p class="lead" data-i18n="pagesLead">Rotate, delete or move the pages of a PDF. Your file is safe and never leaves this device.</p>
 
@@ -138,15 +143,17 @@
       <p class="only-heard" id="pages-said" role="status"></p>
     </section>
     <section data-tool="images" hidden>
-      <h1 tabindex="-1" data-i18n="imagesTitle">Images to PDF</h1>
-      <p class="lead" data-i18n="imagesLead">Turn JPG and PNG images into one PDF, one image per page. Your images are safe and never leave this device.</p>
+      <div class="stage">
+        <h1 tabindex="-1" data-i18n="imagesTitle">Images to PDF</h1>
+        <p class="lead" data-i18n="imagesLead">Turn JPG and PNG images into one PDF, one image per page. Your images are safe and never leave this device.</p>
 
-      <!-- images.js and file-list.js fill these in. First the result, page by page, then the images. -->
-      <div class="empty" id="images-empty">
-        <p data-i18n="imagesEmpty">No images yet. Add JPG or PNG images, and each one becomes a page.</p>
-        <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
+        <!-- images.js and file-list.js fill these in. First the result, page by page, then the images. -->
+        <div class="empty" id="images-empty">
+          <p data-i18n="imagesEmpty">No images yet. Add JPG or PNG images, and each one becomes a page.</p>
+          <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
+        </div>
+        <ul class="strip pictures" id="images-strip" aria-label="Pages of the new PDF" data-i18n-label="imagesStrip" hidden></ul>
       </div>
-      <ul class="strip pictures" id="images-strip" aria-label="Pages of the new PDF" data-i18n-label="imagesStrip" hidden></ul>
       <fieldset class="options" id="images-options" hidden>
         <legend data-i18n="pageSize">Page size</legend>
         <label class="check"><input type="radio" name="page-size" value="a4" checked> <span>A4</span></label>
@@ -165,17 +172,19 @@
       <p class="only-heard" id="images-said" role="status"></p>
     </section>
     <section data-tool="resize" hidden>
-      <h1 tabindex="-1" data-i18n="resizeTitle">Resize images</h1>
-      <p class="lead" data-i18n="resizeLead">Make images smaller, or save them as JPG, PNG or WebP. Your images are safe and never leave this device.</p>
+      <div class="stage">
+        <h1 tabindex="-1" data-i18n="resizeTitle">Resize images</h1>
+        <p class="lead" data-i18n="resizeLead">Make images smaller, or save them as JPG, PNG or WebP. Your images are safe and never leave this device.</p>
 
-      <!-- resize.js and file-list.js fill these in. First the new images, then what they should be like, then
-           each one before and after. -->
-      <div class="empty" id="resize-empty">
-        <p data-i18n="resizeEmpty">No images yet. Add one or more, and see how small they get.</p>
-        <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
+        <!-- resize.js and file-list.js fill these in. First the new images, then what they should be like, then
+             each one before and after. -->
+        <div class="empty" id="resize-empty">
+          <p data-i18n="resizeEmpty">No images yet. Add one or more, and see how small they get.</p>
+          <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
+        </div>
+        <ul class="strip pictures" id="resize-strip" aria-label="The new images" data-i18n-label="resizeStrip" hidden></ul>
+        <p class="sum" id="resize-sum" hidden></p>
       </div>
-      <ul class="strip pictures" id="resize-strip" aria-label="The new images" data-i18n-label="resizeStrip" hidden></ul>
-      <p class="sum" id="resize-sum" hidden></p>
       <fieldset class="options choices" id="resize-options" aria-label="What the new images should be like" data-i18n-label="resizeOptions" hidden>
         <div class="choice">
           <label for="resize-size" data-i18n="imageSize">Size</label>
@@ -231,20 +240,24 @@
       <p class="only-heard" id="resize-said" role="status"></p>
     </section>
     <section data-tool="details" hidden>
-      <h1 tabindex="-1" data-i18n="detailsTitle">File details</h1>
-      <p class="lead" data-i18n="detailsLead">See what a PDF or photo reveals, such as names, dates and places, and remove it. Your files are safe and never leave this device.</p>
+      <div class="stage head">
+        <h1 tabindex="-1" data-i18n="detailsTitle">File details</h1>
+        <p class="lead" data-i18n="detailsLead">See what a PDF or photo reveals, such as names, dates and places, and remove it. Your files are safe and never leave this device.</p>
+      </div>
 
       <!-- A PDF and photos have a screen each, and photos.js shows the one for the chosen files. Both file
            buttons take PDFs too: when a button only takes images, Android opens its photo picker, and
            that one hides from the page where a photo was taken. -->
       <div id="details-part">
         <!-- details.js fills these in. First what the new PDF says about itself, then what can be changed. -->
-        <div class="empty" id="details-empty">
-          <p data-i18n="detailsEmpty">No files yet. Choose a PDF, or one or more JPG or PNG photos.</p>
-          <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
+        <div class="stage body">
+          <div class="empty" id="details-empty">
+            <p data-i18n="detailsEmpty">No files yet. Choose a PDF, or one or more JPG or PNG photos.</p>
+            <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
+          </div>
+          <ul class="strip" id="details-strip" aria-label="All pages of this PDF" data-i18n-label="splitStripAll" hidden></ul>
+          <p class="sum" id="details-sum" hidden></p>
         </div>
-        <ul class="strip" id="details-strip" aria-label="All pages of this PDF" data-i18n-label="splitStripAll" hidden></ul>
-        <p class="sum" id="details-sum" hidden></p>
         <div class="files single" id="details-file" hidden>
           <div class="file" id="details-about"></div>
           <form class="details" id="details-form" hidden>
@@ -270,12 +283,14 @@
       </div>
       <div id="photos-part" hidden>
         <!-- photos.js and file-list.js fill these in. First the new photos, then what the old ones say. -->
-        <div class="empty" id="photos-empty">
-          <p data-i18n="detailsEmpty">No files yet. Choose a PDF, or one or more JPG or PNG photos.</p>
-          <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
+        <div class="stage body">
+          <div class="empty" id="photos-empty">
+            <p data-i18n="detailsEmpty">No files yet. Choose a PDF, or one or more JPG or PNG photos.</p>
+            <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
+          </div>
+          <ul class="strip pictures" id="photos-strip" aria-label="The new photos" data-i18n-label="photosStrip" hidden></ul>
+          <p class="sum" id="photos-sum" hidden></p>
         </div>
-        <ul class="strip pictures" id="photos-strip" aria-label="The new photos" data-i18n-label="photosStrip" hidden></ul>
-        <p class="sum" id="photos-sum" hidden></p>
         <ol class="files" id="photos-files" aria-label="Photos and their details" data-i18n-label="photosList" hidden></ol>
         <button type="button" class="link more" id="photos-more" hidden></button>
         <p class="hint limits" id="photos-limits" data-i18n="photosLimits" hidden>What stays as it is: what the picture shows, and the name of the file, which can have the date in it.</p>
