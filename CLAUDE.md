@@ -4,10 +4,11 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-24, night: a sixth tool, Pages** (rotate, delete and move the pages of a PDF, on one screen), is on the live site. It isn't
-released as version 1.2 yet: the maintainer still has to test it on the phone and review its Arabic.
+**2026-12-24, night: version 1.2** is on the live site, with a sixth tool: **Pages** (rotate, delete and move the pages of a PDF, on
+one screen). The maintainer tested it on the phone and reviewed its Arabic: all fine. The tag is `v1.2.0`, on the commit
+"docs: version 1.2". Also new: Merge and Split leave out files that are attached to a single page.
 
-**2026-12-24, evening: version 1.1** is on the live site, with five tools: Merge, Split, Images to PDF, **Resize images** and
+**2026-12-24, evening: version 1.1**, with five tools: Merge, Split, Images to PDF, **Resize images** and
 **File details** (for PDFs and photos), in English and Arabic, also offline. The maintainer tested all of it on the phone and
 reviewed all the Arabic: all fine. The tag is `v1.1.0`, on the commit "docs: version 1.1".
 
@@ -144,10 +145,13 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - Merge and Split copied files that are attached to a single page, although they say that attached files are left out. Fixed.
 - The shared code changed: screenshots of Merge, Split and Images to PDF are identical, except for the links at the top. Those are
   closer together on phones, so that six of them still fit in two lines from 320 px on.
+- **Pages on the maintainer's Android phone** (2026-12-24), from the live site: the pictures, also when scrolling quickly, selecting,
+  rotating, deleting and undoing, dragging a page by holding it, also to the bottom edge, typing a place, saving and opening the new
+  PDF, a PDF with 1,252 pages, Arabic, and airplane mode. All fine.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** the phone test and the Arabic review of Pages, then release 1.2 (step 14). After that, "PDF to images": the library that
+**Next step:** the next of the later tools, "PDF to images" (step 15). The library that
 draws pages (`pdf-pictures.js`) is there now, so it's mostly a screen. A seventh link at the top won't fit in two lines on phones, so
 decide first where it goes.
 
@@ -227,10 +231,11 @@ saves the upload, which matters on a slow connection.
 11. **File details for photos**: done.
 12. **Resize images**: done.
 13. **Release 1.1**: done.
-14. **Later tools**, one at a time, in the order listed above. Each finished tool is a release (1.2, 1.3 and so on), once the
-    maintainer tested it on the phone and reviewed its Arabic. A small one such as 1.1.1 is only for a fix that people need
-    right away. For a release: update the README and the Status section, commit "docs: version 1.2", push, and put the tag
-    `v1.2.0` on that commit.
+14. **Pages** (rotate, delete and move) and **release 1.2**: done.
+15. **Later tools**, one at a time, in the order listed above. Each finished tool is a release (1.3, 1.4 and so on), once the
+    maintainer tested it on the phone and reviewed its Arabic. A small one such as 1.2.1 is only for a fix that people need
+    right away. For a release: update the README and the Status section, commit "docs: version 1.3", push, and put the tag
+    `v1.3.0` on that commit.
 
 ## Technical notes
 
