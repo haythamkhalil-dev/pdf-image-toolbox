@@ -10,8 +10,8 @@ made the tag `v1.0.0` on GitHub. It's on the commit "docs: version 1.0" (`2f250c
 
 **The same day, after version 1.0:** the leftovers in Merge and Split are fixed, and **File details for PDFs** is built
 (step 10). The maintainer tested it on the phone and reviewed its Arabic texts: all fine, with one text changed. Later that
-day came **File details for photos** (step 11). Its Arabic isn't reviewed yet, and it wasn't on a phone yet. Both will be
-part of version 1.1.
+day came **File details for photos** (step 11). The maintainer tested that on the phone too and reviewed its Arabic: all
+fine, with one text changed. Both will be part of version 1.1.
 
 The app was called PDF Toolbox until that day. It's now **PDF & Image Toolbox**, because the tools planned for
 `image-toolkit` are built here instead. That project had no tools yet, so there was nothing to move. The repo was renamed
@@ -105,10 +105,14 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   File details as with the version before. Photos inside PDFs now show names, texts and places from XMP and IPTC too.
 - The live site with photos in File details (2026-12-24): its files match the repo, and all 126 tests pass there in both
   browsers. In Brave, photos also work there without internet, and it contacts no other site.
+- **File details for photos on the maintainer's Android phone** (2026-12-24), from the live site: the button offers the camera
+  or "Files", and through "Files" the place was shown. The new photos, from a ZIP unpacked there, were the right way up, and
+  the gallery showed no place in them. PDFs and photos chosen together, a PDF alone, Split with a ZIP, Arabic, and airplane mode:
+  all fine.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
-  larger files on a phone, HDR photos on an HDR screen, photos in File details on a phone.
+  larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** the phone test and the Arabic review of File details for photos. After that: "Resize images" (step 12 below).
+**Next step:** "Resize images" (step 12 below). Nothing of that is built yet.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -175,7 +179,7 @@ watermark.
 8. **New name**: done.
 9. **Release 1.0**: done (for the tag, see Status).
 10. **File details for PDFs**: done.
-11. **File details for photos**: built. The phone test and the Arabic review are open.
+11. **File details for photos**: done.
 12. **Resize images.** With five tools, check that the links at the top still work well on phones.
 13. **Release 1.1**, with a short review of the new Arabic texts.
 14. **Later tools**, one at a time, in the order listed above.
@@ -244,8 +248,9 @@ watermark.
   - **Brave can show whether a layer works**, also without an HDR screen: take a photo whose layer says
     `BaseRenditionIsHDR="True"`, or `gainmap_iso21496_1.jpg` from Skia, and compare screenshots with and without the layer.
   - **Android wipes the place** (overwrites it with zeros) when a page gets a photo from its photo picker. Its source code says
-    so (`RedactionUtils.java`). The "Files" screen doesn't seem to do it. Browsers open the photo picker when a button only takes
-    images, so both file buttons in File details take PDFs too, and a note shows when a place was wiped. Not tried on a phone yet.
+    so (`RedactionUtils.java`). The "Files" screen doesn't do it, which the maintainer's phone confirmed. Browsers open the photo
+    picker when a button only takes images, so both file buttons in File details take PDFs too: don't change that. A note shows
+    when a place was wiped.
   - Very old cameras write the time where only ExifTool looks. So the screen never says that a photo has no time or place.
 - **ZIP:** `makeZip()` makes a ZIP of each file and puts them together, so that not all of them are in memory at once. A test
   checks that the result is the same as when the library makes it from all files.

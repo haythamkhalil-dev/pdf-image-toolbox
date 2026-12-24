@@ -1729,7 +1729,7 @@
       }
       page.find("#lang-switch").click();
       equal([page.texts("#photos-go"), page.texts("#photos-add"), shownIn(page, "#photos-files li li")[0], shownIn(page, ".notes li")],
-        [["إزالة التفاصيل والتنزيل"], ["إضافة صور"], "المكان: 30.04440, 31.23570", [App.TEXT.ar.noteWiped]]);
+        [["إزالة التفاصيل ثم التنزيل"], ["إضافة صور"], "المكان: 30.04440, 31.23570", [App.TEXT.ar.noteWiped]]);
     } finally {
       page.close();
       try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}

@@ -5,8 +5,8 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 **[Open the app](https://haythamkhalil.dev/pdf-image-toolbox/)**
 
 > **Status: version 1.0, and one tool more since then.** Merge, Split and Images to PDF were tested in Brave and Firefox on
-> a Linux laptop, and in Brave on an Android phone. File details is new and will be part of version 1.1. For PDFs it was
-> tested on the same devices, for photos only on the laptop so far. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for
+> a Linux laptop, and in Brave on an Android phone. File details is new, was tested on the same devices, and will be part
+> of version 1.1. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for
 > screen readers, but nobody has tried it with one.
 
 ## Features
@@ -42,8 +42,8 @@ Later, one at a time: rotate, delete and reorder pages, PDF to images, page numb
   or a program in it. The name of the file stays too, and often has the date in it.
 - Newer phones save photos with extra brightness for HDR screens. File details keeps that, unless it's written in a way the
   app doesn't know. Then it says so. This was checked in a browser, but not yet on an HDR screen.
-- Android can hide the place in a photo from web pages. If you see a note about that, the photo on your phone may still have
-  it, so share the new one.
+- Android can hide the place in a photo from web pages. Choose the photo through "Files" to see it. If you see a note that the
+  place was wiped, the photo on your phone may still have it, so share the new one.
 - iPhone photos in the HEIC format, WebP and other kinds of images have to be saved as JPG or PNG first.
 
 ## How it works
