@@ -276,8 +276,14 @@ h1:lang(ar) { letter-spacing: 0; line-height: 1.4; }
   border-radius: var(--radius);
   color: var(--accent);
   font-weight: 600;
+  transition: background-color 120ms, border-color 120ms;
 }
 .button.main { background: var(--accent); color: var(--on-accent); }
+@media (hover: hover) { /* on touch screens, the last button would keep it */
+  .button:not(.quiet):hover { background: var(--tint); }
+  .button.main:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+}
+.button:active { transform: translateY(1px); }
 .button.quiet {
   padding-inline: 8px;
   border-color: transparent;
@@ -291,14 +297,15 @@ h1:lang(ar) { letter-spacing: 0; line-height: 1.4; }
   border-color: var(--edge);
   color: var(--muted);
   cursor: default;
+  transform: none;
 }
 .button.quiet:disabled { border-color: transparent; }
 
 :is(input[type="password"], input[type="text"], input[type="datetime-local"], textarea, select) {
-  min-height: 44px;
+  min-height: 48px;
   min-width: 0;
   padding: 4px 12px;
-  background: var(--ground);
+  background: var(--surface);
   border: 1px solid var(--edge);
   border-radius: var(--radius);
   color: inherit;
@@ -381,18 +388,20 @@ a { color: var(--accent); text-underline-offset: 4px; }
   margin-block-start: 20px;
   overflow: clip;
   background: var(--surface);
-  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) + 2px);
 }
 .file {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  padding-block: 10px;
+  gap: 4px 10px;
+  padding-block: 11px;
   padding-inline: 16px 8px;
   background: var(--surface);
 }
-.file + .file { border-block-start: 1px solid var(--ground); }
+.file + .file { border-block-start: 1px solid var(--line); }
+@media (hover: hover) { .files:not(.single) .file:hover { background: color-mix(in srgb, var(--tint) 50%, var(--surface)); } }
 .file.dragged { position: relative; z-index: 1; outline: 2px solid var(--accent); outline-offset: -2px; }
 
 .grip {
@@ -406,8 +415,21 @@ a { color: var(--accent); text-underline-offset: 4px; }
   touch-action: none; /* a finger on the grip drags the file, not the page */
 }
 .dragged .grip { cursor: grabbing; }
-.number { min-width: 1.2em; color: var(--accent); font-size: 1.25rem; font-weight: 600; }
-.picture { flex: none; width: 44px; height: 44px; object-fit: contain; }
+/* The number is a small page. In Merge, it's like the pages of the file in the strip. */
+.number {
+  display: grid;
+  place-items: center;
+  min-width: 25px;
+  height: 34px;
+  padding-inline: 2px;
+  background: var(--accent);
+  border: 1.5px solid var(--accent);
+  border-radius: 3px;
+  color: var(--on-accent);
+  font-weight: 600;
+}
+#merge-files .file:nth-child(even) .number { background: var(--surface); color: var(--accent); }
+.picture { flex: none; width: 44px; height: 44px; object-fit: contain; border-radius: 2px; }
 .file-text { flex: 1 1 96px; min-width: 0; }
 .file-name { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .facts { color: var(--muted); font-size: 0.9375rem; }
@@ -423,7 +445,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
   border: 0;
   border-radius: var(--radius);
 }
-.controls button:hover:not(:disabled) { background: var(--ground); }
+.controls button:hover:not(:disabled) { background: var(--stage); }
 .controls button:disabled { opacity: 0.3; cursor: default; }
 :is(.file, .field) svg {
   width: 20px;
@@ -454,7 +476,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
 
 /* ---- Split: the pages to keep, under the file ---- */
 
-.pages { padding: 14px 16px 10px; border-block-start: 1px solid var(--ground); }
+.pages { padding: 16px 16px 10px; border-block-start: 1px solid var(--line); }
 .pages > label { display: block; font-weight: 600; }
 .pages input[type="text"] { width: 100%; max-width: 480px; margin-block: 4px; font-size: 1.25rem; }
 /* Page numbers are always written left to right, but start where the reading starts. */
@@ -562,7 +584,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
 .acts label { margin-inline: auto 4px; }
 .acts input { width: 52px; padding-inline: 4px; text-align: center; }
 .act { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; padding: 0; background: none; border: 0; border-radius: var(--radius); }
-.act:hover:not(:disabled) { background: var(--ground); }
+.act:hover:not(:disabled) { background: var(--stage); }
 .act:disabled, .acts input:disabled { opacity: 0.35; cursor: default; }
 .act svg { flex: none; width: 22px; height: 22px; }
 [dir="rtl"] :is(#pages-earlier, #pages-later) svg { transform: scaleX(-1); }
@@ -579,12 +601,57 @@ a { color: var(--accent); text-underline-offset: 4px; }
 .options { display: flex; flex-wrap: wrap; column-gap: 24px; margin: 12px 0 0; padding: 0; border: 0; }
 .options legend { padding: 0; font-weight: 600; }
 
+/* A few short choices, as one row of buttons. They are still radio buttons, only without the circles. */
+@supports selector(:has(a)) {
+  .segments { flex-wrap: nowrap; column-gap: 0; }
+  .segments .check {
+    position: relative;
+    justify-content: center;
+    min-height: 48px;
+    margin-block-start: 6px;
+    padding: 4px 18px;
+    background: var(--surface);
+    border: 1px solid var(--edge);
+    line-height: 1.25;
+    text-align: center;
+    cursor: pointer;
+  }
+  .segments .check + .check { margin-inline-start: -1px; }
+  .segments legend + .check { border-start-start-radius: var(--radius); border-end-start-radius: var(--radius); }
+  .segments .check:last-child { border-start-end-radius: var(--radius); border-end-end-radius: var(--radius); }
+  .segments input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  @media (hover: hover) { .segments .check:hover { background: var(--tint); } }
+  .segments .check:has(:checked) { z-index: 1; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .segments .check:has(:focus-visible) { z-index: 2; outline: 3px solid var(--accent); outline-offset: 2px; }
+  @media (forced-colors: active) { .segments .check:has(:checked) { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+  @media (max-width: 759px) {
+    .segments .check { padding-inline: 14px; }
+    .segments .check:last-child { flex: 1; }
+  }
+}
+
 /* ---- Resize images: under the strip too, because the new images follow them ---- */
 
 .choices { gap: 12px 16px; }
 .choice { flex: 1 1 130px; min-width: 0; max-width: 280px; }
 .choice label { font-weight: 600; }
-.choice :is(select, input) { display: block; width: 100%; background: var(--surface); } /* it's on the page, not on a list */
+.choice { position: relative; }
+.choice :is(select, input) { display: block; width: 100%; margin-block-start: 4px; }
+@supports selector(:has(a)) {
+  .choice select { padding-inline-end: 36px; appearance: none; text-overflow: ellipsis; }
+  .choice:has(select)::after { /* the arrow of the list */
+    content: "";
+    position: absolute;
+    inset-block-end: 21px;
+    inset-inline-end: 16px;
+    width: 9px;
+    height: 9px;
+    border: solid var(--accent);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+}
 .choice.own { flex: 2 1 300px; max-width: 400px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .choice.own > div { flex: 1 1 110px; }
 .choice.own p { flex-basis: 100%; margin: 0; }
@@ -612,7 +679,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
 .titled .caption { white-space: normal; overflow-wrap: anywhere; }
 .titled .caption > * { display: block; }
 
-.details { padding: 14px 16px 16px; border-block-start: 1px solid var(--ground); }
+.details { padding: 16px; border-block-start: 1px solid var(--line); }
 .details :is(input, textarea, button, summary) { scroll-margin: 12px; } /* room for the focus outline */
 .details .all { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .details .all .button { min-height: 44px; padding-block: 4px; }
@@ -622,9 +689,9 @@ a { color: var(--accent); text-underline-offset: 4px; }
 .field :is(input, textarea) { flex: 1; width: 100%; min-width: 0; max-width: 480px; }
 .field input[type="datetime-local"] { max-width: 280px; padding-inline: 8px; }
 /* Grows with its text. Browsers that don't know this let the user pull the corner. */
-.field textarea { field-sizing: content; max-height: 14em; padding-block: 8px; line-height: 1.6; resize: vertical; }
+.field textarea { field-sizing: content; max-height: 14em; padding-block: 10px; line-height: 1.6; resize: vertical; }
 @supports (field-sizing: content) { .field textarea { resize: none; } }
-.field .controls { margin: 0; }
+.field .controls { margin: 2px 0 0; }
 .details .hint { margin: 4px 0 0; overflow-wrap: anywhere; }
 
 .rest { min-width: 0; margin: 20px 0 16px; padding: 0; border: 0; }
@@ -658,6 +725,27 @@ a { color: var(--accent); text-underline-offset: 4px; }
 }
 .status { margin: 16px 0 0; }
 .status:empty { display: none; }
+/* Finished: a check mark, and the link to download it again. */
+.status:has(a) {
+  display: flow-root;
+  position: relative;
+  padding: 13px 16px;
+  padding-inline-start: 46px;
+  background: var(--tint);
+  border-radius: var(--radius);
+  font-weight: 600;
+}
+.status:has(a)::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 15px;
+  inset-inline-start: 20px;
+  width: 8px;
+  height: 15px;
+  border: solid var(--accent);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+}
 
 /* A file is held over the page. */
 .dropping .stage, .stage.dropping { box-shadow: inset 0 0 0 3px var(--accent); }
@@ -691,13 +779,15 @@ footer p { margin: 8px 0; }
   .strip.pictures { --sheet: 128px; }
   .grid { --cell: 150px; --space: 10px; }
   .grid.wide { --cell: 190px; }
-  #pages-form:not([hidden]) ~ .bar { margin-inline: 0; padding: 6px 16px 14px; }
+  #pages-form:not([hidden]) ~ .bar { margin-inline: 0; padding: 6px 16px 14px; border-radius: var(--radius) var(--radius) 0 0; }
   #pages-form:not([hidden]) ~ .bar .actions .button { flex: none; padding-inline: 22px; }
   .acts { flex-basis: auto; margin-inline: 0 -10px; }
   .act { padding-inline: 10px; }
   .acts label { margin-inline: 16px 4px; }
-  .files:not(.single) :is(.lock, .notes) { padding-inline-start: 60px; } /* in line with the file name */
-  .files:not(.single) .picture ~ .notes { padding-inline-start: 116px; }
-  .files.unordered .picture ~ :is(.found-in, .notes) { padding-inline-start: 92px; } /* the rows have no grip */
+  .file { column-gap: 12px; }
+  .picture { width: 56px; height: 56px; }
+  .files:not(.single) :is(.lock, .notes) { padding-inline-start: 61px; } /* in line with the file name */
+  .files:not(.single) .picture ~ .notes { padding-inline-start: 129px; }
+  .files.unordered .picture ~ :is(.found-in, .notes) { padding-inline-start: 105px; } /* the rows have no grip */
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
