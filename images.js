@@ -1,4 +1,4 @@
-// PDF Toolbox: the Images to PDF screen. image-work.js reads the images and makes the PDF, and
+// PDF & Image Toolbox: the Images to PDF screen. image-work.js reads the images and makes the PDF, and
 // file-list.js has the list of files and the buttons, the same as in Merge.
 //
 // 1. Images   reading them, and a small picture of each
@@ -11,7 +11,7 @@
   // tests.html has no Images screen, so nothing starts there.
   if (!document.getElementById("images-files")) return;
 
-  const App = window.PdfToolbox;
+  const App = window.Toolbox;
   const say = App.say;
   const Work = window.ImageWork;
   const { make, makeSheetRow, makeSkipped, makeUnknownSheet, newFile, baseName } = App.shared;

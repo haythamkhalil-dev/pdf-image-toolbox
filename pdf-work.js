@@ -1,4 +1,4 @@
-// PDF Toolbox: the work on the PDFs themselves. No interface code here.
+// PDF & Image Toolbox: the work on the PDFs themselves. No interface code here.
 //
 // 1. Libraries  loading them from lib/ the first time they're needed
 // 2. Opening    reading a PDF, and finding what the user should know about it

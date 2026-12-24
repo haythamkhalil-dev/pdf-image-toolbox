@@ -1,4 +1,4 @@
-// PDF Toolbox: the Split screen. pdf-work.js takes the pages out, and shared.js has what this
+// PDF & Image Toolbox: the Split screen. pdf-work.js takes the pages out, and shared.js has what this
 // screen has in common with the others.
 //
 // 1. Pages      understanding "1-3, 5, 8-10"
@@ -11,7 +11,7 @@
 (function () {
   "use strict";
 
-  const App = window.PdfToolbox;
+  const App = window.Toolbox;
   const say = App.say;
 
   // ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-// PDF Toolbox: the Merge screen. pdf-work.js opens and joins the PDFs, and file-list.js has the
+// PDF & Image Toolbox: the Merge screen. pdf-work.js opens and joins the PDFs, and file-list.js has the
 // list of files and the buttons, the same as in Images to PDF.
 //
 // 1. Locked files  asking for the password
@@ -11,7 +11,7 @@
   // tests.html has no Merge screen, so nothing starts there.
   if (!document.getElementById("merge-files")) return;
 
-  const App = window.PdfToolbox;
+  const App = window.Toolbox;
   const say = App.say;
   const { make, planStrip, makeSheets, makeUnknownSheet, newFile, openFile, tryPassword } = App.shared;
 

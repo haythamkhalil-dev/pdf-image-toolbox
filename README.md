@@ -1,8 +1,8 @@
-# PDF Toolbox
+# PDF & Image Toolbox
 
-Everyday PDF jobs in your browser, with no upload and no account.
+Everyday jobs with PDFs and images in your browser, with no upload and no account.
 
-> **Status: in progress.** [Merge, Split and Images to PDF work](https://haythamkhalil.dev/pdf-toolbox/). They were
+> **Status: in progress.** [Merge, Split and Images to PDF work](https://haythamkhalil.dev/pdf-image-toolbox/). They were
 > tested in Brave and Firefox on a Linux laptop, and on an Android phone, but not yet on iPhone or in Safari.
 
 ## Features
@@ -13,6 +13,9 @@ Everyday PDF jobs in your browser, with no upload and no account.
   ZIP file. It also removes what the other pages would leave hidden in the new file, such as images.
 - **Images to PDF**: turn JPG and PNG images into one PDF, in the order you choose, on A4, Letter or pages with the
   shape of the image. Photos keep their full quality, but not their hidden data, such as where they were taken.
+
+Planned next, for photos and other images: remove hidden data such as the location, and change the size, quality or
+format.
 
 Later, one at a time: rotate, delete and reorder pages, PDF to images, page numbers, watermark, and a metadata remover.
 
@@ -36,7 +39,7 @@ Later, one at a time: rotate, delete and reorder pages, PDF to images, page numb
 - It can be installed: press "Install as an app" at the bottom of the page, if your browser shows it. This was tested in
   Brave on an Android phone. If no icon appears there, allow "Home screen shortcuts" for Brave in the phone's settings.
 
-It lives at <https://haythamkhalil.dev/pdf-toolbox/>. The full plan is in
+It lives at <https://haythamkhalil.dev/pdf-image-toolbox/>. The full plan is in
 [CLAUDE.md](CLAUDE.md).
 
 ## License

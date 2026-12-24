@@ -1,4 +1,4 @@
-// PDF Toolbox: the screen of a tool that makes one PDF out of a list of files. Merge and Images
+// PDF & Image Toolbox: the screen of a tool that makes one PDF out of a list of files. Merge and Images
 // to PDF both work this way: add files, put them in order, download the result.
 //
 // 1. Files     adding, ordering and removing them
@@ -10,7 +10,7 @@
 (function () {
   "use strict";
 
-  const App = window.PdfToolbox;
+  const App = window.Toolbox;
   const say = App.say;
   const { make, sizeText, drawFile, drawErrors, makeResult, drawResult, takeDrops } = App.shared;
 

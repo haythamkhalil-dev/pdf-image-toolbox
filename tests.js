@@ -1,4 +1,4 @@
-// PDF Toolbox tests. Serve the folder and open tests.html to run them.
+// PDF & Image Toolbox tests. Serve the folder and open tests.html to run them.
 //
 // To add one: test("what it checks", function () { equal(actual, expected); });
 // A test may be async. Start a new group with group("name").
@@ -14,7 +14,7 @@
     return;
   }
 
-  const App = window.PdfToolbox;
+  const App = window.Toolbox;
   const tests = [];
   let groupName = "";
 
@@ -131,9 +131,9 @@
       return [doc.documentElement.lang, doc.documentElement.dir, doc.querySelector("h1").textContent, doc.title];
     };
     try {
-      equal(see(), ["en", "ltr", "Merge PDFs", "Merge PDFs | PDF Toolbox"]);
+      equal(see(), ["en", "ltr", "Merge PDFs", "Merge PDFs | PDF & Image Toolbox"]);
       doc.getElementById("lang-switch").click();
-      equal(see(), ["ar", "rtl", "دمج ملفات PDF", "دمج ملفات PDF | أدوات PDF"]);
+      equal(see(), ["ar", "rtl", "دمج ملفات PDF", "دمج ملفات PDF | أدوات PDF والصور"]);
       equal(localStorage.getItem(App.LANG_KEY), "ar");
     } finally {
       // Put the tester's own choice back.
@@ -1059,7 +1059,7 @@
     equal(["tests.html", "sw.js", "lib/", "nothing.js", "/elsewhere/app.js", "https://example.invalid/app.js"].map(at), Array(6).fill(null));
   });
   test("old copies are removed, and those of the other sites stay", async function () {
-    const names = ["pdf-toolbox-old-test", "image-toolkit-test"];
+    const names = ["pdf-image-toolbox-old-test", "pdf-toolbox-old-test", "qr-generator-test"];
     const left = async function () {
       const all = await caches.keys();
       return names.filter(function (name) { return all.includes(name); });
@@ -1068,7 +1068,7 @@
       for (const name of names) await caches.open(name);
       equal(await left(), names);
       await removeOld();
-      equal(await left(), ["image-toolkit-test"]);
+      equal(await left(), ["qr-generator-test"]);
     } finally {
       for (const name of names) await caches.delete(name);
     }

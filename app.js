@@ -1,4 +1,4 @@
-// PDF Toolbox: the page shell. Everything runs in the browser.
+// PDF & Image Toolbox: the page shell. Everything runs in the browser.
 // Each tool has its own file, such as merge.js, and shared.js has what they have in common.
 // The work itself is in pdf-work.js and image-work.js.
 //
@@ -19,7 +19,7 @@
 
   const TEXT = {
     en: {
-      appName: "PDF Toolbox",
+      appName: "PDF & Image Toolbox",
       navLabel: "Tools",
       mergeTab: "Merge",
       splitTab: "Split",
@@ -120,7 +120,7 @@
       install: "Install as an app",
     },
     ar: {
-      appName: "أدوات PDF",
+      appName: "أدوات PDF والصور",
       navLabel: "الأدوات",
       mergeTab: "دمج",
       splitTab: "تقسيم",
@@ -229,7 +229,7 @@
   // ---------------------------------------------------------------------------
 
   // All the sites on haythamkhalil.dev share one storage, hence the prefix.
-  const LANG_KEY = "pdf-toolbox-lang";
+  const LANG_KEY = "pdf-image-toolbox-lang";
   let lang = "en";
 
   // The saved choice wins, then the first browser language we have, then English.
@@ -342,6 +342,6 @@
   }
 
   // For the tools and tests.js. tests.html has no language switch, so nothing starts there.
-  window.PdfToolbox = { TEXT, TOOLS, LANG_KEY, pickLang, toolFromHash, say, onLang };
+  window.Toolbox = { TEXT, TOOLS, LANG_KEY, pickLang, toolFromHash, say, onLang };
   if (document.getElementById("lang-switch")) start();
 })();

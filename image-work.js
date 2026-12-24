@@ -1,4 +1,4 @@
-// PDF Toolbox: the work on images, and making a PDF of them. No interface code here.
+// PDF & Image Toolbox: the work on images, and making a PDF of them. No interface code here.
 //
 // 1. Opening  telling what kind of image a file is
 // 2. JPG      taking the picture out, without the data hidden around it

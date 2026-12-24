@@ -1,4 +1,4 @@
-// PDF Toolbox: the service worker. The browser runs it beside the page, and it keeps a copy of
+// PDF & Image Toolbox: the service worker. The browser runs it beside the page, and it keeps a copy of
 // the app, so that the app opens without internet. It never gets the user's files.
 //
 // 1. The copy    which files are in it, and its version
@@ -41,11 +41,13 @@ const FILES = [
 
 // The fingerprint of these files. It must change whenever one of them does, or people keep the
 // old version. tests.js checks it and says what to write here.
-const VERSION = "66537d541d17";
+const VERSION = "d82949060cd4";
 
 // All the sites on haythamkhalil.dev share one storage, hence the prefix.
-const PREFIX = "pdf-toolbox-";
+const PREFIX = "pdf-image-toolbox-";
 const CACHE = PREFIX + VERSION;
+// The app's name until December 2026. Its old copies go too.
+const OLD_PREFIX = "pdf-toolbox-";
 
 // Gives the fingerprint of files, given as their contents in the order of FILES.
 async function fingerprint(contents) {
@@ -102,7 +104,8 @@ self.addEventListener("activate", function (event) {
 // Only this project's old copies. The other sites keep theirs.
 async function removeOld() {
   for (const name of await caches.keys()) {
-    if (name.startsWith(PREFIX) && name !== CACHE) await caches.delete(name);
+    const own = name.startsWith(PREFIX) || name.startsWith(OLD_PREFIX);
+    if (own && name !== CACHE) await caches.delete(name);
   }
 }
 

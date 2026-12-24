@@ -1,8 +1,8 @@
 {
-  "name": "PDF Toolbox",
-  "name_localized": { "ar": { "value": "أدوات PDF", "dir": "rtl" } },
-  "short_name": "PDF Toolbox",
-  "short_name_localized": { "ar": { "value": "أدوات PDF", "dir": "rtl" } },
+  "name": "PDF & Image Toolbox",
+  "name_localized": { "ar": { "value": "أدوات PDF والصور", "dir": "rtl" } },
+  "short_name": "PDF & Images",
+  "short_name_localized": { "ar": { "value": "PDF والصور", "dir": "rtl" } },
   "description": "Merge and split PDFs, and turn images into a PDF. Your files stay on this device.",
   "description_localized": {
     "ar": { "value": "ادمج ملفات PDF وقسّمها، وحوّل الصور إلى PDF. تبقى ملفاتك على هذا الجهاز.", "dir": "rtl" }

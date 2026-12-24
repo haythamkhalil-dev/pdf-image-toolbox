@@ -1,4 +1,4 @@
-// PDF Toolbox: using the app without internet, and installing it. The browser's own part of this
+// PDF & Image Toolbox: using the app without internet, and installing it. The browser's own part of this
 // is in sw.js, which keeps a copy of the app.
 //
 // 1. New version  offering it, but never while the user has files open
@@ -11,7 +11,7 @@
   // tests.html has no footer, so nothing starts there.
   if (!document.getElementById("update")) return;
 
-  const App = window.PdfToolbox;
+  const App = window.Toolbox;
   const say = App.say;
   const { make } = App.shared;
   const find = function (id) { return document.getElementById(id); };

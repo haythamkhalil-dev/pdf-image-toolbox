@@ -1,4 +1,4 @@
-// PDF Toolbox: what the tools' screens have in common, so that they look and act the same.
+// PDF & Image Toolbox: what the tools' screens have in common, so that they look and act the same.
 //
 // 1. Strip     drawing pages as small sheets
 // 2. File      opening a file, asking for its password, and showing what to know about it
@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  const App = window.PdfToolbox;
+  const App = window.Toolbox;
   const say = App.say;
 
   // make("p", "note", "Hello") gives <p class="note">Hello</p>.
