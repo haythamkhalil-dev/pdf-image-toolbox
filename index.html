@@ -51,6 +51,12 @@
 
         <!-- merge.js and file-list.js fill these in. First the result, page by page, then the files. -->
         <div class="empty" id="merge-empty">
+          <!-- Pages of two files, on one line. -->
+          <svg class="sketch" viewBox="0 0 238 78" aria-hidden="true">
+            <rect class="solid" x="2" y="4" width="42" height="60" rx="2" /><rect class="solid" x="50" y="4" width="42" height="60" rx="2" /><rect class="solid" x="98" y="4" width="42" height="60" rx="2" />
+            <rect class="soft" x="146" y="4" width="42" height="60" rx="2" /><rect class="soft" x="194" y="4" width="42" height="60" rx="2" />
+            <rect class="ink" x="1" y="72" width="236" height="3" />
+          </svg>
           <p data-i18n="mergeEmpty">No files yet. Add two or more PDFs, then put them in order.</p>
           <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
         </div>
@@ -74,6 +80,12 @@
 
         <!-- split.js fills these in. First the result, page by page, then the file and the pages. -->
         <div class="empty" id="split-empty">
+          <!-- Some pages are taken out. -->
+          <svg class="sketch" viewBox="0 0 238 78" aria-hidden="true">
+            <rect class="open" x="2" y="4" width="42" height="60" rx="2" /><rect class="open" x="194" y="4" width="42" height="60" rx="2" />
+            <rect class="solid" x="50" y="4" width="42" height="60" rx="2" /><rect class="solid" x="98" y="4" width="42" height="60" rx="2" /><rect class="solid" x="146" y="4" width="42" height="60" rx="2" />
+            <rect class="ink" x="49" y="72" width="140" height="3" />
+          </svg>
           <p data-i18n="splitEmpty">No file yet. Choose a PDF, then type the pages to keep.</p>
           <p class="drop-hint" data-i18n="splitDrop">You can also drag and drop it here.</p>
         </div>
@@ -106,6 +118,12 @@
       <!-- pages.js fills these in. The pages are the result and also what the user works on, so the file's name
            comes before them, and the buttons stay in sight below them. -->
       <div class="empty" id="pages-empty">
+        <!-- One page is turned, and one is gone. -->
+        <svg class="sketch" viewBox="0 0 214 78" aria-hidden="true">
+          <rect class="solid" x="2" y="4" width="42" height="60" rx="2" /><rect class="solid" x="60" y="4" width="42" height="60" rx="2" transform="rotate(14 81 34)" /><rect class="solid" x="170" y="4" width="42" height="60" rx="2" />
+          <rect class="open" x="118" y="4" width="42" height="60" rx="2" />
+          <rect class="ink" x="1" y="72" width="44" height="3" /><rect class="ink" x="59" y="72" width="44" height="3" /><rect class="ink" x="169" y="72" width="44" height="3" />
+        </svg>
         <p data-i18n="pagesEmpty">No file yet. Choose a PDF to see its pages.</p>
         <p class="drop-hint" data-i18n="splitDrop">You can also drag and drop it here.</p>
       </div>
@@ -149,6 +167,14 @@
 
         <!-- images.js and file-list.js fill these in. First the result, page by page, then the images. -->
         <div class="empty" id="images-empty">
+          <!-- Every image is on a page. -->
+          <svg class="sketch" viewBox="0 0 186 78" aria-hidden="true">
+            <rect class="paper" x="2" y="4" width="42" height="60" rx="2" /><rect class="paper" x="50" y="4" width="86" height="60" rx="2" /><rect class="paper" x="142" y="4" width="42" height="60" rx="2" />
+            <path class="solid" d="M6 47L6 39.2L16.2 30.2L24.7 38.6L30.5 34.4L40 42L40 47z" /><circle class="solid" cx="31.2" cy="26.6" r="2.5" />
+            <path class="solid" d="M55 59L55 45L77.8 29L96.8 44L109.7 36.5L131 50L131 59z" /><circle class="solid" cx="111.2" cy="22.5" r="4.5" />
+            <path class="solid" d="M146 47L146 39.2L156.2 30.2L164.7 38.6L170.5 34.4L180 42L180 47z" /><circle class="solid" cx="171.2" cy="26.6" r="2.5" />
+            <rect class="ink" x="1" y="72" width="184" height="3" />
+          </svg>
           <p data-i18n="imagesEmpty">No images yet. Add JPG or PNG images, and each one becomes a page.</p>
           <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
         </div>
@@ -179,6 +205,13 @@
         <!-- resize.js and file-list.js fill these in. First the new images, then what they should be like, then
              each one before and after. -->
         <div class="empty" id="resize-empty">
+          <!-- A large image becomes a small one. -->
+          <svg class="sketch" viewBox="0 0 176 78" aria-hidden="true">
+            <rect class="open" x="2" y="4" width="96" height="60" rx="2" />
+            <rect class="paper" x="114" y="26" width="60" height="38" rx="2" />
+            <path class="solid" d="M118 60L118 51.6L133.6 42L146.6 51L155.4 46.5L170 54.6L170 60z" /><circle class="solid" cx="156.5" cy="38.1" r="2.7" />
+            <rect class="ink" x="1" y="72" width="98" height="3" /><rect class="ink" x="113" y="72" width="62" height="3" />
+          </svg>
           <p data-i18n="resizeEmpty">No images yet. Add one or more, and see how small they get.</p>
           <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
         </div>
@@ -252,6 +285,12 @@
         <!-- details.js fills these in. First what the new PDF says about itself, then what can be changed. -->
         <div class="stage body">
           <div class="empty" id="details-empty">
+            <!-- Some of what a file says about itself is gone. -->
+            <svg class="sketch" viewBox="0 0 234 78" aria-hidden="true">
+              <rect class="solid" x="2" y="4" width="42" height="60" rx="2" /><rect class="solid" x="50" y="4" width="42" height="60" rx="2" />
+              <rect class="ink" x="1" y="72" width="92" height="3" />
+              <rect class="solid" x="112" y="6" width="120" height="8" rx="2" /><rect class="open" x="112" y="22" width="84" height="8" rx="2" /><rect class="open" x="112" y="38" width="104" height="8" rx="2" /><rect class="solid" x="112" y="54" width="60" height="8" rx="2" />
+            </svg>
             <p data-i18n="detailsEmpty">No files yet. Choose a PDF, or one or more JPG or PNG photos.</p>
             <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
           </div>
@@ -285,6 +324,12 @@
         <!-- photos.js and file-list.js fill these in. First the new photos, then what the old ones say. -->
         <div class="stage body">
           <div class="empty" id="photos-empty">
+            <!-- Some of what a file says about itself is gone. -->
+            <svg class="sketch" viewBox="0 0 234 78" aria-hidden="true">
+              <rect class="solid" x="2" y="4" width="42" height="60" rx="2" /><rect class="solid" x="50" y="4" width="42" height="60" rx="2" />
+              <rect class="ink" x="1" y="72" width="92" height="3" />
+              <rect class="solid" x="112" y="6" width="120" height="8" rx="2" /><rect class="open" x="112" y="22" width="84" height="8" rx="2" /><rect class="open" x="112" y="38" width="104" height="8" rx="2" /><rect class="solid" x="112" y="54" width="60" height="8" rx="2" />
+            </svg>
             <p data-i18n="detailsEmpty">No files yet. Choose a PDF, or one or more JPG or PNG photos.</p>
             <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
           </div>

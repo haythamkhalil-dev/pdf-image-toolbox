@@ -195,6 +195,34 @@
       equal([await ends("merge"), await ends("details")], [[false, true], [true, false]]);
     } finally { closeApp(app); }
   });
+  test("on the first screens, the button is in the drop area, and the text doesn't touch it", async function () {
+    const app = await openApp("");
+    const wrong = [];
+    try {
+      await app.document.fonts.ready;
+      for (const width of [322, 900]) {
+        app.frameElement.style.cssText = "max-width: none; width: " + width + "px";
+        for (const _ of [1, 2]) {
+          for (const tool of App.TOOLS) {
+            app.location.hash = tool;
+            const section = app.document.querySelector('[data-tool="' + tool + '"]');
+            await until(tool, function () { return !section.hidden; });
+            const box = function (el) { return el.getBoundingClientRect(); };
+            const shown = function (selector) { return Array.from(section.querySelectorAll(selector)).filter(function (el) { return el.getClientRects().length; }); };
+            const area = box(shown(".empty")[0]), button = box(shown(".actions .button")[0]);
+            const inside = button.left > area.left && button.right < area.right && button.top > area.top && button.bottom < area.bottom;
+            const clear = shown(".empty > *").every(function (el) {
+              const { left, right, bottom } = box(el);
+              return bottom < button.top || right < button.left || left > button.right;
+            });
+            if (!inside || !clear) wrong.push([width, app.document.documentElement.lang, tool, inside, clear].join(" "));
+          }
+          app.document.getElementById("lang-switch").click();
+        }
+      }
+      equal(wrong, []);
+    } finally { closeApp(app); }
+  });
   test("the security rule blocks a request to another site", async function () {
     const app = await openApp("");
     try {

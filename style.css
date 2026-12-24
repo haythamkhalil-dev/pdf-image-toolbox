@@ -101,6 +101,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* The parts of the drawings: pages, and the line under them. */
 .solid { fill: var(--accent); }
 .ink { fill: var(--text); }
+:is(.soft, .open, .paper):is(rect) { fill: var(--stage); stroke: var(--accent); stroke-width: 2; }
+.open:is(rect) { fill: none; stroke-dasharray: 5 4; }
+.paper:is(rect) { fill: #ffffff; }
 
 :focus-visible {
   outline: 3px solid var(--accent);
@@ -212,15 +215,42 @@ h1 {
 h1:lang(ar) { letter-spacing: 0; line-height: 1.4; }
 .lead { max-width: 75ch; margin: 8px 0 0; color: var(--muted); font-size: 1.0625rem; text-wrap: pretty; }
 
+/* The first screen of a tool: a drawing of what it does, how to start, and room for the button. */
 .empty {
-  margin: 24px 0 0;
-  padding: 28px 20px;
-  border: 2px dashed var(--edge);
-  border-radius: var(--radius);
+  --inside: 24px; /* between the border and what is in it */
+  display: grid;
+  gap: 4px 40px;
+  margin-block-start: 24px;
+  padding: var(--inside);
+  background: var(--surface);
+  border: 2px dashed var(--accent);
+  border-radius: calc(var(--radius) + 6px);
   color: var(--muted);
+  font-size: 1.0625rem;
+  cursor: pointer;
 }
-.empty { cursor: pointer; }
 .empty p { margin: 0; }
+.sketch { display: block; height: 78px; max-width: 100%; margin-block-end: 16px; }
+[dir="rtl"] .sketch { transform: scaleX(-1); } /* the first page is where the reading starts */
+@media (hover: hover) { .empty:hover { background: var(--tint); } }
+
+/* The button is in the drop area, although it's after it in the page: later, the files come between them.
+   Problems then come after the button. Older browsers show the button below the area. */
+@supports selector(:has(a)) {
+  :is(section, #details-part, #photos-part):has(> .stage > .empty:not([hidden])), .empty:not([hidden]) ~ .bar { display: flex; flex-direction: column; }
+  .stage:has(> .empty:not([hidden])) { margin-block-end: 0; }
+  .empty:not([hidden]) { padding-block-end: calc(var(--inside) + 52px + 22px); }
+  .empty:not([hidden]) ~ .bar .actions, .stage:has(> .empty:not([hidden])) ~ .actions {
+    --below: 0px; /* from the drop area to the end of what the button is in front of */
+    position: relative;
+    margin-block: calc(-52px - 26px - var(--below)) calc(26px + var(--below));
+    margin-inline: 26px;
+    pointer-events: none; /* beside the button, a click is on the drop area */
+  }
+  .stage:has(> .empty:not([hidden])) ~ .actions { --below: var(--stage-end); }
+  .actions > * { pointer-events: auto; }
+  .stage:has(> .empty:not([hidden])) ~ :is(.problems, .status), .empty:not([hidden]) ~ .bar :is(.problems, .status) { order: 1; }
+}
 /* Touch screens have nothing to drop. */
 @media (hover: none) { .drop-hint { display: none; } }
 
@@ -630,7 +660,8 @@ a { color: var(--accent); text-underline-offset: 4px; }
 .status:empty { display: none; }
 
 /* A file is held over the page. */
-.dropping { outline: 3px dashed var(--accent); outline-offset: 12px; border-radius: var(--radius); }
+.dropping .stage, .stage.dropping { box-shadow: inset 0 0 0 3px var(--accent); }
+.dropping .empty { background: var(--tint); border-style: solid; }
 
 footer {
   display: flex;
@@ -653,6 +684,10 @@ footer p { margin: 8px 0; }
   h1 { font-size: 2.75rem; }
   .lead { font-size: 1.125rem; }
   .strip { --sheet: 50px; margin-block-start: 32px; }
+  .empty { --inside: 40px; grid-template-columns: minmax(0, 1fr) auto; align-content: start; margin-block-start: 28px; }
+  .empty p { grid-column: 1; }
+  .sketch { grid-area: 1 / 2 / span 3; height: 98px; margin-block: 16px -60px; }
+  .empty:not([hidden]) ~ .bar .actions, .stage:has(> .empty:not([hidden])) ~ .actions { margin-block: calc(-52px - 42px - var(--below)) calc(42px + var(--below)); margin-inline: 42px; }
   .strip.pictures { --sheet: 128px; }
   .grid { --cell: 150px; --space: 10px; }
   .grid.wide { --cell: 190px; }
