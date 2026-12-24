@@ -156,6 +156,8 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - **The new look** (2026-12-24, on the laptop): all 162 tests pass in both browsers, and it works in both when opened from the folder. In
   Brave only: keyboard only, dragging with mouse and touch, dropping files, 320 px and 200% zoom, light and dark, both languages, and the
   update from version 1.2, which then works offline. Also looked at: locked files, a wrong password, 13 files, mistakes in the fields.
+- The live site with the new look (2026-12-24): its files match the repo, and all 162 tests pass there in both browsers. In Brave, merging
+  also works there without internet, and it contacts no other site.
 - Not tested: the new look on a phone and with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
