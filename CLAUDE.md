@@ -5,11 +5,12 @@ Guidance for working in this repo, and the plan for it. Read this first.
 ## Status
 
 **2026-12-24: version 1.0** is on the live site: Merge, Split and Images to PDF, in English and Arabic, also offline, with
-the reviewed Arabic, the new name and the new icon. The maintainer tested it on the phone: all fine. The tag `v1.0.0`
-belongs on the commit "docs: version 1.0" (`2f250ce`). The maintainer makes it on GitHub.
+the reviewed Arabic, the new name and the new icon. The maintainer tested it on the phone: all fine. The maintainer
+made the tag `v1.0.0` on GitHub. It's on the commit "docs: version 1.0" (`2f250ce`).
 
 **The same day, after version 1.0:** the leftovers in Merge and Split are fixed, and **File details for PDFs** is built
-(step 10). The maintainer still has to test it on the phone and review its Arabic texts.
+(step 10). The maintainer tested it on the phone and reviewed its Arabic texts: all fine, with one text changed. It will be
+part of version 1.1.
 
 The app was called PDF Toolbox until that day. It's now **PDF & Image Toolbox**, because the tools planned for
 `image-toolkit` are built here instead. That project had no tools yet, so there was nothing to move. The repo was renamed
@@ -88,12 +89,13 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   2 and 11 seconds, with the page frozen for up to 0.8 seconds.
 - The live site with File details (2026-12-24): its files match the repo, and all tests pass there in both browsers.
 - Moving Split's screen to `one-file.js` changed nothing: screenshots of Merge, Split and Images to PDF are identical.
+- **File details on the maintainer's Android phone** (2026-12-24), from the live site: all fine. Merge and Split, whose code
+  changed too, were part of the same round.
 - Not tested: iPhone and Safari, screen readers, keyboard use in Firefox, much
-  larger files on a phone, File details on a phone.
+  larger files on a phone.
 
-**Next step:** what the maintainer finds on the phone and in the Arabic texts of File details. Then "File details" for
-photos (step 11 below). Nothing of that is built yet, but `readHidden()` in `image-work.js` reads the place, time, camera
-and name already.
+**Next step:** "File details" for photos (step 11 below). Nothing of that is built yet, but `readHidden()` in
+`image-work.js` reads the place, time, camera and name already.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -157,7 +159,7 @@ watermark.
 7. **Arabic wording review**: done.
 8. **New name**: done.
 9. **Release 1.0**: done (for the tag, see Status).
-10. **File details for PDFs**: done, except for the phone test and the review of its Arabic.
+10. **File details for PDFs**: done.
 11. **File details for photos**, on the same screen.
 12. **Resize images.** With five tools, check that the links at the top still work well on phones.
 13. **Release 1.1**, with a short review of the new Arabic texts.
@@ -244,7 +246,7 @@ watermark.
 
 **Decided:**
 
-- Metadata of PDFs and hidden data of photos are one tool, "File details" (in Arabic "تفاصيل الملف", to be reviewed),
+- Metadata of PDFs and hidden data of photos are one tool, "File details" (in Arabic "تفاصيل الملف"),
   and PDFs come first (2026-12-24). It's the same question for both, and it saves a link at the top.
 - The image tools are part of this app, on two screens instead of four (2026-12-24). They share the file list and the
   code that reads images, and smaller images make smaller PDFs.
