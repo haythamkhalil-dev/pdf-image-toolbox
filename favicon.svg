@@ -1,10 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- The page strip: three pages joined by one line. -->
+  <!-- A page and a picture, joined by the line of the page strip. -->
   <style>
     .page { fill: #6a35c9; }
     .line { fill: #141414; }
     @media (prefers-color-scheme: dark) { .page { fill: #ae91e8; } .line { fill: #f2f2f2; } }
   </style>
-  <path class="page" d="M2 6h8v14H2zM12 6h8v14h-8zM22 6h8v14h-8z" />
+  <path class="page" fill-rule="evenodd" d="M2 4h10v16H2zM14 4h16v16H14zM16 6v9l4-4 3 3 2-2 3 3V6z" />
+  <circle class="line" cx="25" cy="8.6" r="1.6" />
   <path class="line" d="M2 23h28v3H2z" />
 </svg>
