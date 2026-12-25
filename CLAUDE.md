@@ -226,6 +226,9 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - The new reader of drawing instructions, which Compress PDF uses too, gives the same as the library's for 200 PDFs, up to 40 pages
   each. On two others, the library's never ended.
 - The shared code changed: screenshots of Merge, Split, Images to PDF, Pages, Resize images and File details are identical.
+- The live site with Page numbers (2026-12-25): its files match the repo, and all 221 tests pass there in both browsers. In Brave, the
+  tool also works there without internet, and it contacts no other site. The buttons work after about 1 second on a first visit. Before
+  the scripts loaded side by side, two such visits took 16 and 26 seconds on the same slow connection.
 - Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
