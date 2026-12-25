@@ -4,6 +4,9 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
+**2026-12-25, night: the first visit is ready sooner.** The buttons worked only after all 22 script files had loaded one after
+another, in Chromium browsers. Now they load side by side (`defer` in `index.html`). It will be part of version 1.5.
+
 **2026-12-25, evening: version 1.4** is on the live site, with an eighth tool: **Compress PDF**. It makes a PDF smaller in three
 qualities, with the real size of each, and shows a piece of a page before and after. The maintainer tested it on the phone and reviewed
 its Arabic: all fine, no text changed. The tag is `v1.4.0`, on the commit "docs: version 1.4". Also new: PDFs with very many objects are
@@ -204,6 +207,9 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   tool also works there without internet, and it contacts no other site.
 - **Compress PDF on the maintainer's Android phone** (2026-12-25), from the live site: everything works. A PDF with a password wasn't tried
   there, only on the laptop.
+- **Loading side by side** (2026-12-25, on the laptop): all 200 tests pass in both browsers, it works in both when opened from the folder,
+  and the update from version 1.4 was taken and works offline (Brave). On a slow line (120 KB/s, made by a slow local server), the buttons
+  work after 1.6 seconds in Brave instead of 5.2. The page itself appears after 1.3 instead of 0.5. Firefox was at 1.6 all along.
 - Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
@@ -500,6 +506,15 @@ saves the upload, which matters on a slow connection.
 - Images to PDF makes A4 pages by default, with Letter and "same shape as the image" as options. Wide images get a
   wide page. Small images aren't blown up. "Same shape" is about as wide as A4, so long screenshots stay readable.
 
+- **No TypeScript and no Vite** (2026-12-25). The maintainer asked, because the code is written by Claude, so extra work is no reason
+  against it. It was tried on a copy, and the rules below stay, because the app would gain almost nothing:
+  - Mistakes: the TypeScript checker had 170 complaints about the code, and none was a real mistake. The tests do this job.
+  - Speed: all scripts in one file were ready after 1.8 seconds on a slow line, and `defer` alone gives 1.6.
+  - It would cost: opening `index.html` from the folder (Chromium blocks the module files that Vite makes), about 17 outside packages in
+    an app for contracts and IDs, a build on GitHub for every push, and the workers of Compress PDF, which are made from the text of
+    functions and break without an error when a build renames them.
+  - Think again when other developers join, or when a tool needs a library that only works with a build step.
+
 ## Rules
 
 These hold for every feature, and win over any other advice, including the rest of this file.
@@ -629,6 +644,9 @@ icons/                # the icons for installing, made from icon.svg
 - 2-space indentation. Clear, readable code over clever code.
 - Pin each library to an exact version, and record it in `lib/README.md`. Don't edit library files.
 - One commit per small, tested step, with a short message such as `feat: add the language switch`.
+
+**Scripts in `index.html` need `defer`.** Because the security policy is in the page, Chromium doesn't look ahead for files, and loads
+plain scripts one after another. A test checks it. The other tools of the family started from the same page, so check it there too.
 
 **The security policy** in `index.html` makes the browser block all outside requests. It is strict, so
 some features need one more source. Add only what is needed: `img-src blob:` to preview a user's
