@@ -1492,6 +1492,270 @@
     equal(codes, ["tooLarge", "tooLarge", "tooLarge"]);
   });
 
+  group("Making a PDF smaller");
+
+  const Compress = window.CompressWork;
+
+  // The pixels of a photo: the four quarters of quarters(), with noise like that of a camera. "parts" is 1 for gray.
+  function photoPixels(width, height, parts = 3) {
+    const colors = Object.values(QUARTERS), pixels = new Uint8Array(width * height * parts);
+    let noise = 1;
+    for (let y = 0, at = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        noise = noise * 16807 % 2147483647;
+        const color = colors[(x < width / 2 ? 0 : 1) + (y < height / 2 ? 0 : 2)];
+        for (let p = 0; p < parts; p++) pixels[at++] = color[p] + noise % 17 - 12;
+      }
+    }
+    return pixels;
+  }
+  async function photoJpg(width, height, quality = 0.95) {
+    const pixels = photoPixels(width, height), image = new ImageData(width, height);
+    for (let i = 0; i < width * height; i++) image.data.set([...pixels.subarray(i * 3, i * 3 + 3), 255], i * 4);
+    const canvas = Object.assign(document.createElement("canvas"), { width, height });
+    canvas.getContext("2d").putImageData(image, 0, 0);
+    const blob = await new Promise(function (done) { canvas.toBlob(done, "image/jpeg", quality); });
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  // Makes a PDF with images: { data, w, h, dict, mask: { data, dict } } by name. "pages" has the size and the instructions of each page.
+  function pdfWith(images, pages, change) {
+    return makePdf(pages.map(function ([size]) { return size; }), async function (doc, Lib) {
+      const { context } = doc, all = {};
+      const add = function ({ data, w, h, dict, mask }) {
+        const base = { Type: "XObject", Subtype: "Image", Width: w, Height: h, BitsPerComponent: 8, ColorSpace: "DeviceRGB" };
+        return context.register(context.stream(data, { ...base, ...dict, ...(mask ? { SMask: add({ w, h, ...mask, dict: { ColorSpace: "DeviceGray", ...mask.dict } }) } : {}) }));
+      };
+      for (const key in images) all[key] = add(images[key]);
+      doc.getPages().forEach(function (page, i) {
+        page.node.set(Lib.PDFName.of("Resources"), context.obj({ XObject: all }));
+        page.node.set(Lib.PDFName.of("Contents"), context.register(context.stream(pages[i][1])));
+      });
+      if (change) await change(doc, Lib, all);
+    });
+  }
+  // Makes all three PDFs and opens them. "images" has the images of each, as { shape, bytes, dict, get }, in the order of the names.
+  async function compress(file, password) {
+    let look = null;
+    const result = await Compress.compressPdf(file.slice().buffer, password, async function () {}, function (one) { look = one; });
+    const docs = [];
+    for (const pdf of result.pdfs) docs.push((await Work.openPdf(await pdf.arrayBuffer())).doc);
+    const images = docs.map(function (doc) {
+      const name = window.PDFLib.PDFName.of, list = doc.getPage(0).node.Resources()?.lookup(name("XObject"));
+      return (list ? list.entries() : []).map(function ([key]) {
+        const { dict } = list.lookup(key), get = function (key) { return String(dict.lookup(name(key))).replace(/\s+/g, " "); };
+        return { dict, get, bytes: list.lookup(key).getContents(), shape: get("Width") + "x" + get("Height") };
+      });
+    });
+    return { ...result, docs, images, look };
+  }
+  const FULL = [[600, 600], "q 600 0 0 600 0 0 cm /A Do Q"]; // a page of 600 by 600 points with one image on all of it
+  function shapes3(result) { return result.images.map(function ([image]) { return image.shape; }); }
+
+  test("a scan gets fewer pixels at each level, and shows the same", async function () {
+    const jpg = await photoJpg(2000, 2000);
+    const file = await pdfWith({ A: { data: jpg, w: 2000, h: 2000, dict: { Filter: "DCTDecode" } } }, [FULL]);
+    const result = await compress(file);
+    equal([shapes3(result), result.changed, result.failed], [["1667x1667", "1250x1250", "833x833"], [1, 1, 1], 0]);
+    const sizes = result.pdfs.map(function (pdf) { return pdf.size; });
+    equal([sizes[0] < file.length / 2, sizes[1] < sizes[0], sizes[2] < sizes[1]], [true, true, true]);
+    for (const [image] of result.images) equal([await look(new Blob([image.bytes])), image.get("ColorSpace"), image.get("Filter")], ["RGBW", "/DeviceRGB", "/DCTDecode"]);
+    for (const pdf of result.pdfs) await Compress.checkPdf(pdf, 1);
+    equal(await codeOf(Compress.checkPdf(result.pdfs[0], 2)), "damaged");
+  });
+  test("a gray scan stays gray, and colors keep their meaning", async function () {
+    const [w, h] = [1500, 1500], gray = await packed(photoPixels(w, h, 1), CompressionStream), jpg = await photoJpg(w, h);
+    const profile = new Uint8Array(200);
+    profile.set(codes("GRAY"), 16);
+    const file = await pdfWith({
+      A: { data: gray, w, h, dict: { ColorSpace: "DeviceGray", Filter: "FlateDecode" } },
+      B: { data: jpg, w, h, dict: { Filter: "DCTDecode", Decode: [1, 0, 1, 0, 1, 0] } },
+      C: { data: gray, w, h, dict: { ColorSpace: "DeviceGray", Filter: "FlateDecode", Interpolate: true } },
+    }, [[[600, 600], "q 300 0 0 300 0 0 cm /A Do /B Do /C Do Q"]], function (doc, Lib, all) {
+      const list = doc.context.obj(["ICCBased", doc.context.register(doc.context.stream(profile, { N: 1 }))]);
+      doc.context.lookup(all.C).dict.set(Lib.PDFName.of("ColorSpace"), list);
+    });
+    const [a, b, c] = (await compress(file)).images[1];
+    equal([a, b, c].map(function (image) { return image.shape; }), ["625x625", "625x625", "625x625"]);
+    // A JPG says in its frame how many colors it has: 1 for gray.
+    const colorsIn = function ({ bytes }) { return bytes[bytes.findIndex(function (byte, i) { return byte === 0xff && bytes[i + 1] === 0xc0; }) + 9]; };
+    equal([a, b, c].map(colorsIn), [1, 3, 1]);
+    equal([a.get("ColorSpace"), b.get("Decode"), c.get("ColorSpace").startsWith("[ /ICCBased")], ["/DeviceGray", "[ 1 0 1 0 1 0 ]", true]);
+  });
+  test("a gray JPG has the right pixels, in all sizes and qualities", async function () {
+    const { makeGrayJpg } = window.ShrinkWork.shrinkWork(window);
+    // How far the pixels of a JPG are from the ones it was made of, on average.
+    const apartFrom = async function (blob, pixels, w, h) {
+      const picture = await createImageBitmap(blob), canvas = Object.assign(document.createElement("canvas"), { width: w, height: h }), pen = canvas.getContext("2d");
+      pen.drawImage(picture, 0, 0);
+      const { data } = pen.getImageData(0, 0, w, h);
+      equal([picture.width, picture.height, Math.abs(data[0] - data[2]) < 4], [w, h, true]);
+      return pixels.reduce(function (sum, value, i) { return sum + Math.abs(value - data[i * 4 + 1]); }, 0) / pixels.length;
+    };
+    for (const [w, h] of [[1, 1], [8, 8], [17, 3], [200, 131]]) {
+      // Soft on the left, and with hard edges like those of text on the right.
+      const pixels = new Uint8Array(w * h).map(function (_, i) {
+        const x = i % w, y = Math.floor(i / w);
+        return x < w / 2 ? 128 + 100 * Math.sin(x / 9) * Math.cos(y / 7) : (x * 7 + y * 3) % 11 < 4 ? 20 : 235;
+      });
+      const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h }), image = new ImageData(w, h);
+      pixels.forEach(function (value, i) { image.data.set([value, value, value, 255], i * 4); });
+      canvas.getContext("2d").putImageData(image, 0, 0);
+      for (const quality of [0.3, 0.7, 0.95]) {
+        const own = await apartFrom(new Blob([makeGrayJpg(pixels, w, h, quality)]), pixels, w, h);
+        const usual = await apartFrom(await new Promise(function (done) { canvas.toBlob(done, "image/jpeg", quality); }), pixels, w, h);
+        equal([w, quality, own < usual * 1.1 + 1.5], [w, quality, true]);
+      }
+    }
+  });
+  test("a logo keeps its see-through parts, without a dark edge", async function () {
+    // A white circle on black, where only the circle can be seen.
+    const [w, h] = [1200, 1200], inside = function (i) { return Math.hypot(i % w - 600, Math.floor(i / w) - 600) < 400; };
+    const noise = photoPixels(w, h, 1), data = new Uint8Array(w * h * 3).map(function (_, i) { return inside(Math.floor(i / 3)) ? 240 + noise[i % noise.length] % 15 : 0; });
+    const cover = new Uint8Array(w * h).map(function (_, i) { return inside(i) ? 255 : 0; });
+    const full = new Uint8Array(w * h).fill(255);
+    const file = await pdfWith({ A: { data, w, h, mask: { data: cover } }, B: { data: photoPixels(w, h), w, h, mask: { data: full } } }, [[[600, 600], "q 300 0 0 300 0 0 cm /A Do /B Do Q"]]);
+    const [a, b] = (await compress(file)).images[1];
+    const mask = a.dict.lookup(window.PDFLib.PDFName.of("SMask"));
+    equal([a.shape, b.shape, b.get("SMask"), String(mask.dict.get(window.PDFLib.PDFName.of("Width")))], ["625x625", "625x625", "undefined", "625"]);
+    const picture = await createImageBitmap(new Blob([a.bytes]));
+    const canvas = Object.assign(document.createElement("canvas"), { width: 625, height: 625 }), pen = canvas.getContext("2d");
+    pen.drawImage(picture, 0, 0);
+    const row = pen.getImageData(0, 312, 625, 1).data, seen = window.PDFLib.decodePDFRawStream(mask).decode().subarray(312 * 625, 313 * 625);
+    let darkest = 255;
+    seen.forEach(function (value, x) { if (value > 40) darkest = Math.min(darkest, row[x * 4]); });
+    equal([darkest > 200, seen[0], seen[312]], [true, 0, 255]);
+  });
+  test("images that can't get smaller stay as they are, byte for byte", async function () {
+    const [w, h] = [1000, 1000], noise = photoPixels(w, h), many = photoPixels(w * 2, h * 2, 1);
+    const kept = {
+      A: { data: many.slice(0, w * h / 8), w, h, dict: { BitsPerComponent: 1, ColorSpace: "DeviceGray" } },
+      B: { data: many, w, h, dict: { ColorSpace: "DeviceCMYK" } },
+      C: { data: noise, w, h, dict: { Mask: [0, 9, 0, 9, 0, 9] } },
+      D: { data: many.slice(0, 9000), w, h, dict: { Filter: "JPXDecode" } },
+      E: { data: noise, w, h }, // it's never drawn, so nobody knows how large it is
+      F: { data: await photoJpg(300, 300, 0.7), w: 300, h: 300, dict: { Filter: "DCTDecode" } }, // has few pixels already
+    };
+    const file = await pdfWith(kept, [[[600, 600], "q 200 0 0 200 0 0 cm /A Do /B Do /C Do /D Do Q q 600 0 0 600 0 0 cm /F Do Q"]]);
+    const { images, changed, parts } = await compress(file), Lib = window.PDFLib;
+    equal(changed.slice(0, 1), [0]);
+    const contents = function ({ dict, bytes }) { return dict.lookup(Lib.PDFName.of("Filter")) === Lib.PDFName.of("FlateDecode") ? Lib.decodePDFRawStream(Lib.PDFRawStream.of(dict, bytes)).decode() : bytes; };
+    Object.values(kept).forEach(function ({ data }, i) { equal(contents(images[0][i]).every(function (value, at) { return value === data[at]; }), true); });
+    equal([parts.small > 0, parts.other > parts.small, parts.images > parts.other], [true, true, true]);
+  });
+  test("an image is as sharp as its largest place needs, also inside other drawings", async function () {
+    const image = { data: await photoJpg(2000, 2000), w: 2000, h: 2000, dict: { Filter: "DCTDecode" } };
+    const twice = await pdfWith({ A: image }, [[[600, 600], "q 30 0 0 30 0 0 cm /A Do Q"], [[600, 600], "q 300 0 0 300 50 50 cm /A Do Q"]]);
+    equal(shapes3(await compress(twice))[1], "625x625");
+    const inside = await pdfWith({ A: image }, [[[600, 600], "q 2 0 0 2 0 0 cm /Box Do Q"]], function (doc, Lib, all) {
+      const box = doc.context.stream("q 100 0 0 100 0 0 cm /A Do Q", { Type: "XObject", Subtype: "Form", BBox: [0, 0, 100, 100], Matrix: [1.5, 0, 0, 1.5, 0, 0], Resources: { XObject: { A: all.A } } });
+      doc.getPage(0).node.Resources().lookup(Lib.PDFName.of("XObject")).set(Lib.PDFName.of("Box"), doc.context.register(box));
+    });
+    equal(shapes3(await compress(inside))[1], "625x625");
+    // A phone app makes a page of 2000 points for a photo of 2000 pixels. That counts as a sheet of A4.
+    equal(shapes3(await compress(await pdfWith({ A: image }, [[[2000, 2000], "q 2000 0 0 2000 0 0 cm /A Do Q"]])))[1], "1241x1241");
+    // In a pattern, the size isn't known.
+    const pattern = await pdfWith({ A: image }, [[[600, 600], "q 30 0 0 30 0 0 cm /A Do Q"]], function (doc, Lib, all) {
+      const tile = doc.context.stream("q 500 0 0 500 0 0 cm /A Do Q", { PatternType: 1, PaintType: 1, TilingType: 1, BBox: [0, 0, 500, 500], XStep: 500, YStep: 500, Resources: { XObject: { A: all.A } } });
+      doc.getPage(0).node.Resources().set(Lib.PDFName.of("Pattern"), doc.context.obj({ P: doc.context.register(tile) }));
+    });
+    equal(shapes3(await compress(pattern)), ["2000x2000", "2000x2000", "2000x2000"]);
+  });
+  test("numbers of all kinds are read right: palettes, few and many bits, and rows with differences", async function () {
+    const { readPixels } = window.ShrinkWork.shrinkWork(window), base = { width: 4, height: 2, bits: 8, samples: 1, predictor: 1, parts: 1 };
+    const read = function (bytes, layout) { return Array.from(readPixels(new Uint8Array(bytes), { ...base, ...layout })); };
+    equal(read([0x1b, 0xe4], { bits: 2 }), [0, 85, 170, 255, 255, 170, 85, 0]);
+    equal(read([0x01, 0xf0, 0x23, 0x45], { bits: 4, palette: new Uint8Array(48).map(function (_, i) { return i; }), parts: 3, height: 1 }).slice(0, 9), [0, 1, 2, 3, 4, 5, 45, 46, 47]);
+    equal(read([1, 9, 2, 9, 3, 9, 4, 9], { bits: 16, height: 1 }), [1, 2, 3, 4]);
+    equal(read([1, 1, 1, 1, 5, 5, 5, 5], { predictor: 2 }), [1, 2, 3, 4, 5, 10, 15, 20]);
+    equal(read([2, 1, 2, 3, 4, 2, 1, 1, 1, 1], { predictor: 15 }), [1, 2, 3, 4, 2, 3, 4, 5]);
+    equal(read([0, 255, 1, 2, 3, 4, 5, 6], { inverted: true }), [255, 0, 254, 253, 252, 251, 250, 249]);
+    equal(await codeOf(new Promise(function () { read([1, 2, 3], {}); })), "other");
+  });
+  test("a page is shown before and after the way it's turned", async function () {
+    const image = { data: await photoJpg(1600, 1600), w: 1600, h: 1600, dict: { Filter: "DCTDecode" } }, seen = [];
+    // Two inches of the page are shown, so on such a small one the whole image is.
+    for (const [draw, turn] of [["144 0 0 144 0 0", 0], ["-144 0 0 -144 144 144", 0], ["-144 0 0 144 144 0", 0], ["0 -144 144 0 0 144", 0], ["144 0 0 144 0 0", 90], ["144 0 0 144 0 0", 270], ["100 50 -50 100 60 0", 0]]) {
+      const file = await pdfWith({ A: image }, [[[144, 57], "q " + draw + " cm /A Do Q"]], function (doc, Lib) { doc.getPage(0).setRotation(Lib.degrees(turn)); });
+      const { look: one } = await compress(file);
+      if (!one) { seen.push("none"); continue; }
+      const pen = one.before.getContext("2d"), { width, height } = one.before;
+      const { data } = pen.getImageData(0, 0, width, height), at = function (x) { return data.slice((Math.floor(height / 2) * width + x) * 4, (Math.floor(height / 2) * width + x) * 4 + 3); };
+      const near = function (color) { return Object.keys(QUARTERS).find(function (key) { return QUARTERS[key].every(function (value, c) { return Math.abs(value - color[c]) < 25; }); }); };
+      seen.push(near(at(20)) + near(at(width - 20)) + one.page + one.after.length);
+    }
+    // The left and right half of the piece. It can be from the upper or the lower half of the image.
+    equal(seen.map(function (text) { return { RG: "up", BW: "up", WB: "half", GR: "mirrored", BR: "right", WG: "right", GW: "left", RB: "left" }[text.slice(0, 2)] || text; }),
+      ["up", "half", seen[2].startsWith("GR") ? "mirrored" : "half", "right", "right", "left", "none"]);
+  });
+  test("what is packed badly gets smaller without any loss, and things that are there twice are kept once", async function () {
+    const font = new Uint8Array(40000).map(function (_, i) { return i * i % 50; });
+    const file = await makePdf([[100, 100], [100, 100]], function (doc, Lib) {
+      const { context } = doc, name = Lib.PDFName.of;
+      doc.getPages().forEach(function (page, i) {
+        const own = context.register(context.obj({ Type: "FontDescriptor", FontName: "Own" + i, FontFile2: context.register(context.stream(font, { Length1: font.length })) }));
+        page.node.set(name("Resources"), context.obj({ Font: { F: { Type: "Font", Subtype: "TrueType", FontDescriptor: own } } }));
+        page.node.set(name("Contents"), context.register(context.stream("BT /F 9 Tf (page " + i + ") Tj ET")));
+        page.node.set(name("Thumb"), context.register(context.stream("SecretThumb" + i)));
+      });
+    });
+    const { docs, pdfs, changed } = await compress(file), Lib = window.PDFLib;
+    equal([pdfs[0].size < file.length / 5, pdfs[2] === pdfs[0], changed], [true, true, [0, 0, 0]]); // all levels are the same PDF
+    const fonts = docs[0].getPages().map(function (page) {
+      const get = function (dict, ...keys) { return keys.reduce(function (thing, key) { return thing.lookup(Lib.PDFName.of(key)); }, dict); };
+      return get(page.node.Resources(), "Font", "F", "FontDescriptor", "FontFile2");
+    });
+    const bytes = Lib.decodePDFRawStream(fonts[0]).decode();
+    equal([fonts[0] === fonts[1], bytes.length, bytes.every(function (value, i) { return value === font[i]; })], [true, font.length, true]);
+    equal([/page 0/, /page 1/, /SecretThumb/].map(function (text) { return text.test(everythingIn(docs[0])); }), [true, true, false]);
+  });
+  test("details, tags, bookmarks, form fields, layers and attached files stay, and what programs left is gone", async function () {
+    const { docs: [doc], marks } = await compress(await makeDetailed());
+    const now = Details.readDetails(doc), name = window.PDFLib.PDFName.of;
+    equal([now.fields.title.value, now.fields.author.value, now.fields.creator.value, now.fields.keywords.value], ["SecretTitle", "SecretAuthor", "SecretWriter", "one; two"]);
+    equal([now.xmp, marks, now.programs, now.photos, now.comments, now.files.length], [null, ["archive"], null, [], ["SecretSara", "SecretOmar"], 2]);
+    equal(["StructTreeRoot", "PageLabels", "Names"].map(function (key) { return doc.catalog.has(name(key)); }), [true, true, true]);
+    equal(/SecretOldVersion|SecretDrawing/.test(everythingIn(doc)), false);
+
+    const form = (await compress(new Uint8Array(await sample("form.pdf")))).docs[0];
+    equal(form.getForm().getFields().length, (await Work.openPdf(await sample("form.pdf"))).doc.getForm().getFields().length);
+    const signed = (await compress(new Uint8Array(await sample("signed.pdf")))).pdfs[0];
+    equal((await Work.openPdf(await signed.arrayBuffer())).notes, []);
+    const locked = new Uint8Array(await sample("locked.pdf"));
+    equal([await codeOf(compress(locked)), (await compress(locked, "abc")).docs[0].getPageCount()], ["locked", 6]);
+  });
+  test("it works without workers too, can be stopped, and refuses spoiled pictures", async function () {
+    const file = await pdfWith({ A: { data: await photoJpg(1000, 1000), w: 1000, h: 1000, dict: { Filter: "DCTDecode" } } }, [[[300, 300], "q 300 0 0 300 0 0 cm /A Do Q"]]);
+    const own = window.Worker;
+    let sizes;
+    try {
+      window.Worker = function () { throw new Error("no"); };
+      sizes = shapes3(await compress(file));
+    } finally { window.Worker = own; }
+    equal([sizes, shapes3(await compress(file))], [["833x833", "625x625", "417x417"], ["833x833", "625x625", "417x417"]]);
+
+    let steps = 0;
+    const stopped = Compress.compressPdf(file.slice().buffer, "", async function (n) { steps++; if (n) throw Work.problem("stopped"); }, function () {});
+    equal([await codeOf(stopped), steps > 1], ["stopped", true]);
+    const read = CanvasRenderingContext2D.prototype.getImageData;
+    try {
+      CanvasRenderingContext2D.prototype.getImageData = function (...place) { const image = read.apply(this, place); image.data.forEach(function (_, i) { image.data[i] = i * 7919 % 256; }); return image; };
+      equal(await codeOf(compress(file)), "blocked");
+    } finally { CanvasRenderingContext2D.prototype.getImageData = read; }
+  });
+  test("an image that is too large for the device stays as it is, and the others get smaller", async function () {
+    const image = async function (size) { return { data: await photoJpg(size, size), w: size, h: size, dict: { Filter: "DCTDecode" } }; };
+    const file = await pdfWith({ A: await image(1000), B: await image(1100) }, [[[300, 300], "q 300 0 0 300 0 0 cm /A Do /B Do Q"]]);
+    const start = window.ShrinkWork.startWorkers;
+    try {
+      window.ShrinkWork.startWorkers = async function () {
+        const workers = await start();
+        return { ...workers, run: function (job) { return job.layout.width === 1100 ? Promise.reject(Work.problem("tooLarge")) : workers.run(job); } };
+      };
+      const { images, failed, changed } = await compress(file);
+      equal([images[1].map(function (one) { return one.shape; }), failed, changed], [["625x625", "1100x1100"], 1, [1, 1, 1]]);
+    } finally { window.ShrinkWork.startWorkers = start; }
+  });
+
   group("Making a PDF of images");
 
   const round = function (place) { return Object.values(place).map(Math.round); };
@@ -2093,6 +2357,175 @@
       page.find("#lang-switch").click();
       equal([page.texts("#pages-sum"), page.all("#pages-grid > li")[2].getAttribute("aria-label"), page.all('#pages-grid [aria-selected="true"]').length],
         [["تم تحديد 121 صفحة."], "صفحة 3", 121]);
+    } finally {
+      page.close();
+      try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}
+    }
+  });
+
+  group("The Compress PDF screen");
+
+  // A PDF that gets a lot smaller, with this many pages.
+  async function makeHeavy(pages = 1, size = 1200) {
+    const image = { data: await photoJpg(size, size), w: size, h: size, dict: { Filter: "DCTDecode" } };
+    return pdfWith({ A: image }, Array.from({ length: pages }, function () { return [[288, 288], "q 288 0 0 288 0 0 cm /A Do Q"]; }));
+  }
+  async function compressed(page) {
+    await until("the new PDFs", function () { return page.find("#compress-go").getAttribute("aria-disabled") === "false" && !/\u2026$/.test(page.find("#compress-sum").textContent) || page.find("#compress-problems li"); }, 20);
+  }
+  const levelSizes = function (page) { return page.texts(".level-size"); };
+  function pickLevel(page, level) { page.find('#compress-levels input[value="' + level + '"]').click(); }
+
+  test("it starts with one button, and shows all three sizes and a piece of the page", async function () {
+    const page = await openTool("compress");
+    const shown = function () { return page.texts(".actions .button:not([hidden])"); };
+    try {
+      equal([shown(), page.find("#compress-empty").hidden, page.find("#compress-file").hidden], [["Choose a PDF"], false, true]);
+      const file = await makeHeavy(3);
+      await page.add(["scan.pdf", file]);
+      equal([shown(), page.find("#compress-go").getAttribute("aria-disabled")], [["Compress and download", "Choose another PDF"], "true"]);
+      page.find("#compress-go").click(); // too early, so nothing happens
+      equal([page.texts("#compress-status"), page.texts("#compress-sum")[0].endsWith("\u2026")], [[""], true]);
+      await compressed(page);
+      const old = App.shared ? App.shared.sizeText(file.length) : "", sizes = levelSizes(page).map(parseFloat);
+      equal([sizes[0] > sizes[1], sizes[1] > sizes[2], page.find("#compress-levels").hidden, page.all("#compress-strip canvas").length], [true, true, false, 2]);
+      equal([page.texts(".caption"), page.texts("#compress-look")], [["Before: " + old, "After: " + levelSizes(page)[1]], ["A piece of page 1, enlarged."]]);
+      equal([/^The new PDF is \d\d% smaller: /.test(page.texts("#compress-sum")[0]), page.texts("#compress-sum")[0].endsWith(": " + levelSizes(page)[1] + " instead of " + old + ".")], [true, true]);
+      equal(page.texts(".notes li"), []);
+    } finally { page.close(); }
+  });
+  test("the chosen quality is the one that is saved, and another choice takes the result away", async function () {
+    const page = await openTool("compress");
+    try {
+      const file = await makeHeavy(2);
+      await page.add(["my scan.pdf", file]);
+      await compressed(page);
+      const saved = [];
+      for (const level of [1, 0, 2]) {
+        pickLevel(page, level);
+        equal([page.find("#compress-status a"), page.texts(".caption")[1], page.texts("#compress-sum")[0].includes(levelSizes(page)[level])], [null, "After: " + levelSizes(page)[level], true]);
+        page.find("#compress-go").click();
+        await until("the result", function () { return page.find("#compress-status a"); }, 10);
+        const link = page.find("#compress-status a"), bytes = await (await fetch(link.href)).arrayBuffer();
+        equal([link.download, page.texts("#compress-status")[0].startsWith("Your PDF is ready: 2 pages, " + levelSizes(page)[level])], ["my scan-small.pdf", true]);
+        const { doc } = await Work.openPdf(bytes), name = window.PDFLib.PDFName.of;
+        saved.push(String(doc.getPage(1).node.Resources().lookup(name("XObject")).lookup(name("A")).dict.get(name("Width"))));
+      }
+      equal(saved, ["600", "800", "400"]);
+    } finally { page.close(); }
+  });
+  test("a PDF that is mostly text has no qualities to choose, and says why", async function () {
+    const page = await openTool("compress");
+    try {
+      const words = photoPixels(300, 100, 1).join(" "); // numbers that can't be packed much better
+      await page.add(["text.pdf", await makePdf(numbered(3), function (doc, Lib) {
+        doc.getPages().forEach(function (one, i) { // packed already, only the last page isn't
+          const text = i < 2 ? doc.context.flateStream(words + i) : doc.context.stream(words.slice(0, 9000));
+          one.node.set(Lib.PDFName.of("Contents"), doc.context.register(text));
+        });
+      })]);
+      await compressed(page);
+      equal([page.find("#compress-levels").hidden, page.texts(".notes li"), page.all("#compress-strip canvas").length, page.all(".sheets i").length], [true, [App.TEXT.en.noteMostlyText], 0, 3]);
+      equal(/^The new PDF is \d+% smaller/.test(page.texts("#compress-sum")[0]), true);
+      page.find("#compress-go").click();
+      await until("the result", function () { return page.find("#compress-status a"); }, 10);
+    } finally { page.close(); }
+  });
+  test("when nothing gets smaller, it says so and offers no download", async function () {
+    const page = await openTool("compress");
+    const go = page.find("#compress-go"), nothing = function () { return go.hidden || page.find("#compress-problems li"); };
+    try {
+      // What comes out can't get smaller once more.
+      const [small] = (await compress(await makePdf([[100, 100]]))).pdfs;
+      await page.add(["small.pdf", await small.arrayBuffer()]);
+      await until("the answer", nothing, 10);
+      equal([page.texts("#compress-sum"), go.hidden, page.find("#compress-levels").hidden], [[App.TEXT.en.sumNotSmaller], true, true]);
+
+      // A photo with just enough pixels for the middle level only gets smaller at the lowest.
+      const [w, h] = [600, 600], canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+      canvas.getContext("2d").drawImage(await createImageBitmap(new Blob([await photoJpg(w, h)])), 0, 0);
+      const jpg = await new Promise(function (done) { canvas.toBlob(done, "image/jpeg", 0.65); });
+      const image = { data: new Uint8Array(await jpg.arrayBuffer()), w, h, dict: { Filter: "DCTDecode" } };
+      const once = await pdfWith({ A: image }, [[[288, 288], "q 288 0 0 288 0 0 cm /A Do Q"]]);
+      await page.add(["b.pdf", await (await compress(once)).pdfs[0].arrayBuffer()]);
+      await until("the answer", nothing, 20);
+      equal([page.texts("#compress-sum"), go.hidden, levelSizes(page).slice(0, 2), page.texts(".notes li")], [[App.TEXT.en.sumLowerQuality], true, ["not smaller", "not smaller"], [App.TEXT.en.noteSmallImages]]);
+      pickLevel(page, 2);
+      equal([go.hidden, /^The new PDF is \d\d% smaller/.test(page.texts("#compress-sum")[0])], [false, true]);
+    } finally { page.close(); }
+  });
+  test("notes say what stays as it is, and what the new PDF won't have", async function () {
+    const page = await openTool("compress");
+    try {
+      const many = await packed(photoPixels(2000, 2000, 1), CompressionStream);
+      await page.add(["print.pdf", await pdfWith({ A: { data: many, w: 1000, h: 1000, dict: { ColorSpace: "DeviceCMYK", Filter: "FlateDecode" } } }, [FULL])]);
+      await until("the notes", function () { return page.texts(".notes li").length; }, 10);
+      equal(page.texts(".notes li"), [App.TEXT.en.noteOtherImages]);
+      await page.add(["details.pdf", await makeDetailed()]);
+      await until("the notes", function () { return page.texts(".notes li").length > 1; }, 10);
+      equal(page.texts(".notes li").slice(0, 2), [App.TEXT.en.noteKeptFiles, App.TEXT.en.noteArchive]);
+    } finally { page.close(); }
+  });
+  test("a locked file asks for its password first, and a wrong file changes nothing", async function () {
+    const page = await openTool("compress");
+    try {
+      await page.add(["secret.pdf", await sample("locked.pdf")]);
+      equal([page.texts(".strip .caption"), page.find("#compress-form").hidden, page.find("#compress-go").hidden], [["locked"], true, true]);
+      const lock = page.all(".lock")[0];
+      lock.querySelector("input").value = "abc";
+      lock.requestSubmit();
+      await until("the file to open", function () { return !page.find("#compress-form").hidden; }, 20);
+      await compressed(page);
+      equal([page.texts(".notes li")[0], page.doc.activeElement.id], [App.TEXT.en.noteProtected, "compress-add"]); // the main button is gone: this one can't get smaller
+      await page.add(["photo.jpg", "not a pdf"], ["b.pdf", "neither"]);
+      equal([page.texts(".file-name"), page.texts("#compress-problems li")], [["secret.pdf"], [App.TEXT.en.errorOnePdf, "photo.jpg wasn't added, because it isn't a PDF."]]);
+      page.app.CompressWork.isBlocked = function () { return true; };
+      await page.add(["b.pdf", await makePdf([[100, 100]])]);
+      equal([page.texts(".file-name"), page.texts("#compress-problems li")], [["secret.pdf"], [App.TEXT.en.errorBlocked]]);
+    } finally { page.close(); }
+  });
+  test("another file stops the work on the first one, and a failure leaves no button", async function () {
+    const page = await openTool("compress");
+    const own = page.app.CompressWork.compressPdf, ends = [];
+    try {
+      page.app.CompressWork.compressPdf = function (...values) {
+        const work = own(...values);
+        work.then(function () { ends.push("done"); }, function (error) { ends.push(error.code); });
+        return work;
+      };
+      await page.add(["first.pdf", await makeHeavy(1, 2400)]);
+      await page.add(["second.pdf", await makeHeavy()]);
+      await compressed(page);
+      await until("both ends", function () { return ends.length === 2; }, 10);
+      equal([ends.sort(), page.texts(".file-name")], [["done", "stopped"], ["second.pdf"]]);
+      page.app.CompressWork.compressPdf = async function () { throw new Error("no memory"); };
+      await page.add(["third.pdf", await makeHeavy()]);
+      await until("the error", function () { return page.texts("#compress-problems li").length; }, 10);
+      equal([page.texts("#compress-problems li"), page.find("#compress-go").hidden, page.find("#compress-sum").hidden, page.find("#compress-levels").hidden],
+        [["third.pdf couldn't be made smaller. It may be too large for this device."], true, true, true]);
+    } finally { page.close(); }
+  });
+  test("file and quality stay when the language changes, and nothing is cut off at 320 px", async function () {
+    const page = await openTool("compress");
+    const before = (function () { try { return localStorage.getItem(App.LANG_KEY); } catch (e) { return null; } })();
+    try {
+      page.app.frameElement.style.width = "322px";
+      await page.add(["a_very_long_file_name_without_any_spaces_in_it_at_all.pdf", await makeHeavy()]);
+      await compressed(page);
+      pickLevel(page, 2);
+      const root = page.doc.documentElement;
+      for (const _ of [1, 2]) {
+        const { left, right } = page.find("#compress-file").getBoundingClientRect();
+        const cut = page.all("#compress-file *, #compress-strip *").filter(function (el) {
+          const box = el.getBoundingClientRect();
+          return box.width && (box.left < left || box.right > right);
+        });
+        const low = page.all(".level").filter(function (el) { return el.getBoundingClientRect().height < 44; });
+        equal([root.scrollWidth <= root.clientWidth, cut.map(function (el) { return el.id || el.className || el.tagName; }), low.length], [true, [], 0]);
+        page.find("#lang-switch").click();
+      }
+      page.find("#lang-switch").click();
+      equal([page.find("#compress-levels input:checked").value, page.texts(".caption")[1].startsWith("\u0628\u0639\u062f: "), page.texts("#compress-look")], ["2", true, [App.TEXT.ar.lookHint.replace("{page}", "1")]]);
     } finally {
       page.close();
       try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}

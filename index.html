@@ -33,6 +33,7 @@
         <a href="#merge" data-i18n="mergeTab">Merge</a>
         <a href="#split" data-i18n="splitTab">Split</a>
         <a href="#pages" data-i18n="pagesTab">Pages</a>
+        <a href="#compress" data-i18n="compressTab">Compress</a>
         <a href="#images" data-i18n="imagesTab">Images to PDF</a>
         <a href="#export" data-i18n="exportTab">PDF to images</a>
         <a href="#resize" data-i18n="resizeTab">Resize images</a>
@@ -160,6 +161,48 @@
         <p class="status" id="pages-status" role="status"></p>
       </div>
       <p class="only-heard" id="pages-said" role="status"></p>
+    </section>
+    <section data-tool="compress" hidden>
+      <div class="stage">
+        <h1 tabindex="-1" data-i18n="compressTitle">Compress a PDF</h1>
+        <p class="lead" data-i18n="compressLead">Make a PDF smaller, for example to send it by email. Your file is safe and never leaves this device.</p>
+
+        <!-- compress.js fills these in. First a piece of a page before and after, then the file and the quality. -->
+        <div class="empty" id="compress-empty">
+          <!-- The same pages, but a smaller file. As in the strip, the thick line is its size. -->
+          <svg class="sketch" viewBox="0 0 214 78" aria-hidden="true">
+            <rect class="solid" x="2" y="4" width="42" height="60" rx="2" /><rect class="solid" x="50" y="4" width="42" height="60" rx="2" />
+            <rect class="ink" x="1" y="71" width="92" height="5" />
+            <rect class="solid" x="122" y="4" width="42" height="60" rx="2" /><rect class="solid" x="170" y="4" width="42" height="60" rx="2" />
+            <rect class="ink" x="121" y="73" width="92" height="1" /><rect class="ink" x="121" y="71" width="22" height="5" />
+          </svg>
+          <p data-i18n="compressEmpty">No file yet. Choose a PDF, and see how small it gets.</p>
+          <p class="drop-hint" data-i18n="splitDrop">You can also drag and drop it here.</p>
+        </div>
+        <ul class="strip" id="compress-strip" hidden></ul>
+        <p class="hint" id="compress-look" hidden></p>
+        <p class="sum" id="compress-sum" hidden></p>
+      </div>
+      <div class="files single" id="compress-file" hidden>
+        <div class="file" id="compress-about"></div>
+        <form id="compress-form" hidden>
+          <fieldset class="levels" id="compress-levels" aria-describedby="compress-hint">
+            <legend data-i18n="quality">Quality</legend>
+            <label class="level"><input type="radio" name="level" value="0"> <span class="level-text"><b data-i18n="qualityHigh">High</b> <span data-i18n="levelHigh">Sharp in print</span></span> <span class="level-size"></span></label>
+            <label class="level"><input type="radio" name="level" value="1" checked> <span class="level-text"><b data-i18n="qualityMedium">Medium</b> <span data-i18n="levelMedium">Sharp on a screen</span></span> <span class="level-size"></span></label>
+            <label class="level"><input type="radio" name="level" value="2"> <span class="level-text"><b data-i18n="qualityLow">Low</b> <span data-i18n="levelLow">The smallest file, but small text in scans can look blurry</span></span> <span class="level-size"></span></label>
+            <p class="hint" id="compress-hint" data-i18n="compressHint">Only photos and scans lose detail. Text that you can select stays as sharp as it is.</p>
+          </fieldset>
+        </form>
+      </div>
+      <ul class="problems" id="compress-problems" role="alert"></ul>
+      <div class="actions">
+        <button type="submit" class="button main" id="compress-go" form="compress-form" data-i18n="compressGo" hidden>Compress and download</button>
+        <button type="button" class="button" id="compress-add">Choose a PDF</button>
+        <input type="file" id="compress-input" accept=".pdf,application/pdf" hidden>
+      </div>
+      <p class="status" id="compress-status" role="status"></p>
+      <p class="only-heard" id="compress-said" role="status"></p>
     </section>
     <section data-tool="images" hidden>
       <div class="stage">
@@ -424,6 +467,8 @@
   <script src="image-work.js"></script>
   <script src="photo-details.js"></script>
   <script src="resize-work.js"></script>
+  <script src="shrink-work.js"></script>
+  <script src="compress-work.js"></script>
   <script src="shared.js"></script>
   <script src="offline.js"></script>
   <script src="file-list.js"></script>
@@ -431,6 +476,7 @@
   <script src="merge.js"></script>
   <script src="split.js"></script>
   <script src="pages.js"></script>
+  <script src="compress.js"></script>
   <script src="images.js"></script>
   <script src="export.js"></script>
   <script src="resize.js"></script>

@@ -558,7 +558,7 @@
 
   window.ImageWork = {
     openImage, cleanJpg, placeImage, makeImagePdf, unfilter, // the last one for tests.js
-    // For photo-details.js and resize-work.js.
-    tools: { problem, textAt, findKind, readSegments, findExtra, findHidden, findOrientation, turnsFor, openExif, readEntries, readChunks, inflateAll, END_OF_IMAGE },
+    // For photo-details.js, resize-work.js, compress-work.js and shrink-work.js.
+    tools: { problem, textAt, findKind, readSegments, findExtra, findHidden, findOrientation, turnsFor, openExif, readEntries, readChunks, inflateAll, deflate, unfilter, nearest, END_OF_IMAGE },
   };
 })();

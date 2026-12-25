@@ -1,5 +1,5 @@
-// PDF & Image Toolbox: the screen of a tool that works on one PDF at a time. Split, Pages and File details
-// work this way: choose a file, say what to do with it, download the result.
+// PDF & Image Toolbox: the screen of a tool that works on one PDF at a time. Split, Pages, Compress PDF, PDF to images
+// and File details work this way: choose a file, say what to do with it, download the result.
 //
 // 1. File     choosing and unlocking it
 // 2. Drawing  showing the file, the messages and the buttons
@@ -12,7 +12,7 @@
   const App = window.Toolbox;
   const say = App.say;
   const {
-    makeUnknownSheet, makeGroup, newFile, openFile, tryPassword, drawFile, drawErrors, makeResult, drawResult, isShown, takeDrops,
+    makeUnknownSheet, makeGroup, newFile, openFile, tryPassword, drawFile, drawErrors, makeResult, drawResult, isShown, takeDrops, pause,
   } = App.shared;
 
   // Starts the screen of the tool with this name. "own" is what this tool does its own way:
@@ -28,7 +28,9 @@
   //   opened(file)         a file was opened: get the fields ready. If this fails, the file is refused
   //   drop(file)           (optional) this file isn't needed anymore
   //   draw(file)           draws the strip and the fields. Only called when a file is open
-  //   findStop(file)       shows what must be fixed first, and gives the field for it
+  //   goes(file)           (optional) gives "later" while the main button can't be used yet, and "never" when there is
+  //                        nothing to save
+  //   findStop(file)       (optional) shows what must be fixed first, and gives the field for it
   //   make(file, onStep)   gives { bytes, name } and what the message needs. onStep(text key, values)
   //                        shows progress
   //   canStop              (optional) the user can stop long work. onStep() then fails with "stopped"
@@ -165,7 +167,10 @@
       App.setInUse(tool, Boolean(file));
       empty.hidden = Boolean(file);
       strip.hidden = panel.hidden = !file;
-      sum.hidden = form.hidden = goButton.hidden = !ready;
+      sum.hidden = form.hidden = !ready;
+      const hadFocus = document.activeElement === goButton;
+      goButton.hidden = !ready || goes() === "never";
+      if (hadFocus && goButton.hidden) addButton.focus(); // or the keyboard would start at the top again
       addButton.classList.toggle("main", !file);
       if (file) {
         if (about.firstChild !== file.about.text) {
@@ -179,12 +184,14 @@
       drawStatus();
     }
 
+    function goes() { return own.goes && file && file.state === "ready" ? own.goes(file) : "now"; }
+
     function drawStatus() {
       const canStop = busy && Boolean(own.canStop) && progress.length > 1; // only when it takes long
       panel.inert = form.inert = busy; // the form isn't always in the panel
       addButton.disabled = busy && !canStop;
       addButton.textContent = say(canStop ? "stop" : file ? own.texts.other : own.texts.choose);
-      goButton.setAttribute("aria-disabled", String(busy));
+      goButton.setAttribute("aria-disabled", String(busy || goes() === "later"));
       if (busy) status.textContent = say(progress[0], progress[1]);
       else if (result) drawResult(status, own.ready(result), result);
       else status.textContent = "";
@@ -195,7 +202,7 @@
     // -------------------------------------------------------------------------
 
     async function go() {
-      if (busy || !file || file.state !== "ready") return;
+      if (busy || !file || file.state !== "ready" || goes() !== "now") return;
       const stop = own.findStop && own.findStop(file);
       if (stop) {
         stop.focus();
@@ -231,19 +238,6 @@
       draw();
       if (stopping && !result) tell("stopped");
       if (result) status.querySelector("a").click();
-    }
-
-    // A timer runs once a second in a tab in the background, and later once a minute. Messages don't have to wait.
-    function pause() {
-      return new Promise(function (done) {
-        if (!document.hidden) {
-          setTimeout(done, 20);
-          return;
-        }
-        const { port1, port2 } = new MessageChannel();
-        port1.onmessage = function () { port1.close(); done(); };
-        port2.postMessage(null);
-      });
     }
 
     // -------------------------------------------------------------------------

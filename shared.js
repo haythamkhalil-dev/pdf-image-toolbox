@@ -255,6 +255,12 @@
     return kb < 1000 ? say("sizeKB", { size: kb }) : say("sizeMB", { size: (bytes / 1e6).toFixed(1) });
   }
 
+  // How much smaller something became, in percent. Less than 0 means that it's larger.
+  function percent(now, before) {
+    const saved = (1 - now / before) * 100;
+    return saved > 0 ? Math.min(99, Math.round(saved)) : Math.round(saved);
+  }
+
   // Digits that the user typed with an Arabic keyboard, such as \u0663 or \u06f3, as 0 to 9.
   function plainDigits(text) {
     return text.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, function (digit) { return digit.charCodeAt(0) & 15; });
@@ -444,6 +450,20 @@
     status.replaceChildren(text + " ", link);
   }
 
+  // For long work: lets the browser show how far it is, and react to the user.
+  // A timer runs once a second in a tab in the background, and later once a minute. Messages don't have to wait.
+  function pause() {
+    return new Promise(function (done) {
+      if (!document.hidden) {
+        setTimeout(done, 20);
+        return;
+      }
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = function () { port1.close(); done(); };
+      port2.postMessage(null);
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // 6. Dropping
   // ---------------------------------------------------------------------------
@@ -471,8 +491,8 @@
   App.shared = {
     make, makeIcon, planStrip, makeSheets, makeSheetRow, makeSkipped, makeUnknownSheet, makeGroup,
     makeSmall, makePictureStrip, makePictureSheet, tellPhoto,
-    newFile, openFile, tryPassword, drawFile, sizeText, plainDigits, baseName, newName, wrongKind,
+    newFile, openFile, tryPassword, drawFile, sizeText, percent, plainDigits, baseName, newName, wrongKind,
     readPages, withoutRepeats, countPages, listPages, startPageField,
-    sayAgain, drawErrors, makeResult, drawResult, isShown, takeDrops,
+    sayAgain, drawErrors, makeResult, drawResult, pause, isShown, takeDrops,
   };
 })();

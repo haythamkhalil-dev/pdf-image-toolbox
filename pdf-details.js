@@ -77,6 +77,18 @@
   //   files      attached files: { name, size }. The size can be null
   function readDetails(doc) {
     const Lib = window.PDFLib;
+    const { fields, info, xmp } = readFields(Lib, doc);
+    const { photos, programs } = readObjects(Lib, doc);
+    return {
+      fields, extra: Object.entries(info).map(function ([name, text]) { return [name, readable(text)]; }),
+      xmp: xmp && xmp.others, marks: xmp ? xmp.marks : [], photos, programs,
+      comments: Array.from(new Set(findNamed(Lib, doc).map(function (item) { return readText(Lib, item.lookup(Lib.PDFName.of("T"))); }))),
+      files: findFiles(Lib, doc).map(function (file) { return { name: file.name, size: file.size }; }),
+    };
+  }
+
+  // Only the details everyone knows. "info" has the other entries of the short list, and "xmp" is what readXmp() gives.
+  function readFields(Lib, doc) {
     const xmp = readXmp(Lib, doc);
     const info = readInfo(Lib, doc);
     const fields = {};
@@ -91,14 +103,7 @@
       delete info[name];
     }
     delete info.Trapped; // for printing, not about a person
-
-    const { photos, programs } = readObjects(Lib, doc);
-    return {
-      fields, extra: Object.entries(info).map(function ([name, text]) { return [name, readable(text)]; }),
-      xmp: xmp && xmp.others, marks: xmp ? xmp.marks : [], photos, programs,
-      comments: Array.from(new Set(findNamed(Lib, doc).map(function (item) { return readText(Lib, item.lookup(Lib.PDFName.of("T"))); }))),
-      files: findFiles(Lib, doc).map(function (file) { return { name: file.name, size: file.size }; }),
-    };
+    return { fields, info, xmp };
   }
 
   function clean(text, isDate) {
@@ -325,6 +330,17 @@
   }
   function isField(name) { return Object.values(FIELDS).some(function (places) { return places[0] === name; }); }
 
+  // For Compress PDF: leaves the details as they are, but only in the short list, as in changeDetails(). Gives the
+  // marks that go with the longer one: see readDetails().
+  function dropXmp(Lib, doc) {
+    const { fields, xmp } = readFields(Lib, doc);
+    if (!xmp) return [];
+    const values = Object.entries(fields).map(function ([key, { value }]) { return [key, value]; });
+    changeInfo(Lib, doc, { fields: Object.fromEntries(values), remove: [] });
+    doc.catalog.delete(Lib.PDFName.of("Metadata"));
+    return xmp.marks;
+  }
+
   // Any change makes a signature invalid. As in Merge, its look stays, and its data goes: it has
   // the name of the person too.
   function dropSignatures(Lib, doc) {
@@ -395,5 +411,5 @@
     if (doc.catalog.lookup(name("PageMode")) === name("UseAttachments")) doc.catalog.delete(name("PageMode"));
   }
 
-  window.PdfDetails = { readDetails, changeDetails, readDate, writeDate };
+  window.PdfDetails = { readDetails, changeDetails, readDate, writeDate, tools: { dropXmp, dropSignatures } }; // the tools are for compress-work.js
 })();

@@ -4,9 +4,10 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 
 **[Open the app](https://haythamkhalil.dev/pdf-image-toolbox/)**
 
-> **Status: version 1.3.** All seven tools were tested in Brave and Firefox on a Linux laptop, and in Brave on an Android
-> phone. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for screen
-> readers, but nobody has tried it with one.
+> **Status: version 1.3, and Compress PDF, which is new.** The seven tools of version 1.3 were tested in Brave and Firefox on
+> a Linux laptop, and in Brave on an Android phone. Compress PDF was only tested on the laptop so far. **Not tested yet:**
+> iPhone and Safari, and screen readers. The app has labels and announcements for screen readers, but nobody has tried it
+> with one.
 
 ## Features
 
@@ -16,6 +17,8 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
   ZIP file. It also removes what the other pages would leave hidden in the new file, such as images.
 - **Pages**: see all pages of a PDF, and rotate, delete or move them, one or many at once. Drag them, or type the place
   they should go to. Every step can be undone. Nothing of a deleted page stays hidden in the new file.
+- **Compress PDF**: make a PDF smaller, for example to send it by email. Scans and photos often become 80 to 95% smaller. Choose
+  from three qualities, see the real size of each, and compare a piece of a page before and after. Text stays as sharp as it is.
 - **Images to PDF**: turn JPG and PNG images into one PDF, in the order you choose, on A4, Letter or pages with the
   shape of the image. Photos keep their full quality, but not their hidden data, such as where they were taken.
 - **PDF to images**: turn the pages of a PDF into JPG or PNG images, all of them or only some, in three sizes up to one for
@@ -30,7 +33,7 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
   and which names and texts are in it. Get the same photo without any of it, or several at once in a ZIP file. The picture
   isn't changed at all, and it still shows the right way up.
 
-Planned, one at a time: compress PDF, page numbers and watermark.
+Planned, one at a time: page numbers and watermark.
 
 ## Good to know
 
@@ -40,6 +43,9 @@ Planned, one at a time: compress PDF, page numbers and watermark.
 - Merge, Split and Pages don't keep attached files, page labels, scripts and accessibility tags. File details keeps them all.
 - In Merge, Split and Pages, the title, author and dates of the original PDFs are not kept either, and neither is the place, time
   and camera in photos that are already in a PDF. Names on comments are kept.
+- Compress PDF only makes photos and scans a lot smaller. A PDF that is mostly text gets 0 to 20% smaller, sometimes more, and the
+  app says why. Black and white scans are small already, and images in the colors for printing (CMYK) or in the JPEG 2000 format
+  stay as they are. Attached files, tags, page labels, the title and the author stay too. The mark for archives (PDF/A) is lost.
 - File details can't change names in the text of the pages, the name of the file or its dates on your device. The mark for
   archives (PDF/A) is lost. Someone may still be able to tell that the PDF was changed.
 - In photos, the color profile stays, because the colors would look different without it. It can have the name of a screen
@@ -54,8 +60,8 @@ Planned, one at a time: compress PDF, page numbers and watermark.
   Some Chinese, Japanese and Korean text can't be drawn, and the app says so when it finds any.
 - Resize images never makes an image larger, and keeps the old picture when a new one wouldn't be a smaller file. Moving images
   keep only their first picture. Extra brightness for HDR screens is lost, and very strong colors become a bit weaker.
-- Some browsers can be set to spoil pictures that web pages make, as a protection against tracking. Resize images and PDF to
-  images notice that and say so. Allow it for the page, or use another browser.
+- Some browsers can be set to spoil pictures that web pages make, as a protection against tracking. Resize images, PDF to
+  images and Compress PDF notice that and say so. Allow it for the page, or use another browser.
 
 ## How it works
 

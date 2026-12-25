@@ -28,7 +28,7 @@
   if (!document.getElementById("resize-files")) return;
 
   const say = App.say;
-  const { make, makePictureStrip, makePictureSheet, newFile, sizeText, newName, sayAgain } = App.shared;
+  const { make, makePictureStrip, makePictureSheet, newFile, sizeText, percent, newName, sayAgain } = App.shared;
 
   const find = function (name) { return document.getElementById("resize-" + name); };
   const sum = find("sum"), options = find("options"), limits = find("limits"), said = find("said"), wrong = find("wrong");
@@ -191,12 +191,6 @@
 
   function tellImage({ kind, width, height }, bytes) {
     return { kind: keepOrder(kind), pixels: keepOrder(width + "\u00a0\u00d7\u00a0" + height), size: sizeText(bytes) };
-  }
-
-  // How much smaller something became, in percent. Less than 0 means that it's larger.
-  function percent(now, before) {
-    const saved = (1 - now / before) * 100;
-    return saved > 0 ? Math.min(99, Math.round(saved)) : Math.round(saved);
   }
 
   function tellAfter({ name, made, size }) {

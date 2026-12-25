@@ -127,8 +127,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .app-name { font-size: 1.0625rem; font-weight: 600; }
 
 /* The tool links are always in one line. When there isn't room for all of them, the line can be swiped, and
-   app.js keeps the chosen one in sight. The end where more links are fades out. On phones and small tablets
-   the line is under the name and language, and goes from edge to edge. */
+   app.js keeps the chosen one in sight. The end where more links are fades out. The line is under the name and
+   language, and on small screens it goes from edge to edge. */
 .tabs {
   --before: #000;
   --after: #000;
@@ -173,13 +173,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border: 0;
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-
-@media (min-width: 1080px) {
-  .top-in { flex-wrap: nowrap; }
-  .app-name { white-space: nowrap; }
-  .tabs { order: 0; flex: 0 1 auto; margin: 0; padding: 0; }
-  .tabs a { min-height: 52px; }
 }
 
 /* ---- Content ---- */
@@ -676,6 +669,27 @@ a { color: var(--accent); text-underline-offset: 4px; }
   height: 6px;
   background: var(--accent);
 }
+
+/* ---- Compress PDF: a piece of a page before and after, on one line, and the qualities with their sizes ---- */
+
+.strip.looks { gap: 20px 28px; }
+.looks .group { flex: 1 1 280px; }
+.look canvas { display: block; width: 100%; height: auto; background: #ffffff; border: 1.5px solid var(--accent); border-radius: 2px; }
+.looks .caption { margin-block-start: 9px; }
+#compress-look { margin: 8px 0 0; }
+#compress-look + .sum { margin-block-start: 12px; }
+
+#compress-form { border-block-start: 1px solid var(--line); }
+.levels { min-width: 0; margin: 0; padding: 14px 16px 16px; border: 0; }
+.levels legend { float: inline-start; width: 100%; padding: 0; font-weight: 600; } /* or it would be above the padding */
+.level { clear: both; display: flex; align-items: center; gap: 12px; margin-inline: -8px; padding: 9px 8px; border-radius: var(--radius); cursor: pointer; }
+.level-text { flex: 1; color: var(--muted); font-size: 0.9375rem; line-height: 1.35; }
+.level-text b { display: block; color: var(--text); font-size: 1rem; font-weight: 400; }
+.level-size { white-space: nowrap; }
+.level:has(:checked) { background: var(--tint); }
+.level:has(:checked) :is(b, .level-size) { font-weight: 600; }
+@media (hover: hover) { .level:hover { background: color-mix(in srgb, var(--tint) 50%, var(--surface)); } .level:has(:checked):hover { background: var(--tint); } }
+.levels .hint { margin: 8px 0 0; }
 
 /* ---- File details ---- */
 

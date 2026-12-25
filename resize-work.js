@@ -324,9 +324,8 @@
   function isAlike(one, other) {
     const apart = one.reduce(function (sum, value, i) { return sum + Math.abs(value - other[i]); }, 0) / one.length;
     const range = function (sample) { return Math.max(...sample) - Math.min(...sample); };
-    return apart < MOST_APART && !(range(other) < 3 && range(one) > 12);
+    return apart < 25 && !(range(other) < 3 && range(one) > 12);
   }
-  const MOST_APART = 25;
 
   function isSeeThrough(small) {
     const { data } = small.getContext("2d").getImageData(0, 0, small.width, small.height);
@@ -386,5 +385,8 @@
     return made;
   }
 
-  window.ResizeWork = { openImage, planSize, planKind, canSaveWebp, makeImage, savePage, cleanWebp }; // the last one for tests.js
+  window.ResizeWork = {
+    openImage, planSize, planKind, canSaveWebp, makeImage, savePage, cleanWebp, // the last one for tests.js
+    tools: { isAlike, isBlocked }, // for shrink-work.js and compress-work.js
+  };
 })();
