@@ -42,21 +42,22 @@
 
   const find = function (name) { return document.getElementById("numbers-" + name); };
   const strip = find("strip"), sum = find("sum"), form = find("form"), style = find("style"), size = find("size");
-  const first = find("first"), firstWrong = find("first-wrong"), field = find("pages");
+  const first = find("first"), firstWrong = find("first-wrong"), field = find("pages"), skip = find("skip"), skipLine = find("skip-line");
   const places = Array.from(form.querySelectorAll('[name="place"]'));
 
-  // What the user asked for, as addNumbers() needs it, with "numbers" (see countOn) and "total". No page gets a number when what
-  // was typed can't be read.
+  // What the user asked for, as addNumbers() needs it, with "numbers" (see countOn), "total" and "isWrong". No page gets a number when
+  // what was typed can't be read.
   function readWish(file) {
     const { ranges, wrong } = pages.read();
-    const chosen = ranges.length ? listPages(withoutRepeats(ranges)) : wrong ? [] : file.pages.map(function (_, i) { return i + 1; });
+    const typed = ranges.length ? listPages(withoutRepeats(ranges)) : wrong ? [] : file.pages.map(function (_, i) { return i + 1; });
+    const chosen = typed.filter(function (page) { return page > 1 || !skip.checked; });
     const from = App.readFirst(first.value);
     const wish = {
       pages: from === null ? [] : chosen, first: from, style: style.value, points: Number(size.value),
       place: places.find(function (radio) { return radio.checked; }).value,
     };
     const numbers = Work.countOn(wish.pages, from);
-    return { ...wish, numbers, total: Array.from(numbers.values()).pop() };
+    return { ...wish, numbers, total: Array.from(numbers.values()).pop(), isWrong: Boolean(wrong) || from === null };
   }
 
   // ---------------------------------------------------------------------------
@@ -78,8 +79,9 @@
     const looked = taken || (numbers.size ? from : null);
     strip.replaceChildren(...looked ? [makePiece(file, looked, wish)] : [], ...makePages(file, shown, wish));
 
-    sum.textContent = numbers.size ? say("sumNumbers", { n: numbers.size, from: numbers.get(from), to: wish.total }) : "";
+    sum.textContent = numbers.size ? say("sumNumbers", { n: numbers.size, from: numbers.get(from), to: wish.total }) : wish.isWrong ? "" : say("sumNoNumbers");
     if (taken) sum.append(" " + say("numberTaken", { page: taken }));
+    skipLine.hidden = file.pages.length < 2; // the only page isn't a cover
     pages.draw();
     drawFirst();
     drawFile(file);
@@ -256,6 +258,7 @@
     opened: function (file) {
       pages.open(file.pages.length);
       first.value = "1";
+      skip.checked = false;
       isStrict = false;
     },
     drop: function (file) {
@@ -263,6 +266,8 @@
       if (file.pictures) file.pictures.close();
     },
     draw,
+    // With mistakes in the fields, the button shows them.
+    goes: function (file) { const { numbers, isWrong } = readWish(file); return numbers.size || isWrong ? "now" : "later"; },
     findStop: function () {
       const stop = pages.findStop();
       if (stop || App.readFirst(first.value) !== null) return stop;
@@ -292,5 +297,5 @@
     isStrict = true;
     screen.draw();
   });
-  for (const el of [style, size, ...places]) el.addEventListener("change", change);
+  for (const el of [style, size, skip, ...places]) el.addEventListener("change", change);
 })();

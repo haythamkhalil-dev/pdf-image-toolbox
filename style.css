@@ -476,7 +476,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
 [dir="rtl"] .pages input[type="text"] { text-align: end; }
 .pages p { margin: 2px 0 0; }
 .hint { color: var(--muted); font-size: 0.9375rem; }
-.pages > .check, .options .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
+.pages > .check, .options .check, .numbering .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
 .pages > .check { margin-block-start: 8px; }
 
 /* ---- Pages: every page as a sheet to select, and the buttons that stay in sight ---- */
@@ -714,7 +714,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
 
 .numbering {
   display: grid;
-  grid-template: "place style" auto "place size" 1fr "first first" auto "pages pages" auto / auto minmax(0, 1fr);
+  grid-template: "place style" auto "place size" 1fr "first first" auto "skip skip" auto "pages pages" auto / auto minmax(0, 1fr);
   align-items: start;
   justify-content: start;
   gap: 14px 16px;
@@ -725,6 +725,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
 .numbering > :nth-child(2) { grid-area: style; }
 .numbering > :nth-child(3) { grid-area: size; }
 .numbering > :nth-child(4) { grid-area: first; }
+.numbering .check { grid-area: skip; margin-block: -6px; } /* its line is higher than its text */
 .numbering .typed { grid-area: pages; }
 .numbering .places { grid-area: place; margin: 0; padding: 0; border: 0; }
 .places legend { padding: 0; font-weight: 600; }
@@ -762,7 +763,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
 @media (hover: hover) { .places label:hover :not(:checked) + span { border-color: #6a35c9; background: #e7def8; } }
 .places :focus-visible + span { outline: 3px solid #6a35c9; outline-offset: 2px; }
 @media (forced-colors: active) { .places :checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
-@media (max-width: 359px) { .numbering { grid-template: "place" auto "style" auto "size" auto "first" auto "pages" auto / minmax(0, 1fr); } }
+@media (max-width: 359px) { .numbering { grid-template: "place" auto "style" auto "size" auto "first" auto "skip" auto "pages" auto / minmax(0, 1fr); } }
 
 /* ---- File details ---- */
 
@@ -891,5 +892,5 @@ footer p { margin: 8px 0; }
   .files:not(.single) .picture ~ .notes { padding-inline-start: 129px; }
   .files.unordered .picture ~ :is(.found-in, .notes) { padding-inline-start: 105px; } /* the rows have no grip */
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .numbering { grid-template: "place style size first" auto "place pages pages pages" 1fr / auto minmax(0, 220px) minmax(0, 220px) minmax(0, 220px); column-gap: 24px; }
+  .numbering { grid-template: "place style size first" auto "place skip skip skip" auto "place pages pages pages" 1fr / auto minmax(0, 220px) minmax(0, 220px) minmax(0, 220px); column-gap: 24px; }
 }

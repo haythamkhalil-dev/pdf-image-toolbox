@@ -2599,6 +2599,30 @@
       equal([sheetsOf(page), page.texts("#numbers-sum")], ["\u2013 pages 2\u201311 ٥ \u2013 pages 14\u201323 \u2013", ["1 page gets a number: 5."]]);
     } finally { page.close(); }
   });
+  test("the first page can go without a number", async function () {
+    const page = await openTool("numbers");
+    const skip = page.find("#numbers-skip"), off = function () { return page.find("#numbers-go").getAttribute("aria-disabled"); };
+    try {
+      await page.add(["a.pdf", await makePdf(Array(4).fill([595, 842]))]);
+      skip.click();
+      equal([sheetsOf(page), page.texts("#numbers-sum"), page.texts(".piece .caption")], ["\u2013 1 2 3", ["3 pages get a number, from 1 to 3."], ["A piece of page 2, enlarged."]]);
+      const { bytes } = await takeNumbered(page);
+      equal([await textOf(bytes, 1), await textOf(bytes, 2), await textOf(bytes, 4)], ["", "1", "3"]);
+
+      setNumbers(page, "pages", "1-2, 4"); // together with typed pages too
+      equal([sheetsOf(page), off()], ["\u2013 1 \u2013 3", "false"]);
+      setNumbers(page, "pages", "1");
+      equal([sheetsOf(page), page.texts("#numbers-sum"), off()], ["\u2013 \u2013 \u2013 \u2013", ["No page gets a number."], "true"]);
+      page.find("#numbers-go").click();
+      equal(page.texts("#numbers-status"), [""]);
+      setNumbers(page, "pages", "9"); // a mistake: the button says what's wrong
+      equal([page.texts("#numbers-sum"), off()], [[""], "false"]);
+
+      // Another file starts from the beginning, and the only page isn't a cover.
+      await page.add(["b.pdf", await makePdf([[595, 842]])]);
+      equal([skip.checked, page.find("#numbers-skip-line").hidden, sheetsOf(page)], [false, true, "1"]);
+    } finally { page.close(); }
+  });
   test("the pages that the strip shows", function () {
     const pick = function (...values) { return App.pickPages(...values).join(" "); };
     equal([pick(3, 1, 3, 4), pick(24, 1, 24, 4), pick(24, 2, 24, 4), pick(24, 3, 24, 4), pick(40, 10, 40, 4), pick(1, 1, 1, 4)],
