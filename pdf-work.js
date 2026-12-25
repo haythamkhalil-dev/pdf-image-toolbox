@@ -39,7 +39,12 @@
     }
     return loading[src];
   }
-  function loadLibrary() { return load("lib/pdf-lib.min.js", "PDFLib", fixStreamEnds); }
+  function loadLibrary() {
+    return load("lib/pdf-lib.min.js", "PDFLib", function (Lib) {
+      fixStreamEnds(Lib);
+      saveQuickly(Lib);
+    });
+  }
 
   // Some programs, such as LibreOffice, write the length of a stream (text, an image) after it.
   // The library then looks for its end, and takes a last byte that looks like a line break for
@@ -55,6 +60,19 @@
       const found = next.match(/^\s*endstream\s+endobj\s+\d+\s+\d+\s+obj\s+(\d+)\s+endobj/);
       const lost = found ? Number(found[1]) - (end - start) : 0;
       return lost === 1 || lost === 2 ? end + lost : end;
+    };
+  }
+
+  // When saving, the library makes a list of all objects, and looks through the whole list for each one it adds. With
+  // 65,000 objects that took 30 seconds. They come in order, so it's enough to look at the last one.
+  // This is internal to the library too.
+  function saveQuickly(Lib) {
+    const table = Lib.PDFCrossRefStream.prototype;
+    const { appendEntry } = table;
+    table.appendEntry = function (entry) {
+      const last = this.entries[this.entries.length - 1];
+      if (last && last.ref.objectNumber > entry.ref.objectNumber) appendEntry.call(this, entry);
+      else this.entries.push(entry);
     };
   }
 

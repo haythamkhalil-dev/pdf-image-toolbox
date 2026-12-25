@@ -393,6 +393,17 @@
     }
     equal(lengths, [0, 0, 0, 0, 0]);
   });
+  test("a PDF with very many objects is saved quickly, and nothing gets mixed up", async function () {
+    const bytes = await makePdf([[100, 100]], function (doc) {
+      const list = [];
+      for (let i = 0; i < 30000; i++) list.push(doc.context.register(doc.context.obj({ Number: i })));
+      doc.catalog.set(window.PDFLib.PDFName.of("Many"), doc.context.obj(list));
+    });
+    const { doc } = await Work.openPdf(bytes), started = performance.now();
+    const again = (await Work.openPdf(await doc.save({ useObjectStreams: true }))).doc, name = window.PDFLib.PDFName.of;
+    const list = again.catalog.lookup(name("Many")), numbers = [0, 1, 14999, 29999].map(function (i) { return list.lookup(i).lookup(name("Number")).asNumber(); });
+    equal([numbers, performance.now() - started < 4000], [[0, 1, 14999, 29999], true]); // it took 6 seconds before, and four times as long for each doubling
+  });
 
   group("Taking pages out of a PDF");
 
