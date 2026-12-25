@@ -54,17 +54,17 @@
       if (!(things instanceof PDFDict) || !things.entries().length) return [];
       const draws = [], saved = [];
       let now = [1, 0, 0, 1, 0, 0];
-      for (const { name: step, args } of Lib.parseContentStream(joinStreams(streams))) {
+      tools.readSteps(tools.joinStreams(Lib, streams), function (step, values) {
         if (step === "q") saved.push(now);
         else if (step === "Q") now = saved.pop() || now;
-        else if (step === "cm" && isMatrix(args)) now = times(args, now);
-        else if (step === "Do" && args[0]) {
-          const thing = things.lookup(name(args[0].value));
-          if (!(thing instanceof PDFRawStream)) continue;
+        else if (step === "cm" && isMatrix(values)) now = times(values, now);
+        else if (step === "Do" && typeof values[0] === "string") {
+          const thing = things.lookup(name(values[0].slice(1)));
+          if (!(thing instanceof PDFRawStream)) return;
           if (thing.dict.lookup(name("Subtype")) === name("Image")) draws.push([thing, now]);
           else for (const [image, matrix] of drawsIn(thing, resources)) if (draws.length < MOST_DRAWS) draws.push([image, times(matrix, now)]);
         }
-      }
+      });
       return draws;
     }
 
@@ -76,17 +76,6 @@
         known.set(drawing, readDraws([drawing], own instanceof PDFDict ? own : resources).map(function ([image, inside]) { return [image, times(inside, matrix)]; }));
       }
       return known.get(drawing);
-    }
-
-    function joinStreams(streams) {
-      const parts = streams.map(function (stream) { return Lib.decodePDFRawStream(stream).decode(); });
-      const all = new Uint8Array(parts.reduce(function (sum, part) { return sum + part.length + 1; }, 0)).fill(32);
-      let at = 0;
-      for (const part of parts) {
-        all.set(part, at);
-        at += part.length + 1;
-      }
-      return all;
     }
 
     function numbers(list, count) {

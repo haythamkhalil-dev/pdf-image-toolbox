@@ -11,8 +11,7 @@ these files by hand. To update one, download the new version and change this tab
 | `fflate.js` | `fflate` 0.8.4, the file `umd/index.js` | MIT, `fflate-LICENSE.txt` | 34 KB | <https://cdn.jsdelivr.net/npm/fflate@0.8.4/umd/> |
 | `pdfjs.js` | `pdfjs-dist` 6.5.438 (Mozilla's pdf.js), six of its files in one: `pdf.min.mjs` and `pdf.worker.min.mjs` from `legacy/build/`, which also run in older browsers, `jbig2.wasm` and `openjpeg.wasm` from `wasm/`, which read scanned pages, and `FoxitSymbol.pfb` and `FoxitDingbats.pfb` from `standard_fonts/`, the fonts for symbols such as check marks | Apache 2.0, `pdfjs-LICENSES.txt` (with the licenses of what is inside it) | 2.4 MB, about 0.8 MB to download | <https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/> |
 
-`pdf-work.js` uses internal parts of pdf-lib, and `compress-work.js` its `parseContentStream()`, so run the tests after updating
-it.
+`pdf-work.js` uses internal parts of pdf-lib, so run the tests after updating it.
 
 pdf.js only comes as modules, and Chromium doesn't load modules from a folder. So `pdfjs.js` is a plain script that has
 the six files as texts, unchanged, and `pdf-pictures.js` starts them. To make it again from another version, put the

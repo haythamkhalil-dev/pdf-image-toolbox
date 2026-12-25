@@ -1756,6 +1756,38 @@
     } finally { window.ShrinkWork.startWorkers = start; }
   });
 
+  group("Reading the drawing of a page");
+
+  // Every step that the reader finds, as "name(values)".
+  function stepsOf(text) {
+    const steps = [];
+    Work.tools.readSteps(Uint8Array.from(text, function (letter) { return letter.charCodeAt(0); }), function (name, values, at) {
+      equal(text.slice(at, at + name.length), name);
+      steps.push(name + "(" + values.map(String).join(",") + ")");
+    });
+    return steps.join(" ");
+  }
+  test("steps are found, with their numbers and names, and nothing inside texts counts", function () {
+    equal(stepsOf("q 1 0 -.5 +2. 0 0 cm/Im#201 Do Q"), "q() cm(1,0,-0.5,2,0,0) Do(/Im#201) Q()");
+    equal(stepsOf("% Q Q\nBT (Q \\) (Q) Q) Tj<51>Tj[(Q)-3 <51>]TJ ET\rq"), "BT() Tj(null) Tj(null) TJ(null,-3,null) ET() q()");
+    equal(stepsOf("/Span <</MCID 0 /Q (Q)>> BDC EMC"), "BDC(/Span,/MCID,0,/Q,null) EMC()");
+  });
+  test("a small picture between the steps is skipped, even when its data looks like steps", function () {
+    equal(stepsOf("q BI /W 2 /H 1 ID Q EI \x01\x80 Q EI Q"), "q() BI() ID(/W,2,/H,1) EI() Q()");
+    equal(stepsOf("BI ID Q Q Q"), "BI() ID()"); // it never ends
+  });
+  test("mistakes never stop the reader", function () {
+    equal(["q > Q", "q ] Q", "q } { Q", "q >> Q", "q << [ Q"].map(stepsOf), Array(5).fill("q() Q()"));
+    equal(stepsOf("q ) Q"), "q() )() Q()"); // this one is reported
+    equal(["q (Q", "q <51", "q /", "q %", "q (\\"].map(stepsOf), Array(5).fill("q()"));
+  });
+  test("Compress PDF opens a page that has a bracket too many", async function () {
+    const image = { data: await photoJpg(1200, 1200), w: 1200, h: 1200, dict: { Filter: "DCTDecode" } };
+    const file = await pdfWith({ A: image }, [[[288, 288], "q ) ] > 288 0 0 288 0 0 cm /A Do Q"]]);
+    const { changed } = await Compress.compressPdf(file, "", async function () {}, function () {});
+    equal(changed, [1, 1, 1]);
+  });
+
   group("Making a PDF of images");
 
   const round = function (place) { return Object.values(place).map(Math.round); };

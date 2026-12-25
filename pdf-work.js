@@ -4,7 +4,8 @@
 // 2. Opening    reading a PDF, and finding what the user should know about it
 // 3. Building   making one PDF out of several, or out of some pages
 // 4. Cleaning   removing what programs and cameras left on pages and in photos
-// 5. ZIP        putting several PDFs in one file
+// 5. Steps      reading the drawing instructions of a page
+// 6. ZIP        putting several PDFs in one file
 //
 // The library's own copyPages() copies what a page looks like, but breaks links between
 // pages and drops bookmarks, form fields and layers. buildPdf() keeps them.
@@ -829,7 +830,92 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 5. ZIP
+  // 5. Steps. A page is drawn by a list of steps, each with its values before it: "1 0 0 1 50 50 cm /Photo Do".
+  // ---------------------------------------------------------------------------
+
+  // The library has parseContentStream() for this, but it never ends when a page has a bracket that nothing belongs to.
+  // This one goes on after any mistake.
+
+  const BLANK = 1, SIGN = 2; // everything else belongs to a word
+  const KINDS = new Uint8Array(256);
+  for (const code of [0, 9, 10, 12, 13, 32]) KINDS[code] = BLANK;
+  for (const sign of "()<>[]{}/%") KINDS[sign.charCodeAt(0)] = SIGN;
+
+  // Calls visit(name, values, at) for every step, with the place where its name starts. Of the values, numbers stay
+  // numbers, and names have their "/". All others are null. A ")" that nothing belongs to counts as a step too: some
+  // programs, such as Firefox, don't draw anything after it.
+  function readSteps(bytes, visit) {
+    const text = Array.from({ length: Math.ceil(bytes.length / 8192) }, function (_, i) {
+      return String.fromCharCode(...bytes.subarray(i * 8192, (i + 1) * 8192));
+    }).join("");
+    const end = bytes.length;
+    let at = 0, values = [];
+    const skipWord = function () { while (at < end && !KINDS[bytes[at]]) at++; };
+    while (at < end) {
+      const from = at, sign = text[at];
+      if (KINDS[bytes[at]] === BLANK) {
+        at++;
+      } else if (sign === "%") { // a remark, up to the end of the line
+        while (at < end && bytes[at] !== 10 && bytes[at] !== 13) at++;
+      } else if (sign === "(") { // text, which can have brackets in it
+        let depth = 0;
+        do {
+          if (text[at] === "\\") at++;
+          else if (text[at] === "(") depth++;
+          else if (text[at] === ")") depth--;
+          at++;
+        } while (at < end && depth);
+        values.push(null);
+      } else if (sign === "<" && text[at + 1] !== "<") { // text or data, as numbers
+        at = text.indexOf(">", at) + 1 || end;
+        values.push(null);
+      } else if (sign === "/") {
+        at++;
+        skipWord();
+        values.push(text.slice(from, at));
+      } else if (KINDS[bytes[at]] === SIGN) { // lists, and signs that nothing belongs to
+        if (sign === ")") visit(sign, [], at);
+        at += text[at + 1] === sign && "<>".includes(sign) ? 2 : 1;
+      } else {
+        skipWord();
+        const word = text.slice(from, at);
+        if (/^[-+.\d]/.test(word)) {
+          values.push(parseFloat(word) || 0);
+          continue;
+        }
+        visit(word, values, from);
+        values = [];
+        if (word === "ID") at = findPictureEnd(text, at);
+      }
+    }
+  }
+
+  // A small picture can be between the steps. Its data can have the word for its end in it by chance, so what comes
+  // after it must look like steps again.
+  function findPictureEnd(text, from) {
+    const ends = /EI(?=[\0\t\n\f\r ][\t\n\f\r -~]{0,12}|$)/g;
+    ends.lastIndex = from;
+    for (let found; (found = ends.exec(text));) {
+      const after = text.slice(found.index + 2, found.index + 14);
+      if (/^[\0\t\n\f\r -~]*$/.test(after)) return found.index;
+    }
+    return text.length;
+  }
+
+  // The steps of a page as one list of bytes. A page can have them in several parts.
+  function joinStreams(Lib, streams) {
+    const parts = streams.map(function (stream) { return Lib.decodePDFRawStream(stream).decode(); });
+    const all = new Uint8Array(parts.reduce(function (sum, part) { return sum + part.length + 1; }, 0)).fill(32);
+    let at = 0;
+    for (const part of parts) {
+      all.set(part, at);
+      at += part.length + 1;
+    }
+    return all;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. ZIP
   // ---------------------------------------------------------------------------
 
   // Puts files in one ZIP file, and gives it as a Blob. Each file is [name, bytes or Blob], and every
@@ -866,7 +952,7 @@
 
   window.PdfWork = {
     load, loadLibrary, openPdf, joinPdfs, takePages, makeZip, problem, pause,
-    // For pdf-details.js and compress-work.js. The first argument of each is the library.
-    tools: { itemsOn, readNames, isSignature, makeStamp, visitAll, removeUnused, removeProgramData, cleanPhotos, readFilters, readJpg },
+    // For pdf-details.js and compress-work.js. The first argument of most is the library.
+    tools: { itemsOn, readNames, isSignature, makeStamp, visitAll, removeUnused, removeProgramData, cleanPhotos, readFilters, readJpg, readSteps, joinStreams },
   };
 })();
