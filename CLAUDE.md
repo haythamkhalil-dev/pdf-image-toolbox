@@ -173,6 +173,8 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   but takes about twice as long.
 - The shared code changed: screenshots of Merge, Split, Images to PDF and File details are identical. In Pages, the text on the small
   pictures is smoothed in gray now, not in colors.
+- The live site with PDF to images (2026-12-25): its files match the repo, and all 178 tests pass there in both browsers. In Brave, the
+  tool also works there without internet, and it contacts no other site.
 - Not tested: PDF to images on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
