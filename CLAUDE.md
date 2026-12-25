@@ -4,6 +4,9 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
+**2026-12-25, evening: Compress PDF** is on the live site, the eighth tool. It isn't tested on the phone yet, and its Arabic isn't
+reviewed yet. Both are needed for version 1.4.
+
 **2026-12-25: version 1.3** is on the live site, with a seventh tool: **PDF to images**. Each page of a PDF becomes a JPG or PNG, in one
 of three sizes, and several come as a ZIP. The maintainer tested it on the phone and reviewed its Arabic (one text changed): all fine.
 The tag is `v1.3.0`, on the commit "docs: version 1.3". The new look below is also part of it.
@@ -177,11 +180,31 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - The live site with PDF to images (2026-12-25): its files match the repo, and all 178 tests pass there in both browsers. In Brave, the
   tool also works there without internet, and it contacts no other site.
 - **PDF to images on the maintainer's Android phone** (2026-12-25), from the live site: everything works well.
-- Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard use in Firefox, much
-  larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
+- **How much smaller PDFs get** (2026-12-25), measured on about 90 files before Compress PDF was designed. At the medium level: scans in
+  color and gray with 300 dots per inch keep 15 to 20% of their size, those with 200 dots about half, phone photos of paper 6%, a report
+  with photos 2%. PDFs that are mostly text keep 80 to 100%, and a few 40 to 60%, because their fonts weren't packed. Fax and JBIG2 scans
+  stay as they are.
+- **Compress PDF** (2026-12-25, on the laptop): all 199 tests pass in both browsers, and it works in both when opened from the folder.
+  In Brave only: keyboard only, dropping a file, choosing another file during the work, 320 px and 200% zoom, light and dark, both
+  languages, and the update from version 1.3, which then works offline. 27 mistakes were put into the code on purpose, and the tests
+  noticed all of them.
+- 135 PDFs went through it in both browsers, at all three levels: real scans, manuals and forms, locked, signed, with tags, layers and
+  attached files, and files made for this, with images turned, mirrored, see-through and in unusual colors. qpdf finds no mistakes in
+  the new ones that weren't in the old ones. They have the same pages and the same text, and look the same with Poppler, only less
+  sharp at the low level. ExifTool found nothing hidden in the photos.
+- Compress PDF and size, all three levels together: 40 phone photos (164 MB) took 13 to 17 seconds and about 730 MB of memory more, and
+  60 gray scans (83 MB) 20 seconds. A real manual with 342 screenshots (47 MB) took 40 seconds and became 15 MB. 15,000 pages of text took 2
+  seconds. The page was frozen for up to 0.7 seconds, and for 1.2 with a single image of 81 million pixels.
+- Saving a PDF with 65,000 objects took 30 seconds in every PDF tool, and now takes 0.6.
+- The shared code changed: screenshots of Merge, Split, Images to PDF, Pages, Resize images and File details are identical, except for
+  the links at the top, which now always have a line of their own.
+- The live site with Compress PDF (2026-12-25): its files match the repo, and all 199 tests pass there in both browsers. In Brave, the
+  tool also works there without internet, and it contacts no other site.
+- Not tested: Compress PDF on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
+  use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** **Compress PDF** (step 16), which is important to the maintainer. What is known about it is in the technical notes.
-Measure first how much smaller real PDFs get.
+**Next step:** the maintainer tests Compress PDF on the phone and reviews its Arabic. Then release 1.4 (step 16), and go on with page
+numbers.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -215,7 +238,10 @@ saves the upload, which matters on a slow connection.
 - **PDF to images**: turn all pages or some of them into JPG or PNG, small, medium or large enough for printing. One page comes as an
   image, several as a ZIP.
 
-**Later, one at a time:** compress PDF, page numbers, watermark.
+- **Compress PDF**: make a PDF smaller. All three qualities are made at once, with their real sizes, and a piece of a page shows
+  before and after.
+
+**Later, one at a time:** page numbers, watermark.
 
 **Not for now:** PDF to Word.
 
@@ -232,8 +258,11 @@ saves the upload, which matters on a slow connection.
   text is missing. When a PDF can't be drawn, or the browser is too old for it, each
   sheet has its number instead, and it says so.
 - A damaged PDF may open with pages missing. All PDF tools warn when they can tell.
+- Compress PDF only makes photos and scans a lot smaller. Images in the colors for printing (CMYK), JPEG 2000 images, images with a
+  see-through color or in a pattern, and black and white scans stay as they are. It says why a PDF doesn't get much smaller, and offers
+  no download when nothing is gained. Attached files, tags, page labels, scripts, title and author stay.
 - File details always drops the second list of details (XMP), and with it the marks for archives (PDF/A) and accessibility
-  (PDF/UA). It says so. The accessibility tags themselves stay.
+  (PDF/UA). So does Compress PDF. Both say so. The accessibility tags themselves stay.
 - Photos in File details keep their color profile, which can name a screen or a program. An HDR layer that is written in an
   unknown way, or doesn't fit the photo, is dropped, and it says so. Photos to look around in (360°) become flat, and it
   doesn't say so.
@@ -266,10 +295,11 @@ saves the upload, which matters on a slow connection.
 13. **Release 1.1**: done.
 14. **Pages** (rotate, delete and move) and **release 1.2**: done.
 15. **PDF to images** and **release 1.3**: done.
-16. **Later tools**, one at a time, in the order listed above. Each finished tool is a release (1.4, 1.5 and so on), once the
+16. **Compress PDF**: built and live, waits for the phone test and the Arabic review. Then **release 1.4**.
+17. **Later tools**, one at a time, in the order listed above. Each finished tool is a release (1.5, 1.6 and so on), once the
     maintainer tested it on the phone and reviewed its Arabic. A small one such as 1.2.1 is only for a fix that people need
-    right away. For a release: update the README and the Status section, commit "docs: version 1.4", push, and put the tag
-    `v1.4.0` on that commit.
+    right away. For a release: update the README and the Status section, commit "docs: version 1.5", push, and put the tag
+    `v1.5.0` on that commit.
 
 ## Technical notes
 
@@ -385,22 +415,37 @@ saves the upload, which matters on a slow connection.
   first screen stays fast. Beside the files all family projects have:
   - The work, without interface code: `pdf-work.js` opens, joins and splits PDFs, `pdf-details.js` reads and changes what
     a PDF says about itself, `pdf-pictures.js` draws pages, `image-work.js` reads images and makes a PDF of them, `photo-details.js` reads and removes
-    what a photo says about itself, and `resize-work.js` makes images smaller.
-  - The screens: each tool has its own file (`merge.js`, `split.js`, `pages.js`, `images.js`, `export.js`, `resize.js`, `details.js`).
+    what a photo says about itself, `resize-work.js` makes images smaller, `compress-work.js` makes PDFs smaller, and
+    `shrink-work.js` makes the images in them smaller.
+  - The screens: each tool has its own file (`merge.js`, `split.js`, `pages.js`, `compress.js`, `images.js`, `export.js`, `resize.js`, `details.js`).
     `shared.js` has what they have in common (sheets, pictures, file, password, the field for pages, messages). `file-list.js` is the list of files that Merge, Images
-    to PDF, Resize images and photos in File details share, and `one-file.js` the screen for one file that Split, Pages, PDF to images and PDFs in File details share.
+    to PDF, Resize images and photos in File details share, and `one-file.js` the screen for one file that Split, Pages, Compress PDF,
+    PDF to images and PDFs in File details share.
   - File details has two screens in one place, one for a PDF (`details.js`) and one for photos (`photos.js`). `photos.js` looks
     inside the chosen files and shows the right one (`sortDetails()`).
   - `offline.js` is the page's side of `sw.js`: the new version message and the install button. `test-files/` holds small
     samples for the tests.
-- **Compress PDF** (an idea, nothing is tested yet): the maintainer wants it, because it's a job that many people have, such as a scan
-  that is too large for an email. Most of the size of such PDFs is in photos and scans, and the parts for making those smaller are
-  here: `resize-work.js` makes images smaller, and `cleanPhotos()` shows how to replace one inside a PDF. Text stays text, and is never
-  turned into a picture. Things to decide and check:
-  - Say how large the new PDF is before the download, as Resize images does, and keep the old image when a new one isn't smaller.
-  - A PDF that is mostly text hardly gets smaller. Say so, and don't promise a size.
-  - Black and white scans (fax, JBIG2) are small already. As JPG they would get larger.
-  - Images with a mask or unusual colors (CMYK), and one image used on several pages, need care.
+- **Compress PDF** opens and saves the whole document, like File details. `compress-work.js` finds the images, packs the rest and puts
+  the PDF together, and `shrink-work.js` makes the new images.
+  - **Pixels for each inch count, not pixels**: `findPlaces()` reads the drawing instructions of all pages, to know how large each image
+    is on paper. The levels are 200, 150 and 100 pixels for an inch, with JPG quality 0.8, 0.7 and 0.5. Many phone apps make pages as
+    large as the photo has pixels, so such a page counts as A4.
+  - **All three levels are made in one go**, because opening an image takes most of the time. So the sizes on the screen are real.
+  - **The images are made in workers**, or the page would freeze, and Chromium saves a JPG only when the page has nothing else to do, or
+    after a whole second. From the folder, a worker can only start from text. So `shrinkWork()` is one function that uses nothing from
+    outside, apart from `unfilter`, `nearest` and `isAlike`, whose text is handed over too. Without workers, it runs on the page.
+  - **Gray stays gray**: a canvas only saves color, and a printer would count such a page as a color page. So `makeGrayJpg()` writes gray
+    JPGs itself. It's as exact as the browser's, and the files are 2 to 4% larger than the best possible.
+  - **No color profile is used** when an image is opened, and the new one keeps the color space of the old one. So the numbers mean the same.
+  - **See-through images** are shrunk with `average()`, where pixels that can't be seen don't count. Otherwise logos get a dark edge.
+  - A new image is only used when it's worth it: at least 15% smaller, or half as large for images that were packed without loss, such
+    as screenshots.
+  - Without any loss: fonts and other data that aren't packed (or badly) are packed, streams that are there twice are kept once, and
+    long lists become objects of their own. It checks the 40 largest streams first, and stops when packing them again gains nothing.
+  - What could still be done: CMYK and JPEG 2000 images need a decoder that gives all colors. Fonts could be cut down to the
+    letters that are used, which is difficult.
+- **The library was slow at saving many objects**: it looked through its whole list for each one. `saveQuickly()` in `pdf-work.js`
+  corrects that from outside, using an internal part (`appendEntry`). Check it when updating the library.
 - **Arabic page numbers and watermarks** need care: the built-in PDF fonts have no Arabic, and a
   font alone doesn't join or order the letters. Drawing the text as an image is the simple way.
 
@@ -410,13 +455,18 @@ saves the upload, which matters on a slow connection.
 
 **Decided:**
 
+- Compress PDF (2026-12-25) has one choice, the quality, with the real size beside each. People often have a limit, such as 5 MB for an
+  email, so they can see which one fits. "Medium" is the usual one: in a scan, letters of 6 points can still be read well.
+- It shows a piece of a page before and after, because the question is always whether a scan can still be read. It takes the place with
+  the most detail in the heaviest image. Small pictures of whole pages wouldn't show any difference.
+- When nothing gets smaller, there is no download button, only the reason.
+- With eight links, the line of tools doesn't fit beside the name anymore, so it's always below it.
 - PDF to images (2026-12-25) has only two choices besides the pages, size and format. The usual size is "Medium", 1920 pixels on the
   longest side, sharp on a full screen. "Large" has 3500, which is 300 dots per inch on A4. The names are those of Resize images.
 - It gives JPG unless PNG is chosen, always with high quality (0.9), because text gets smudges with less. For smaller files there is
   "Small", and Resize images.
 - All pages are used unless some are typed, with the same field as in Split. Long work can be stopped, because a PDF with
   thousands of pages takes minutes.
-- With seven links, the line of tools moves under the name below 1080 px. More links need more room: about 100 px each.
 - The tool links are one line that can be swiped on phones (2026-12-24), instead of two lines or a menu. It has room for all planned
   tools, saves space, and nothing is hidden behind a button. The chosen link moves to the middle, and the line fades out where more
   links are.
@@ -509,6 +559,8 @@ project so far: the other tools of the family need it too (colors, colored area,
 - **For photos in File details** the strip shows the new photos, turned the right way. The list below says what is in the old ones,
   with the place first and in bold. More than six photos are listed after a click, so that the button isn't far down.
 - **In PDF to images** the strip shows small pictures of the new images, with the page numbers of the PDF. It follows the typed pages.
+- **In Compress PDF** the strip shows the same piece of a page twice, before and after, side by side or one above the other on phones.
+  The thick line under each is the size of the file. A PDF without photos or scans shows its pages as sheets, as in Split.
 - **In Resize images** the strip shows the new images. The line above each number stands for the old file, and its thick part
   for the new one, with the new size beside the number. The sentence below says how much smaller all are together. Then come the
   choices, and the list with "Before" and "After".
