@@ -4,8 +4,12 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-25, night: the first visit is ready sooner.** The buttons worked only after all 22 script files had loaded one after
-another, in Chromium browsers. Now they load side by side (`defer` in `index.html`). It will be part of version 1.5.
+**2026-12-25, night: a ninth tool, Page numbers**, on the live site. It will be version 1.5, once the maintainer tested it on the phone
+and reviewed its Arabic. Also new since version 1.4:
+
+- The first visit is ready sooner. The buttons worked only after all 22 script files had loaded one after another, in Chromium
+  browsers. Now they load side by side (`defer` in `index.html`).
+- Compress PDF no longer freezes on a page that has a bracket too many in its drawing instructions.
 
 **2026-12-25, evening: version 1.4** is on the live site, with an eighth tool: **Compress PDF**. It makes a PDF smaller in three
 qualities, with the real size of each, and shows a piece of a page before and after. The maintainer tested it on the phone and reviewed
@@ -210,10 +214,23 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - **Loading side by side** (2026-12-25, on the laptop): all 200 tests pass in both browsers, it works in both when opened from the folder,
   and the update from version 1.4 was taken and works offline (Brave). On a slow line (120 KB/s, made by a slow local server), the buttons
   work after 1.6 seconds in Brave instead of 5.2. The page itself appears after 1.3 instead of 0.5. Firefox was at 1.6 all along.
+- **Page numbers** (2026-12-25, on the laptop): all 221 tests pass in both browsers, and it works in both when opened from the folder. In
+  Brave only: keyboard only, dropping a file, another file during the work, 320 px and 200% zoom, light and dark, both languages, and the
+  update from version 1.4, which then works offline. 28 mistakes were put into the code on purpose, and the tests noticed all of them.
+- 202 PDFs went through it in both browsers, which made identical files, with choices made at random: about 150 from the test collections of
+  pdf.js and pypdf, locked, signed, with layers, forms and tags, and files made for this. 326 of their pages were compared with Poppler:
+  each looks exactly as before, except for its number, which is in the right place, upright, and can be found as text. qpdf finds no
+  mistakes in the new ones that weren't in the old ones.
+- Page numbers and size: 1,252 pages took 1.5 seconds, 15,000 pages 8, with the page frozen for up to 0.5. 40 scans (145 MB) took 2 seconds,
+  with the page frozen for up to 1 second and about 900 MB of memory more.
+- The new reader of drawing instructions, which Compress PDF uses too, gives the same as the library's for 200 PDFs, up to 40 pages
+  each. On two others, the library's never ended.
+- The shared code changed: screenshots of Merge, Split, Images to PDF, Pages, Resize images and File details are identical.
 - Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** **page numbers** (step 17). What is known about them, also in Arabic, is in the technical notes.
+**Next step:** the phone test and the Arabic review of Page numbers, then **release 1.5**. After that, the **watermark** (step 17), the last
+planned tool. It can use much of Page numbers: see the technical notes.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -250,7 +267,10 @@ saves the upload, which matters on a slow connection.
 - **Compress PDF**: make a PDF smaller. All three qualities are made at once, with their real sizes, and a piece of a page shows
   before and after.
 
-**Later, one at a time:** page numbers, watermark.
+- **Page numbers**: put a number on every page of a PDF or only on some, in one of six places, three sizes and six styles, in English and
+  Arabic, starting with any number. It warns when something is in that place already.
+
+**Later:** watermark.
 
 **Not for now:** PDF to Word.
 
@@ -275,6 +295,8 @@ saves the upload, which matters on a slow connection.
 - Photos in File details keep their color profile, which can name a screen or a program. An HDR layer that is written in an
   unknown way, or doesn't fit the photo, is dropped, and it says so. Photos to look around in (360°) become flat, and it
   doesn't say so.
+- Page numbers looks for something in the same place only on the pages that the strip shows. It can't remove numbers that are there already.
+  Like Compress PDF, it keeps the title, author, attached files and tags, and drops XMP with the marks for archives.
 - PDF to images gives at most 16 million pixels for a page, because some phones can't draw more. That only matters for very long pages.
 - In one PDF, Split has each page once, even if it was typed twice (and says so).
 - Images to PDF keeps the images as they are, so the PDF is about as large as they are together.
@@ -305,8 +327,8 @@ saves the upload, which matters on a slow connection.
 14. **Pages** (rotate, delete and move) and **release 1.2**: done.
 15. **PDF to images** and **release 1.3**: done.
 16. **Compress PDF** and **release 1.4**: done.
-17. **Later tools**, one at a time, in the order listed above. Each finished tool is a release (1.5, 1.6 and so on), once the
-    maintainer tested it on the phone and reviewed its Arabic. A small one such as 1.2.1 is only for a fix that people need
+17. **Page numbers**: done, except for the phone test, the Arabic review and **release 1.5**. Then the watermark.
+    Each finished tool is a release (1.5, 1.6 and so on), once the maintainer tested it on the phone and reviewed its Arabic. A small one such as 1.2.1 is only for a fix that people need
     right away. For a release: update the README and the Status section, commit "docs: version 1.5", push, and put the tag
     `v1.5.0` on that commit.
 
@@ -422,14 +444,14 @@ saves the upload, which matters on a slow connection.
   its description.
 - **Structure:** one page, with a link per tool such as `#merge`. The PDF library loads when a tool first needs it, so the
   first screen stays fast. Beside the files all family projects have:
-  - The work, without interface code: `pdf-work.js` opens, joins and splits PDFs, `pdf-details.js` reads and changes what
+  - The work, without interface code: `numbers-work.js` writes page numbers, `pdf-work.js` opens, joins and splits PDFs, `pdf-details.js` reads and changes what
     a PDF says about itself, `pdf-pictures.js` draws pages, `image-work.js` reads images and makes a PDF of them, `photo-details.js` reads and removes
     what a photo says about itself, `resize-work.js` makes images smaller, `compress-work.js` makes PDFs smaller, and
     `shrink-work.js` makes the images in them smaller.
-  - The screens: each tool has its own file (`merge.js`, `split.js`, `pages.js`, `compress.js`, `images.js`, `export.js`, `resize.js`, `details.js`).
+  - The screens: each tool has its own file (`merge.js`, `split.js`, `pages.js`, `numbers.js`, `compress.js`, `images.js`, `export.js`, `resize.js`, `details.js`).
     `shared.js` has what they have in common (sheets, pictures, file, password, the field for pages, messages). `file-list.js` is the list of files that Merge, Images
-    to PDF, Resize images and photos in File details share, and `one-file.js` the screen for one file that Split, Pages, Compress PDF,
-    PDF to images and PDFs in File details share.
+    to PDF, Resize images and photos in File details share, and `one-file.js` the screen for one file that Split, Pages, Page numbers,
+    Compress PDF, PDF to images and PDFs in File details share.
   - File details has two screens in one place, one for a PDF (`details.js`) and one for photos (`photos.js`). `photos.js` looks
     inside the chosen files and shows the right one (`sortDetails()`).
   - `offline.js` is the page's side of `sw.js`: the new version message and the install button. `test-files/` holds small
@@ -455,8 +477,22 @@ saves the upload, which matters on a slow connection.
     letters that are used, which is difficult.
 - **The library was slow at saving many objects**: it looked through its whole list for each one. `saveQuickly()` in `pdf-work.js`
   corrects that from outside, using an internal part (`appendEntry`). Check it when updating the library.
-- **Arabic page numbers and watermarks** need care: the built-in PDF fonts have no Arabic, and a
-  font alone doesn't join or order the letters. Drawing the text as an image is the simple way.
+- **Page numbers** opens and saves the whole document, like File details and Compress PDF.
+  - **The numbers are real text**, not images: sharp in print, small, and they can be searched. The built-in PDF fonts have no Arabic, and a
+    font alone doesn't join or order the letters. So `lib/page-numbers-font.js` has a tiny font (4 KB) with only the letters that are needed,
+    in the shapes they have in these words. `lib/page-numbers-font.py` makes it, and is the place to add a word.
+  - The Arabic letters are written from left to right, the way they are seen. Programs put them in order again themselves. A second text for
+    that (`ActualText`) made Poppler read them backwards.
+  - **A page can leave anything behind**: another size, a color, a cut-out part, a hidden layer. `closeSteps()` closes all of it. A "Q" that
+    nothing belongs to, or a ")", is taken out: the first would undo too much, and Firefox draws nothing after the second.
+  - A white edge around the letters keeps them readable on dark pages. It's the same text once more, in a font whose letters count as
+    spaces, so each number is only once in the text of the page.
+  - Sizes are in proportion to the page, because many phone apps make pages more than a meter wide.
+  - The strip draws the number with the same font in the browser. `isTaken()` looks at the picture of the page, to see if the place is free.
+- **Reading drawing instructions:** use `readSteps()` in `pdf-work.js`, not the library's `parseContentStream()`. That one never ends when a
+  page has a bracket that nothing belongs to, which froze Compress PDF up to version 1.4.
+- **The watermark** can be written like the page numbers. But its text is free, so the tiny font isn't enough. Either draw the text as an
+  image, which the browser does well in every language, or read the shapes from a full font.
 
 ## Open questions
 
@@ -464,6 +500,12 @@ saves the upload, which matters on a slow connection.
 
 **Decided:**
 
+- Page numbers (2026-12-25): the place is chosen on a small sheet with six spots, because that needs no words, and left is left in both
+  languages. The styles are shown as they will look, also in the list, and all six are there in both languages, because an Arabic document
+  can be numbered in the English interface.
+- "First number" is for the first page that gets one, so with `2-` the page after the cover is page 1. Pages in between that get no number
+  are counted, because readers count them.
+- There is no choice of color or font. Black with a thin white edge works everywhere.
 - Compress PDF (2026-12-25) has one choice, the quality, with the real size beside each. People often have a limit, such as 5 MB for an
   email, so they can see which one fits. "Medium" is the usual one: in a scan, letters of 6 points can still be read well.
 - It shows a piece of a page before and after, because the question is always whether a scan can still be read. It takes the place with
@@ -579,6 +621,8 @@ project so far: the other tools of the family need it too (colors, colored area,
 - **In PDF to images** the strip shows small pictures of the new images, with the page numbers of the PDF. It follows the typed pages.
 - **In Compress PDF** the strip shows the same piece of a page twice, before and after, side by side or one above the other on phones.
   The thick line under each is the size of the file. A PDF without photos or scans shows its pages as sheets, as in Split.
+- **In Page numbers** the strip starts with a real piece of a page, enlarged, with its number. If something is in that place already, it's that
+  page. Then come the pages as small pictures, with a purple mark where the number goes, and the number itself as the caption.
 - **In Resize images** the strip shows the new images. The line above each number stands for the old file, and its thick part
   for the new one, with the new size beside the number. The sentence below says how much smaller all are together. Then come the
   choices, and the list with "Before" and "After".
