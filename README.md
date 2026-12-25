@@ -4,10 +4,9 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 
 **[Open the app](https://haythamkhalil.dev/pdf-image-toolbox/)**
 
-> **Status: version 1.3, and Compress PDF, which is new.** The seven tools of version 1.3 were tested in Brave and Firefox on
-> a Linux laptop, and in Brave on an Android phone. Compress PDF was only tested on the laptop so far. **Not tested yet:**
-> iPhone and Safari, and screen readers. The app has labels and announcements for screen readers, but nobody has tried it
-> with one.
+> **Status: version 1.4.** All eight tools were tested in Brave and Firefox on a Linux laptop, and in Brave on an Android
+> phone. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for screen
+> readers, but nobody has tried it with one.
 
 ## Features
 

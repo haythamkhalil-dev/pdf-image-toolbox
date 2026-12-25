@@ -4,8 +4,10 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-25, evening: Compress PDF** is on the live site, the eighth tool. It isn't tested on the phone yet, and its Arabic isn't
-reviewed yet. Both are needed for version 1.4.
+**2026-12-25, evening: version 1.4** is on the live site, with an eighth tool: **Compress PDF**. It makes a PDF smaller in three
+qualities, with the real size of each, and shows a piece of a page before and after. The maintainer tested it on the phone and reviewed
+its Arabic: all fine, no text changed. The tag is `v1.4.0`, on the commit "docs: version 1.4". Also new: PDFs with very many objects are
+saved much faster, in all tools.
 
 **2026-12-25: version 1.3** is on the live site, with a seventh tool: **PDF to images**. Each page of a PDF becomes a JPG or PNG, in one
 of three sizes, and several come as a ZIP. The maintainer tested it on the phone and reviewed its Arabic (one text changed): all fine.
@@ -200,11 +202,12 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   the links at the top, which now always have a line of their own.
 - The live site with Compress PDF (2026-12-25): its files match the repo, and all 199 tests pass there in both browsers. In Brave, the
   tool also works there without internet, and it contacts no other site.
-- Not tested: Compress PDF on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
+- **Compress PDF on the maintainer's Android phone** (2026-12-25), from the live site: everything works. A PDF with a password wasn't tried
+  there, only on the laptop.
+- Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** the maintainer tests Compress PDF on the phone and reviews its Arabic. Then release 1.4 (step 16), and go on with page
-numbers.
+**Next step:** **page numbers** (step 17). What is known about them, also in Arabic, is in the technical notes.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -295,7 +298,7 @@ saves the upload, which matters on a slow connection.
 13. **Release 1.1**: done.
 14. **Pages** (rotate, delete and move) and **release 1.2**: done.
 15. **PDF to images** and **release 1.3**: done.
-16. **Compress PDF**: built and live, waits for the phone test and the Arabic review. Then **release 1.4**.
+16. **Compress PDF** and **release 1.4**: done.
 17. **Later tools**, one at a time, in the order listed above. Each finished tool is a release (1.5, 1.6 and so on), once the
     maintainer tested it on the phone and reviewed its Arabic. A small one such as 1.2.1 is only for a fix that people need
     right away. For a release: update the README and the Status section, commit "docs: version 1.5", push, and put the tag
