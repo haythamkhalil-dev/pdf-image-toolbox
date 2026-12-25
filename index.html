@@ -460,27 +460,29 @@
     <button type="button" class="link" id="install" data-i18n="install" hidden>Install as an app</button>
   </footer>
 
-  <script src="app.js"></script>
-  <script src="pdf-work.js"></script>
-  <script src="pdf-pictures.js"></script>
-  <script src="pdf-details.js"></script>
-  <script src="image-work.js"></script>
-  <script src="photo-details.js"></script>
-  <script src="resize-work.js"></script>
-  <script src="shrink-work.js"></script>
-  <script src="compress-work.js"></script>
-  <script src="shared.js"></script>
-  <script src="offline.js"></script>
-  <script src="file-list.js"></script>
-  <script src="one-file.js"></script>
-  <script src="merge.js"></script>
-  <script src="split.js"></script>
-  <script src="pages.js"></script>
-  <script src="compress.js"></script>
-  <script src="images.js"></script>
-  <script src="export.js"></script>
-  <script src="resize.js"></script>
-  <script src="details.js"></script>
-  <script src="photos.js"></script>
+  <!-- "defer" lets them load side by side, and they still run in this order. Without it, Chromium loads them one after
+       another, because the security policy is in the page, and the first visit took three times as long. -->
+  <script defer src="app.js"></script>
+  <script defer src="pdf-work.js"></script>
+  <script defer src="pdf-pictures.js"></script>
+  <script defer src="pdf-details.js"></script>
+  <script defer src="image-work.js"></script>
+  <script defer src="photo-details.js"></script>
+  <script defer src="resize-work.js"></script>
+  <script defer src="shrink-work.js"></script>
+  <script defer src="compress-work.js"></script>
+  <script defer src="shared.js"></script>
+  <script defer src="offline.js"></script>
+  <script defer src="file-list.js"></script>
+  <script defer src="one-file.js"></script>
+  <script defer src="merge.js"></script>
+  <script defer src="split.js"></script>
+  <script defer src="pages.js"></script>
+  <script defer src="compress.js"></script>
+  <script defer src="images.js"></script>
+  <script defer src="export.js"></script>
+  <script defer src="resize.js"></script>
+  <script defer src="details.js"></script>
+  <script defer src="photos.js"></script>
 </body>
 </html>

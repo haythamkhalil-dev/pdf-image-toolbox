@@ -3384,6 +3384,12 @@
     }
     equal(found, []);
   });
+  test("the scripts of the page load side by side", async function () {
+    const page = new DOMParser().parseFromString(await read("index.html"), "text/html");
+    const scripts = Array.from(page.scripts);
+    equal(scripts.length > 20, true);
+    equal(scripts.filter(function (script) { return !script.defer; }).map(function (script) { return script.getAttribute("src"); }), []);
+  });
   test("style.css uses start and end, never left and right", async function () {
     const css = (await read("style.css")).replace(/\/\*[\s\S]*?\*\//g, "");
     equal(css.match(/\b(left|right)\b/g) || [], []);
