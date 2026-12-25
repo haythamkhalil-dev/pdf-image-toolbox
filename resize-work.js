@@ -220,6 +220,20 @@
     return { blob, kind, width, height, kept: true, small: await check(image, blob, image) };
   }
 
+  // Saves a canvas with a page that was drawn on white, for PDF to images. Gives the file as a Blob, and empties the
+  // canvas. Fails like makeImage().
+  async function savePage(canvas, kind, quality) {
+    if (isBlocked()) throw problem("blocked");
+    const { width, height } = canvas;
+    const small = await makeSmall(canvas);
+    if (isSeeThrough(small)) throw problem("tooLarge"); // nothing was drawn, not even the white
+    const blob = await toBlob(canvas, TYPES[kind], quality);
+    free(canvas);
+    if (!blob || blob.type !== TYPES[kind]) throw problem("tooLarge");
+    await check({ sample: takeSample(small) }, blob, { width, height });
+    return blob;
+  }
+
   // Draws a picture in its new size, and closes it.
   async function draw(picture, { width, height, kind }) {
     const [canvas, pen] = makeCanvas(width, height);
@@ -372,5 +386,5 @@
     return made;
   }
 
-  window.ResizeWork = { openImage, planSize, planKind, canSaveWebp, makeImage, cleanWebp }; // the last one for tests.js
+  window.ResizeWork = { openImage, planSize, planKind, canSaveWebp, makeImage, savePage, cleanWebp }; // the last one for tests.js
 })();

@@ -619,6 +619,106 @@
     }
   });
 
+  test("symbols that aren't in the PDF are drawn, and text that can't be is noticed", async function () {
+    // A black square of ZapfDingbats, and Japanese in a font that the PDF only names.
+    const write = function (font, text) {
+      return makePdf([[100, 100]], function (doc, Lib) {
+        const page = doc.getPage(0).node;
+        page.set(Lib.PDFName.of("Resources"), doc.context.obj({ Font: { F: font(doc) } }));
+        page.set(Lib.PDFName.of("Contents"), doc.context.register(doc.context.stream("BT /F 100 Tf 10 20 Td " + text + " Tj ET")));
+      });
+    };
+    const symbols = await write(function () { return { Type: "Font", Subtype: "Type1", BaseFont: "ZapfDingbats" }; }, "(n)");
+    const japanese = await write(function (doc) {
+      const info = { Registry: window.PDFLib.PDFString.of("Adobe"), Ordering: window.PDFLib.PDFString.of("Japan1"), Supplement: 2 };
+      const own = doc.context.register(doc.context.obj({ Type: "Font", Subtype: "CIDFontType0", BaseFont: "HeiseiMin-W3", CIDSystemInfo: info }));
+      return { Type: "Font", Subtype: "Type0", BaseFont: "HeiseiMin-W3", Encoding: "UniJIS-UCS2-H", DescendantFonts: [own] };
+    }, "<65E5>");
+    const seen = [];
+    for (const file of [symbols, japanese]) {
+      const pictures = await window.PdfPictures.openPictures(new Blob([file]));
+      const canvas = await pictures.draw(1, 100);
+      // The middle of the square, and a corner. Squares from the fonts of a device are smaller.
+      const isDark = [[45, 50], [78, 16]].every(function ([x, y]) { return canvas.getContext("2d").getImageData(x, y, 1, 1).data[0] < 128; });
+      seen.push([isDark, pictures.lacksText()]);
+      pictures.close();
+    }
+    equal(seen, [[true, false], [false, true]]);
+  });
+  test("text in form fields is drawn, also when the program that filled them in didn't do it", async function () {
+    const file = await makePdf([[100, 100]], function (doc, Lib) {
+      const text = Lib.PDFString.of, page = doc.getPage(0).node;
+      const field = function (name, y, more) {
+        return doc.context.register(doc.context.obj({
+          Type: "Annot", Subtype: "Widget", FT: "Tx", T: text(name), F: 4, Rect: [0, y, 100, y + 40], DA: text("/Helv 60 Tf 0 g"), ...more,
+        }));
+      };
+      const fields = [field("filled", 50, { V: text("MMMMMM") }), field("empty", 0, {})];
+      const font = doc.context.obj({ Helv: { Type: "Font", Subtype: "Type1", BaseFont: "Helvetica" } });
+      page.set(Lib.PDFName.of("Annots"), doc.context.obj(fields));
+      doc.catalog.set(Lib.PDFName.of("AcroForm"), doc.context.obj({ Fields: fields, DR: { Font: font } }));
+    });
+    const pictures = await window.PdfPictures.openPictures(new Blob([file]));
+    const canvas = await pictures.draw(1, 100);
+    pictures.close();
+    const isDark = function (y) {
+      const { data } = canvas.getContext("2d").getImageData(0, y, 100, 50);
+      return data.some(function (value, i) { return i % 4 === 0 && value < 100; });
+    };
+    equal([isDark(0), isDark(50)], [true, false]);
+  });
+  test("drawing goes on in a tab in the background, also when it gets there in the middle", async function () {
+    const file = await makePdf([[100, 100]], function (doc, Lib) {
+      doc.getPage(0).drawRectangle({ x: 0, y: 0, width: 100, height: 100, color: Lib.rgb(0, 0, 0) });
+    });
+    const frame = window.requestAnimationFrame;
+    const hide = function (hidden) { Object.defineProperty(document, "hidden", { value: hidden, configurable: true }); };
+    let asked = 0;
+    window.requestAnimationFrame = function () { return ++asked; }; // such a tab gets no frames
+    try {
+      hide(true);
+      equal([(await lookAt(file, 1, CORNERS))[2], asked], ["####", 0]);
+      hide(false);
+      const drawing = lookAt(file, 1, CORNERS);
+      await until("the wait for a frame", function () { return asked; });
+      hide(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      equal((await drawing)[2], "####");
+    } finally {
+      window.requestAnimationFrame = frame;
+      delete document.hidden;
+    }
+  });
+  // A page with one image: stripes of one pixel. When the image is made smaller, they become gray.
+  const STRIPES = [2400, 700];
+  function makeStripes() {
+    const [width, height] = STRIPES;
+    return makePdf([STRIPES], function (doc, Lib) {
+      const image = doc.context.stream(new Uint8Array(width * height).map(function (_, i) { return i % 2 * 255; }), {
+        Type: "XObject", Subtype: "Image", Width: width, Height: height, ColorSpace: "DeviceGray", BitsPerComponent: 8,
+      });
+      const page = doc.getPage(0).node;
+      page.set(Lib.PDFName.of("Resources"), doc.context.obj({ XObject: { Im: doc.context.register(image) } }));
+      page.set(Lib.PDFName.of("Contents"), doc.context.register(doc.context.stream(width + " 0 0 " + height + " 0 0 cm /Im Do")));
+    });
+  }
+  // Are there still light and dark stripes in the middle?
+  function isSharp(canvas) {
+    const { data } = canvas.getContext("2d").getImageData(canvas.width / 2, canvas.height / 2, 40, 1);
+    const reds = data.filter(function (_, i) { return i % 4 === 0; });
+    return Math.max(...reds) - Math.min(...reds) > 150;
+  }
+  test("a large image on a page is only as sharp as asked for", async function () {
+    const file = await makeStripes();
+    const seen = [];
+    for (const mostPixels of [undefined, 4e6]) {
+      const pictures = await window.PdfPictures.openPictures(new Blob([file]), "", mostPixels);
+      seen.push(isSharp(await pictures.draw(1, function (shape) { return shape.width; })));
+      pictures.close();
+    }
+    equal(seen, [false, true]);
+  });
+
   group("Hidden data in Merge and Split");
 
   // Makes a PDF with two pages, and photo.jpg on the first one in two ways: as it is, and packed
@@ -866,7 +966,7 @@
 
   group("The pages to keep");
 
-  const readFor24 = function (typed) { return App.readPages(typed, 24); };
+  const readFor24 = function (typed) { return App.shared.readPages(typed, 24); };
   const short = function (ranges) { return ranges.map(function (r) { return r.from + "-" + r.to; }).join(" "); };
 
   test("pages and ranges are read in the order they were typed", function () {
@@ -888,7 +988,7 @@
     ]);
   });
   test("in one PDF, a page typed twice is there once", function () {
-    equal(["1-5, 4-8", "5, 3-7", "2, 2", "1-3, 4"].map(function (typed) { return short(App.withoutRepeats(readFor24(typed).ranges)); }),
+    equal(["1-5, 4-8", "5, 3-7", "2, 2", "1-3, 4"].map(function (typed) { return short(App.shared.withoutRepeats(readFor24(typed).ranges)); }),
       ["1-5 6-8", "5-5 3-4 6-7", "2-2", "1-3 4-4"]);
   });
   test("files are named after the PDF and its pages", function () {
@@ -1343,6 +1443,42 @@
       pen.getImageData = read;
     }
     equal([...codes, await attempt()], ["tooLarge", "blocked", "tooLarge", "fine"]);
+  });
+
+  group("Making images of pages");
+
+  test("pages get the chosen size, very long ones more, and none too much for a phone", function () {
+    const plan = function (width, height, most) { const { longest, isLong } = App.planPage({ width, height }, most); return longest + (isLong ? " long" : ""); };
+    equal([plan(595, 842, 1920), plan(842, 595, 3500), plan(30, 40, 1280), plan(200, 1000, 1000)], ["1920", "3500", "1280", "2000 long"]);
+    equal([plan(100, 3000, 1920), plan(5000, 5000, 5000), plan(1, 100000, 3500)], ["16000 long", "4000", "16000 long"]);
+  });
+  test("a drawn page becomes a file, and an empty or spoiled one isn't given out", async function () {
+    const drawn = async function () {
+      const canvas = document.createElement("canvas");
+      canvas.width = 300;
+      canvas.height = 200;
+      canvas.getContext("2d").drawImage(await createImageBitmap(new Blob([await quarters(300, 200)])), 0, 0);
+      return canvas;
+    };
+    const kinds = [];
+    for (const kind of ["JPG", "PNG"]) {
+      const canvas = await drawn(), blob = await Resize.savePage(canvas, kind, 0.9);
+      kinds.push([blob.type, await look(blob), canvas.width]);
+    }
+    equal(kinds, [["image/jpeg", "RGBW", 0], ["image/png", "RGBW", 0]]);
+
+    const attempt = async function (canvas) { try { await Resize.savePage(canvas, "PNG", 0.9); return "fine"; } catch (error) { return error.code; } };
+    const empty = document.createElement("canvas"); // as when a phone has no memory left
+    const own = HTMLCanvasElement.prototype.toBlob, other = new Blob([await picture(300, 200)], { type: "image/png" });
+    const codes = [await attempt(empty)];
+    try {
+      for (const [blob, canvas] of [[other, await drawn()], [null, await drawn()]]) {
+        HTMLCanvasElement.prototype.toBlob = function (done) { done(blob); };
+        codes.push(await attempt(canvas));
+        HTMLCanvasElement.prototype.toBlob = own;
+      }
+    } finally { HTMLCanvasElement.prototype.toBlob = own; }
+    equal(codes, ["tooLarge", "tooLarge", "tooLarge"]);
   });
 
   group("Making a PDF of images");
@@ -2310,6 +2446,234 @@
       page.find("#lang-switch").click();
       equal([page.texts("#photos-go"), page.texts("#photos-add"), shownIn(page, "#photos-files li li")[0], shownIn(page, ".notes li")],
         [["إزالة التفاصيل ثم التنزيل"], ["إضافة صور"], "المكان: 30.04440, 31.23570", [App.TEXT.ar.noteWiped]]);
+    } finally {
+      page.close();
+      try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}
+    }
+  });
+
+  group("The PDF to images screen");
+
+  function choose(page, name, value) {
+    const el = page.find("#export-" + name);
+    el.value = value;
+    if (el.localName === "input") el.dispatchEvent(new page.app.Event("input", { bubbles: true }));
+    else el.dispatchEvent(new page.app.Event("change", { bubbles: true }));
+  }
+  async function pageImages(page) {
+    page.find("#export-go").click();
+    await until("the result", function () { return page.find("#export-status a") || page.find("#export-problems li"); }, 20);
+    equal(page.texts("#export-problems li"), []);
+    const link = page.find("#export-status a");
+    return { name: link.download, bytes: new Uint8Array(await (await fetch(link.href)).arrayBuffer()) };
+  }
+  // The width of a page says which one it is, see numbered().
+  async function shapeOf(bytes) {
+    const { width, height } = await createImageBitmap(new Blob([bytes]));
+    return width + "x" + height;
+  }
+  const smallPictures = function (page) { return page.all("#export-strip canvas").length; };
+
+  test("it starts with one button, and shows small pictures of the new images", async function () {
+    const page = await openTool("export");
+    const shown = function () { return page.texts(".actions .button:not([hidden])"); };
+    try {
+      equal([shown(), page.find("#export-empty").hidden, page.find("#export-file").hidden], [["Choose a PDF"], false, true]);
+      await page.add(["a.pdf", await makePdf(numbered(24))]);
+      equal([shown(), page.find("#export-empty").hidden], [["Make images and download", "Choose another PDF"], true]);
+      equal([page.texts(".caption").map(function (text) { return text.trim(); }), page.texts(".skipped"), page.texts("#export-sum")], [
+        ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "pages 11\u201323", "24"], ["+13"], ["You'll get 24 JPG images in one ZIP file."],
+      ]);
+      await until("the pictures", function () { return smallPictures(page) === 11; }, 20);
+      equal(page.texts(".notes li"), []);
+    } finally { page.close(); }
+  });
+  test("the strip and the sentence follow the typed pages and the format, and mistakes are shown", async function () {
+    const page = await openTool("export");
+    const see = function () { return [page.texts(".caption").map(function (text) { return text.trim(); }).join(" "), page.texts("#export-sum")[0]]; };
+    const field = page.find("#export-pages"), wrong = function () { return page.texts("#export-wrong")[0]; };
+    try {
+      await page.add(["a.pdf", await makePdf(numbered(24))]);
+      choose(page, "pages", "5, 2-3, 5");
+      choose(page, "format", "PNG");
+      equal(see(), ["5 2 3", "You'll get 3 PNG images in one ZIP file."]);
+      await until("the pictures", function () { return smallPictures(page) === 3; }, 20);
+      choose(page, "pages", "7");
+      equal(see(), ["7", "You'll get 1 PNG image."]);
+      choose(page, "pages", "1-8, 11-14, 16-20"); // the ones left out aren't in one row
+      equal(see()[0], "1 2 3 4 5 6 7 8 11 12 6 pages 20");
+      choose(page, "pages", "30");
+      equal([wrong(), page.texts("#export-sum")[0]], ["", ""]);
+      page.find("#export-go").click();
+      equal([wrong(), page.doc.activeElement === field, page.find("#export-status").textContent], ["There is no page 30. This PDF has 24 pages.", true, ""]);
+      choose(page, "pages", "");
+      equal([wrong(), page.texts("#export-sum")[0]], ["", "You'll get 24 PNG images in one ZIP file."]);
+    } finally { page.close(); }
+  });
+  test("one page becomes one image with the chosen size and format, and a change takes it away", async function () {
+    const page = await openTool("export");
+    try {
+      const colors = function (doc, Lib) {
+        const put = function (x, y, color) { doc.getPage(1).drawRectangle({ x, y, width: 100, height: 50, color: Lib.rgb(...color) }); };
+        put(0, 50, [0.86, 0.12, 0.12]); // the same quarters as in quarters()
+        put(100, 50, [0.12, 0.67, 0.24]);
+        put(0, 0, [0.16, 0.24, 0.82]);
+      };
+      await page.add(["my contract.pdf", await makePdf([[100, 200], [200, 100]], colors)]);
+      choose(page, "pages", "2");
+      const jpg = await pageImages(page);
+      equal([jpg.name, await shapeOf(jpg.bytes), await look(new Blob([jpg.bytes])), jpg.bytes[0]], ["my contract-page-2.jpg", "1920x960", "RGBW", 0xff]);
+      equal(page.texts("#export-status")[0].startsWith("Your image is ready: "), true);
+      choose(page, "size", "1280");
+      equal(page.find("#export-status a"), null);
+      choose(page, "format", "PNG");
+      const png = await pageImages(page);
+      equal([png.name, await shapeOf(png.bytes), await look(new Blob([png.bytes])), png.bytes[1]], ["my contract-page-2.png", "1280x640", "RGBW", 0x50]);
+    } finally { page.close(); }
+  });
+  test("scans stay sharp in the images", async function () {
+    const page = await openTool("export");
+    try {
+      await page.add(["scan.pdf", await makeStripes()]);
+      choose(page, "size", "3500");
+      choose(page, "format", "PNG");
+      const picture = await createImageBitmap(new Blob([(await pageImages(page)).bytes]));
+      const canvas = document.createElement("canvas");
+      canvas.width = picture.width;
+      canvas.height = picture.height;
+      canvas.getContext("2d").drawImage(picture, 0, 0);
+      equal([canvas.width, isSharp(canvas)], [4800, true]); // wide pages get more, see planPage()
+    } finally { page.close(); }
+  });
+  test("several pages come as a ZIP, with names that keep their order", async function () {
+    const page = await openTool("export");
+    try {
+      await page.add(["\u0639\u0642\u062f.pdf", await makePdf(numbered(12))]);
+      choose(page, "pages", "10, 2");
+      choose(page, "size", "1280");
+      const zip = await pageImages(page);
+      await Work.makeZip([]); // loads the ZIP library in this window too
+      const files = window.fflate.unzipSync(zip.bytes), seen = [];
+      for (const name in files) seen.push(name + " " + await shapeOf(files[name]));
+      equal([zip.name, seen], ["\u0639\u0642\u062f-images.zip", ["\u0639\u0642\u062f-page-10.jpg 704x1280", "\u0639\u0642\u062f-page-02.jpg 653x1280"]]);
+      equal(page.texts("#export-status")[0].startsWith("Your ZIP file is ready: 2 images, "), true);
+    } finally { page.close(); }
+  });
+  test("long work can be stopped, and started again", async function () {
+    const page = await openTool("export");
+    const other = page.find("#export-add"), go = page.find("#export-go");
+    const open = page.app.PdfPictures.openPictures;
+    let closed = 0;
+    try {
+      await page.add(["a.pdf", await makePdf(numbered(30))]);
+      page.app.PdfPictures.openPictures = async function (...values) {
+        const pictures = await open(...values);
+        return {
+          ...pictures,
+          close: function () { closed++; pictures.close(); },
+          draw: async function (...wish) { await new Promise(function (done) { setTimeout(done, 120); }); return pictures.draw(...wish); },
+        };
+      };
+      go.click();
+      equal([other.disabled, other.textContent, go.getAttribute("aria-disabled")], [true, "Choose another PDF", "true"]);
+      await until("the count", function () { return /^Making image \d+ of 30/.test(page.find("#export-status").textContent); }, 10);
+      equal([other.disabled, other.textContent], [false, "Stop"]);
+      other.click();
+      await until("the end", function () { return other.textContent === "Choose another PDF"; }, 5);
+      equal([page.find("#export-status").textContent, page.texts("#export-problems li"), page.texts("#export-said"), closed], ["", [], ["Stopped. No images were saved."], 1]);
+      page.app.PdfPictures.openPictures = open;
+      choose(page, "pages", "3");
+      equal((await pageImages(page)).name, "a-page-3.jpg");
+    } finally { page.close(); }
+  });
+  test("a page that can't become an image is named, and text that will be missing too", async function () {
+    const page = await openTool("export");
+    const open = page.app.PdfPictures.openPictures;
+    try {
+      page.app.PdfPictures.openPictures = async function (...values) {
+        const pictures = await open(...values);
+        return {
+          ...pictures, lacksText: function () { return true; },
+          draw: function (number, ...rest) { return number === 2 ? Promise.reject(new Error("no")) : pictures.draw(number, ...rest); },
+        };
+      };
+      await page.add(["a.pdf", await makePdf([[100, 200], [100, 200], [100, 900]])]);
+      await until("the notes", function () { return page.texts(".notes li").length === 2; }, 20);
+      equal([page.texts(".notes li"), smallPictures(page)], [[App.TEXT.en.noteLackingText, App.TEXT.en.noteLong], 2]);
+      page.find("#export-go").click();
+      await until("the error", function () { return page.texts("#export-problems li").length; }, 20);
+      equal(page.texts("#export-problems li"), [App.TEXT.en.errorExport.replace("{page}", "2")]);
+      choose(page, "pages", "1");
+      equal([page.texts("#export-problems li"), page.texts(".notes li")], [[], [App.TEXT.en.noteLackingText]]);
+      equal((await pageImages(page)).name, "a-page-1.jpg");
+    } finally { page.close(); }
+  });
+  test("a locked file asks for its password first, and a wrong file changes nothing", async function () {
+    const page = await openTool("export");
+    const open = page.app.PdfPictures.openPictures;
+    let openNow = 0;
+    page.app.PdfPictures.openPictures = async function (...values) {
+      const pictures = await open(...values);
+      openNow++;
+      return { ...pictures, close: function () { openNow--; pictures.close(); } };
+    };
+    try {
+      await page.add(["secret.pdf", await sample("locked.pdf")]);
+      equal([page.texts(".strip .caption"), page.find("#export-form").hidden, page.find("#export-go").hidden], [["locked"], true, true]);
+      const lock = page.all(".lock")[0];
+      lock.querySelector("input").value = "abc";
+      lock.requestSubmit();
+      await until("the file to open", function () { return !page.find("#export-form").hidden; }, 20);
+      // It has no notes: images have no password anyway.
+      equal([page.texts("#export-sum"), page.doc.activeElement.id, page.texts(".notes li")], [["You'll get 6 JPG images in one ZIP file."], "export-pages", []]);
+      choose(page, "pages", "6");
+      equal((await pageImages(page)).name, "secret-page-6.jpg");
+      await page.add(["photo.jpg", "not a pdf"], ["b.pdf", "neither"]);
+      equal([page.texts(".file-name"), page.texts(".strip .caption")[0].trim(), page.texts("#export-problems li")],
+        [["secret.pdf"], "6", [App.TEXT.en.errorOnePdf, "photo.jpg wasn't added, because it isn't a PDF."]]);
+      // A PDF whose pages can't be drawn is no use here.
+      const count = page.app.PdfPictures.openPictures;
+      page.app.PdfPictures.openPictures = async function () { throw new Error("no"); };
+      await page.add(["odd.pdf", await makePdf(numbered(2))]);
+      equal([page.texts(".file-name"), page.texts("#export-problems li")], [["secret.pdf"], [App.TEXT.en.errorNoPictures.replace("{name}", "odd.pdf")]]);
+      page.app.PdfPictures.openPictures = count;
+      await page.add(["b.pdf", await makePdf(numbered(2))]);
+      equal([page.texts(".file-name"), page.find("#export-pages").value, page.texts("#export-problems li"), openNow], [["b.pdf"], "", [], 1]);
+    } finally { page.close(); }
+  });
+  test("when the library finds other pages in a damaged PDF, its pages count", async function () {
+    const page = await openTool("export");
+    const open = page.app.PdfPictures.openPictures;
+    try {
+      const four = new page.app.Blob([await makePdf(numbered(4))]);
+      page.app.PdfPictures.openPictures = function () { return open(four); };
+      await page.add(["a.pdf", await makePdf(numbered(2))]);
+      equal([page.texts(".notes li"), page.texts("#export-sum")], [[App.TEXT.en.noteIncomplete], ["You'll get 4 JPG images in one ZIP file."]]);
+      choose(page, "pages", "4");
+      equal(await shapeOf((await pageImages(page)).bytes), "998x1920");
+    } finally { page.close(); }
+  });
+  test("file and choices stay when the language changes, and nothing is cut off at 320 px", async function () {
+    const page = await openTool("export");
+    const before = (function () { try { return localStorage.getItem(App.LANG_KEY); } catch (e) { return null; } })();
+    try {
+      page.app.frameElement.style.width = "322px";
+      await page.add(["a_very_long_file_name_without_any_spaces_in_it_at_all.pdf", await makePdf([...numbered(300), [100, 900]])]);
+      choose(page, "pages", "1-200, 301, not_a_page_but_a_very_long_word_without_spaces_in_it");
+      page.find("#export-pages").dispatchEvent(new page.app.Event("change", { bubbles: true }));
+      choose(page, "format", "PNG");
+      const root = page.doc.documentElement, panel = page.find("#export-file");
+      for (const _ of [1, 2]) {
+        const { left, right } = panel.getBoundingClientRect();
+        const cut = page.all("#export-file *").filter(function (el) {
+          const box = el.getBoundingClientRect();
+          return box.width && (box.left < left || box.right > right);
+        });
+        equal([root.scrollWidth <= root.clientWidth, cut.map(function (el) { return el.id || el.tagName; }), page.all(".group").length], [true, [], 12]);
+        page.find("#lang-switch").click();
+      }
+      page.find("#lang-switch").click();
+      equal([page.texts("#export-sum"), page.find("#export-format").value], [["\u0633\u062a\u062d\u0635\u0644 \u0639\u0644\u0649 201 \u0635\u0648\u0631\u0629 PNG \u0641\u064a \u0645\u0644\u0641 ZIP \u0648\u0627\u062d\u062f."], "PNG"]);
     } finally {
       page.close();
       try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}

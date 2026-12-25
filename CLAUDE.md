@@ -4,10 +4,13 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
+**2026-12-25: a seventh tool, PDF to images**, after version 1.2. Each page of a PDF becomes a JPG or PNG, in one of three sizes, and
+several come as a ZIP. It's tested on the laptop. The phone test and the review of its Arabic are still open.
+
 **2026-12-24, late night: a new look**, after version 1.2 and without a version of its own yet. It's still "Page strip", in the brand's
 colors, with a colored area for the title and the result, the icon at the top, a drawing for each tool on its first screen, and all
-tool links in one line that can be swiped on phones. The tools work as before, and no text was changed. The maintainer hasn't tried it
-on the phone yet.
+tool links in one line that can be swiped on phones. The tools work as before, and no text was changed. The maintainer uses it on the
+phone, and all is fine.
 
 **2026-12-24, night: version 1.2** is on the live site, with a sixth tool: **Pages** (rotate, delete and move the pages of a PDF, on
 one screen). The maintainer tested it on the phone and reviewed its Arabic: all fine. The tag is `v1.2.0`, on the commit
@@ -158,13 +161,23 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   update from version 1.2, which then works offline. Also looked at: locked files, a wrong password, 13 files, mistakes in the fields.
 - The live site with the new look (2026-12-24): its files match the repo, and all 162 tests pass there in both browsers. In Brave, merging
   also works there without internet, and it contacts no other site.
-- Not tested: the new look on a phone and with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard use in Firefox, much
+- **The new look on the maintainer's Android phone** (2026-12-25), from the live site: everything works well.
+- **PDF to images** (2026-12-25, on the laptop): all 178 tests pass in both browsers, and it works in both when opened from the folder.
+  In Brave only: keyboard only, dropping a file, stopping, 320 px and 200% zoom, light and dark, both languages, and the update from
+  the version before, which then works offline.
+- 47 PDFs went through it in both browsers, up to 10 pages each: real manuals and forms, scans with 35 million pixels, locked, signed,
+  with layers, and files made for this. The images look like the pages that Poppler draws, except for shades in CMYK photos and
+  letters of fonts that aren't in the PDF. ExifTool found nothing hidden in them.
+- PDF to images and size: 300 pages of text took 33 seconds in the usual size, about 0.11 seconds each, with the page frozen for less
+  than 0.1 seconds and about 450 MB of memory more. A PDF with 15,000 pages opened in 2 seconds. In a tab in the background it goes on,
+  but takes about twice as long.
+- The shared code changed: screenshots of Merge, Split, Images to PDF and File details are identical. In Pages, the text on the small
+  pictures is smoothed in gray now, not in colors.
+- Not tested: PDF to images on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** the next of the later tools, "PDF to images" (step 15). The library that
-draws pages (`pdf-pictures.js`) is there now, so it's mostly a screen. The line of links at the top has room for more of them. Ten links
-are about 1040 px wide in English, so with more than six, let the line stay under the name on laptops too (`min-width: 960px` in
-`style.css`). There it fits from about 1120 px on.
+**Next step:** the maintainer tests PDF to images on the phone and reviews its Arabic. Then it's version 1.3 (see step 15). After that
+comes **Compress PDF**, which is important to the maintainer. What is known about it is in the technical notes.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -195,7 +208,10 @@ saves the upload, which matters on a slow connection.
 
 - **Pages**: see the pages of a PDF, and rotate, delete or move them, one or many at once, with "Undo" for every step.
 
-**Later, one at a time:** PDF to images, compress PDF, page numbers, watermark.
+- **PDF to images**: turn all pages or some of them into JPG or PNG, small, medium or large enough for printing. One page comes as an
+  image, several as a ZIP.
+
+**Later, one at a time:** compress PDF, page numbers, watermark.
 
 **Not for now:** PDF to Word.
 
@@ -208,7 +224,8 @@ saves the upload, which matters on a slow connection.
 - Merge, Split and Pages keep bookmarks, links between pages, form fields and layers. They drop attached files (and
   say so), and also page labels, scripts and accessibility tags (they don't say so). A paper clip on a page stays, with its file.
 - Pages shows small pictures. Text in fonts that aren't in the PDF can look different there, and Chinese, Japanese or Korean text in
-  such fonts can be missing. In the new PDF nothing changes. When a PDF can't be drawn, or the browser is too old for it, each
+  such fonts can be missing. In the new PDF nothing changes. In PDF to images the same is true for the result, so it says when such
+  text is missing. When a PDF can't be drawn, or the browser is too old for it, each
   sheet has its number instead, and it says so.
 - A damaged PDF may open with pages missing. All PDF tools warn when they can tell.
 - File details always drops the second list of details (XMP), and with it the marks for archives (PDF/A) and accessibility
@@ -216,6 +233,7 @@ saves the upload, which matters on a slow connection.
 - Photos in File details keep their color profile, which can name a screen or a program. An HDR layer that is written in an
   unknown way, or doesn't fit the photo, is dropped, and it says so. Photos to look around in (360°) become flat, and it
   doesn't say so.
+- PDF to images gives at most 16 million pixels for a page, because some phones can't draw more. That only matters for very long pages.
 - In one PDF, Split has each page once, even if it was typed twice (and says so).
 - Images to PDF keeps the images as they are, so the PDF is about as large as they are together.
 - Images to PDF takes JPG and PNG only. For HEIC (iPhone), WebP and others it names the kind and says to save it as
@@ -334,16 +352,28 @@ saves the upload, which matters on a slow connection.
 - **ZIP library:** `fflate` 0.8.4, loaded only when Split or File details gives several files.
 - When saving, pass `updateFieldAppearances: false`, or the library redraws form fields in a font
   without Arabic.
-- **Showing pages** is in `pdf-pictures.js`, with Mozilla's `pdfjs-dist` (6.5.438, Apache-2.0). `lib/pdfjs.js` has four of its files as
-  texts (2.3 MB, 0.7 MB to download). It loads when a PDF is opened in Pages.
+- **Showing pages** is in `pdf-pictures.js`, with Mozilla's `pdfjs-dist` (6.5.438, Apache-2.0). `lib/pdfjs.js` has six of its files as
+  texts (2.4 MB, 0.8 MB to download). It loads when a PDF is opened in Pages or PDF to images.
   - Its worker is a module, which Chromium blocks from disk. The file needs only two small changes to run as a plain script, and
     `asPlainScript()` makes them when it starts. Check that when updating the library.
   - The "legacy" files are used: 5% larger, and they run in older browsers too.
   - Scanners pack pages as fax (CCITT), JBIG2 or JPEG 2000. The library reads those with two WebAssembly files, so they are included,
-    and the security policy has `wasm-unsafe-eval`. Fonts and character tables for PDFs without their own are not (about 2 MB more).
-  - **Large images are made smaller before drawing** (`MOST_BYTES`). Without it, scans took three times the memory and time.
+    and the security policy has `wasm-unsafe-eval`. So are two small fonts for symbols, or check marks of forms become empty boxes on
+    phones. Tables for Chinese, Japanese and Korean are not (1.2 MB more). `lacksText()` tells when they were needed.
+  - **Other fonts that aren't in the PDF come from the device.** The library also has its own for that, but with those, Cyrillic letters
+    went missing and Arabic ones came out wrong. Its Liberation Sans is also under the GPL.
+  - **Filled-in form fields without a drawing of their own** are drawn too (`fillFields()`). The library only does that when asked.
+  - It waits for the next frame of the screen between its steps, and a tab in the background gets none. `nextFrame()` helps there. It
+    gets into the library with one more small change when it starts. A test notices when that stops working.
+  - **Large images are made smaller before drawing** (`MOST_PIXELS`). Without it, scans took three times the memory and time.
   - It reads the file in parts, so a large PDF isn't in memory once more.
   - For a damaged PDF, it may find other pages than the PDF library. Then no pictures are shown, because a wrong one is worse.
+- **PDF to images** is in `export.js`, and saves the pages with `savePage()` in `resize-work.js`, which checks every file like Resize
+  images does.
+  - The file is opened twice: once for the strip, with images made small, and once for the result, with up to 16 million pixels for
+    each image on a page. With fewer, scans are blurry, and with more they take twice as long and look the same.
+  - Two pages are saved while the next one is drawn. That made it 1.7 times as fast.
+  - When the two PDF libraries find a different number of pages, the one that draws them counts.
 - **Pages** makes the new PDF with `takePages()`, like Split, so nothing of deleted pages stays. Turning a page only changes the angle in
   its description.
 - **Structure:** one page, with a link per tool such as `#merge`. The PDF library loads when a tool first needs it, so the
@@ -351,9 +381,9 @@ saves the upload, which matters on a slow connection.
   - The work, without interface code: `pdf-work.js` opens, joins and splits PDFs, `pdf-details.js` reads and changes what
     a PDF says about itself, `pdf-pictures.js` draws pages, `image-work.js` reads images and makes a PDF of them, `photo-details.js` reads and removes
     what a photo says about itself, and `resize-work.js` makes images smaller.
-  - The screens: each tool has its own file (`merge.js`, `split.js`, `pages.js`, `images.js`, `resize.js`, `details.js`). `shared.js` has
-    what they have in common (sheets, pictures, file, password, messages). `file-list.js` is the list of files that Merge, Images
-    to PDF, Resize images and photos in File details share, and `one-file.js` the screen for one file that Split, Pages and PDFs in File details share.
+  - The screens: each tool has its own file (`merge.js`, `split.js`, `pages.js`, `images.js`, `export.js`, `resize.js`, `details.js`).
+    `shared.js` has what they have in common (sheets, pictures, file, password, the field for pages, messages). `file-list.js` is the list of files that Merge, Images
+    to PDF, Resize images and photos in File details share, and `one-file.js` the screen for one file that Split, Pages, PDF to images and PDFs in File details share.
   - File details has two screens in one place, one for a PDF (`details.js`) and one for photos (`photos.js`). `photos.js` looks
     inside the chosen files and shows the right one (`sortDetails()`).
   - `offline.js` is the page's side of `sw.js`: the new version message and the install button. `test-files/` holds small
@@ -375,6 +405,13 @@ saves the upload, which matters on a slow connection.
 
 **Decided:**
 
+- PDF to images (2026-12-25) has only two choices besides the pages, size and format. The usual size is "Medium", 1920 pixels on the
+  longest side, sharp on a full screen. "Large" has 3500, which is 300 dots per inch on A4. The names are those of Resize images.
+- It gives JPG unless PNG is chosen, always with high quality (0.9), because text gets smudges with less. For smaller files there is
+  "Small", and Resize images.
+- All pages are used unless some are typed, with the same field as in Split. Long work can be stopped, because a PDF with
+  thousands of pages takes minutes.
+- With seven links, the line of tools moves under the name below 1080 px. More links need more room: about 100 px each.
 - The tool links are one line that can be swiped on phones (2026-12-24), instead of two lines or a menu. It has room for all planned
   tools, saves space, and nothing is hidden behind a button. The chosen link moves to the middle, and the line fades out where more
   links are.
@@ -466,6 +503,7 @@ project so far: the other tools of the family need it too (colors, colored area,
   check mark. The file's name comes before it, and the buttons stay at the bottom of the screen, because the grid can be very long.
 - **For photos in File details** the strip shows the new photos, turned the right way. The list below says what is in the old ones,
   with the place first and in bold. More than six photos are listed after a click, so that the button isn't far down.
+- **In PDF to images** the strip shows small pictures of the new images, with the page numbers of the PDF. It follows the typed pages.
 - **In Resize images** the strip shows the new images. The line above each number stands for the old file, and its thick part
   for the new one, with the new size beside the number. The sentence below says how much smaller all are together. Then come the
   choices, and the list with "Before" and "After".

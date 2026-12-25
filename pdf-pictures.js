@@ -29,7 +29,7 @@
   async function startLibrary() {
     const files = await load("lib/pdfjs.js", "PdfJsFiles");
     const address = function (script) { return URL.createObjectURL(new Blob([script], { type: "text/javascript" })); };
-    const Lib = await import(address(files["pdf.min.mjs"]));
+    const Lib = await import(address(files["pdf.min.mjs"].replace("window.requestAnimationFrame(", "window.PdfPictures.nextFrame(")));
     return { Lib, files, workerAddress: address(asPlainScript(files["pdf.worker.min.mjs"])) };
   }
 
@@ -48,6 +48,24 @@
     });
   }
 
+  // Between its steps, the library waits for the next frame of the screen. A tab in the background gets none, so
+  // it would only go on when the user comes back. This doesn't wait there.
+  function nextFrame(run) {
+    let id = 0;
+    const once = function () {
+      cancelAnimationFrame(id);
+      document.removeEventListener("visibilitychange", once);
+      run();
+    };
+    if (document.hidden) {
+      Promise.resolve().then(once);
+    } else {
+      id = requestAnimationFrame(once);
+      document.addEventListener("visibilitychange", once);
+    }
+    return id;
+  }
+
   function fromBase64(text) {
     return Uint8Array.from(atob(text), function (letter) { return letter.charCodeAt(0); });
   }
@@ -58,15 +76,18 @@
 
   // A scanned page has up to 35 million pixels. The library makes images larger than this smaller before it draws them.
   // That's faster, and takes far less memory, which phones don't have.
-  const MOST_BYTES = 4 * 1e6; // 1 million pixels
+  const MOST_PIXELS = 1e6;
 
   // Opens a PDF for drawing. The source is the file itself (a File or Blob), and only the parts that are
   // needed are read, so a large PDF isn't in memory once more. Gives:
   //   count                  how many pages the library sees
   //   draw(number, longest)  gives a canvas with this page, the way it's seen in the PDF. The longest
-  //                          side has this many pixels
+  //                          side has this many pixels. It can also be a function that gets the page's
+  //                          { width, height } and gives the number
+  //   lacksText()            is there text on the pages drawn so far that this app can't show?
   //   close()                stops, and frees the memory
-  async function openPictures(source, password) {
+  // "mostPixels" is for images on the pages: larger pictures of pages need more than the small ones.
+  async function openPictures(source, password, mostPixels = MOST_PIXELS) {
     const { Lib, files, workerAddress } = await loadLibrary();
     const worker = await startWorker(workerAddress);
 
@@ -83,19 +104,22 @@
       }
     };
 
-    // The library asks for the decoders of scanned pages. Everything else it can ask for, such as fonts
-    // that a PDF should have in it but doesn't, it can do without: the text just looks a bit different.
+    // The library asks for the decoders of scanned pages, and for two fonts with symbols, such as the check marks
+    // of forms. It takes other fonts that aren't in the PDF from the device, so the text can look a bit different.
+    // The tables for Chinese, Japanese and Korean fonts are not included. Without them, such text is missing.
+    let lacksText = false;
     class Extras {
-      async fetch({ filename }) {
-        if (!Object.hasOwn(files, filename)) throw new Error("not included: " + filename);
-        return fromBase64(files[filename]);
+      async fetch({ kind, filename }) {
+        if (Object.hasOwn(files, filename)) return fromBase64(files[filename]);
+        if (kind === "cMapUrl") lacksText = true;
+        throw new Error("not included: " + filename);
       }
     }
 
     const task = Lib.getDocument({
       range, password, worker: new Lib.PDFWorker({ port: worker }),
       disableAutoFetch: true, disableStream: true, useWorkerFetch: false, BinaryDataFactory: Extras,
-      canvasMaxAreaInBytes: MOST_BYTES,
+      canvasMaxAreaInBytes: mostPixels * 4,
       verbosity: Lib.VerbosityLevel.ERRORS,
     });
     const close = function () {
@@ -112,15 +136,29 @@
       throw error;
     }
 
+    // Some programs fill in a form without drawing the new text. PDF viewers draw it themselves then, but the library
+    // only does that when it gets the text from the page.
+    async function fillFields(page) {
+      for (const { id, fieldType, fieldValue, hasAppearance } of await page.getAnnotations()) {
+        const isText = fieldType === "Tx" || fieldType === "Ch"; // typed, or chosen from a list
+        if (isText && !hasAppearance && fieldValue?.length) doc.annotationStorage.setValue(id, { value: fieldValue });
+      }
+    }
+
     async function draw(number, longest) {
       const page = await doc.getPage(number);
-      const { width, height } = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: longest / Math.max(width, height) });
+      const shape = page.getViewport({ scale: 1 });
+      const wanted = typeof longest === "function" ? longest(shape) : longest;
+      const viewport = page.getViewport({ scale: wanted / Math.max(shape.width, shape.height) });
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(viewport.width));
       canvas.height = Math.max(1, Math.round(viewport.height));
+      // The library uses the same settings, but would make the canvas opaque. Then a canvas that is too large for
+      // the device couldn't be told from a black page.
+      canvas.getContext("2d", { willReadFrequently: true });
       try {
-        await page.render({ canvas, viewport }).promise;
+        await fillFields(page);
+        await page.render({ canvas, viewport, annotationMode: Lib.AnnotationMode.ENABLE_STORAGE }).promise;
       } finally {
         page.cleanup();
       }
@@ -128,10 +166,10 @@
     }
 
     return {
-      count: doc.numPages, close,
+      count: doc.numPages, close, lacksText: function () { return lacksText; },
       draw: function (number, longest) { return Promise.race([draw(number, longest), broken]); },
     };
   }
 
-  window.PdfPictures = { loadLibrary, openPictures };
+  window.PdfPictures = { loadLibrary, openPictures, nextFrame };
 })();

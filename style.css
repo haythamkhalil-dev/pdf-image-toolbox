@@ -175,7 +175,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   text-underline-offset: 4px;
 }
 
-@media (min-width: 960px) {
+@media (min-width: 1080px) {
   .top-in { flex-wrap: nowrap; }
   .app-name { white-space: nowrap; }
   .tabs { order: 0; flex: 0 1 auto; margin: 0; padding: 0; }
@@ -654,12 +654,15 @@ a { color: var(--accent); text-underline-offset: 4px; }
     pointer-events: none;
   }
 }
+.files .choices { margin: 0; padding: 14px 16px 18px; border-block-start: 1px solid var(--line); } /* PDF to images */
+.choice.typed { flex: 2 1 300px; max-width: 400px; }
+.choice p { margin: 4px 0 0; }
 .choice.own { flex: 2 1 300px; max-width: 400px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .choice.own > div { flex: 1 1 110px; }
 .choice.own p { flex-basis: 100%; margin: 0; }
 [dir="rtl"] .choice input { text-align: end; } /* a number starts where the reading starts */
 @media (max-width: 759px) {
-  .choice:is(:first-child, .own) { flex-basis: 100%; max-width: none; }
+  .choice:is(:first-child, .own), .files .choice { flex-basis: 100%; max-width: none; }
 }
 
 /* The line above the number stands for the old file, and its thick part for the new one. */

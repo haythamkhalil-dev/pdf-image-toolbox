@@ -34,6 +34,7 @@
         <a href="#split" data-i18n="splitTab">Split</a>
         <a href="#pages" data-i18n="pagesTab">Pages</a>
         <a href="#images" data-i18n="imagesTab">Images to PDF</a>
+        <a href="#export" data-i18n="exportTab">PDF to images</a>
         <a href="#resize" data-i18n="resizeTab">Resize images</a>
         <a href="#details" data-i18n="detailsTab">File details</a>
       </nav>
@@ -196,6 +197,63 @@
       </div>
       <p class="status" id="images-status" role="status"></p>
       <p class="only-heard" id="images-said" role="status"></p>
+    </section>
+    <section data-tool="export" hidden>
+      <div class="stage">
+        <h1 tabindex="-1" data-i18n="exportTitle">PDF to images</h1>
+        <p class="lead" data-i18n="exportLead">Turn the pages of a PDF into JPG or PNG images. Your file is safe and never leaves this device.</p>
+
+        <!-- export.js fills these in. First the new images, then the file, and what the images should be like. -->
+        <div class="empty" id="export-empty">
+          <!-- Every page of one file becomes an image of its own. -->
+          <svg class="sketch" viewBox="0 0 222 78" aria-hidden="true">
+            <rect class="solid" x="2" y="4" width="42" height="60" rx="2" /><rect class="solid" x="50" y="4" width="42" height="60" rx="2" />
+            <rect class="ink" x="1" y="72" width="92" height="3" />
+            <rect class="paper" x="118" y="4" width="42" height="60" rx="2" /><rect class="paper" x="178" y="4" width="42" height="60" rx="2" />
+            <path class="solid" d="M122 47L122 39.2L132.2 30.2L140.7 38.6L146.5 34.4L156 42L156 47z" /><circle class="solid" cx="147.2" cy="26.6" r="2.5" />
+            <path class="solid" d="M182 47L182 39.2L192.2 30.2L200.7 38.6L206.5 34.4L216 42L216 47z" /><circle class="solid" cx="207.2" cy="26.6" r="2.5" />
+            <rect class="ink" x="117" y="72" width="44" height="3" /><rect class="ink" x="177" y="72" width="44" height="3" />
+          </svg>
+          <p data-i18n="exportEmpty">No file yet. Choose a PDF, and each page becomes an image.</p>
+          <p class="drop-hint" data-i18n="splitDrop">You can also drag and drop it here.</p>
+        </div>
+        <ul class="strip pictures" id="export-strip" aria-label="The new images" data-i18n-label="resizeStrip" hidden></ul>
+        <p class="sum" id="export-sum" hidden></p>
+      </div>
+      <div class="files single" id="export-file" hidden>
+        <div class="file" id="export-about"></div>
+        <form class="options choices" id="export-form" hidden>
+          <div class="choice typed">
+            <label for="export-pages" data-i18n="exportPages">Pages</label>
+            <input type="text" id="export-pages" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="export-wrong export-hint">
+            <p class="wrong" id="export-wrong" role="alert"></p>
+            <p class="hint" id="export-hint" data-i18n="exportHint">Leave this empty for all pages, or type some of them, such as 1&#8288;-&#8288;3,&nbsp;5,&nbsp;8&#8288;-&#8288;10.</p>
+          </div>
+          <div class="choice">
+            <label for="export-size" data-i18n="imageSize">Size</label>
+            <select id="export-size">
+              <option value="3500" data-i18n="sizePrint">Large, up to 3500 pixels, for printing</option>
+              <option value="1920" data-i18n="sizeMedium" selected>Medium, up to 1920 pixels</option>
+              <option value="1280" data-i18n="sizeSmall">Small, up to 1280 pixels</option>
+            </select>
+          </div>
+          <div class="choice">
+            <label for="export-format" data-i18n="format">Format</label>
+            <select id="export-format">
+              <option value="JPG">JPG</option>
+              <option value="PNG">PNG</option>
+            </select>
+          </div>
+        </form>
+      </div>
+      <ul class="problems" id="export-problems" role="alert"></ul>
+      <div class="actions">
+        <button type="submit" class="button main" id="export-go" form="export-form" data-i18n="exportGo" hidden>Make images and download</button>
+        <button type="button" class="button" id="export-add">Choose a PDF</button>
+        <input type="file" id="export-input" accept=".pdf,application/pdf" hidden>
+      </div>
+      <p class="status" id="export-status" role="status"></p>
+      <p class="only-heard" id="export-said" role="status"></p>
     </section>
     <section data-tool="resize" hidden>
       <div class="stage">
@@ -374,6 +432,7 @@
   <script src="split.js"></script>
   <script src="pages.js"></script>
   <script src="images.js"></script>
+  <script src="export.js"></script>
   <script src="resize.js"></script>
   <script src="details.js"></script>
   <script src="photos.js"></script>

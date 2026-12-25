@@ -4,8 +4,9 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 
 **[Open the app](https://haythamkhalil.dev/pdf-image-toolbox/)**
 
-> **Status: version 1.2.** All six tools were tested in Brave and Firefox on a Linux laptop, and in Brave on an Android
-> phone. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for screen
+> **Status: version 1.2**, and one new tool since then, PDF to images. All seven tools were tested in Brave and Firefox on a
+> Linux laptop, and all but the new one in Brave on an Android phone. **Not tested yet:** PDF to images on a phone, iPhone and
+> Safari, and screen readers. The app has labels and announcements for screen
 > readers, but nobody has tried it with one.
 
 ## Features
@@ -18,6 +19,8 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
   they should go to. Every step can be undone. Nothing of a deleted page stays hidden in the new file.
 - **Images to PDF**: turn JPG and PNG images into one PDF, in the order you choose, on A4, Letter or pages with the
   shape of the image. Photos keep their full quality, but not their hidden data, such as where they were taken.
+- **PDF to images**: turn the pages of a PDF into JPG or PNG images, all of them or only some, in three sizes up to one for
+  printing. One page comes as an image, several in a ZIP file. Long work can be stopped.
 - **Resize images**: make JPG, PNG, WebP, GIF, BMP and AVIF images smaller, or save them as JPG, PNG or WebP. Choose the size,
   the quality and the format, and see each file size before and after. Several at once come in a ZIP file. The new images are
   the right way up and have no hidden data.
@@ -28,7 +31,7 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
   and which names and texts are in it. Get the same photo without any of it, or several at once in a ZIP file. The picture
   isn't changed at all, and it still shows the right way up.
 
-Planned, one at a time: PDF to images, compress PDF, page numbers and watermark.
+Planned, one at a time: compress PDF, page numbers and watermark.
 
 ## Good to know
 
@@ -48,10 +51,12 @@ Planned, one at a time: PDF to images, compress PDF, page numbers and watermark.
   place was wiped, the photo on your phone may still have it, so share the new one.
 - Images to PDF and File details take JPG and PNG images. Resize images can turn WebP, GIF, BMP and AVIF into JPG. iPhone
   photos in the HEIC format have to be saved as JPG or PNG first.
+- PDF to images draws the pages the way they look on the screen. Text in fonts that aren't in the PDF can look a bit different.
+  Some Chinese, Japanese and Korean text can't be drawn, and the app says so when it finds any.
 - Resize images never makes an image larger, and keeps the old picture when a new one wouldn't be a smaller file. Moving images
   keep only their first picture. Extra brightness for HDR screens is lost, and very strong colors become a bit weaker.
-- Some browsers can be set to spoil pictures that web pages make, as a protection against tracking. Resize images notices that
-  and says so. Allow it for the page, or use another browser.
+- Some browsers can be set to spoil pictures that web pages make, as a protection against tracking. Resize images and PDF to
+  images notice that and say so. Allow it for the page, or use another browser.
 
 ## How it works
 

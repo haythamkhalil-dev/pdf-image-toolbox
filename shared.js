@@ -3,8 +3,9 @@
 // 1. Strip     drawing pages as small sheets
 // 2. Pictures  small copies of images, and a strip of them
 // 3. File      opening a file, asking for its password, and showing what to know about it
-// 4. Messages  errors and the finished download
-// 5. Dropping  files dragged onto the page
+// 4. Pages     understanding "1-3, 5, 8-10", and the field for it
+// 5. Messages  errors and the finished download
+// 6. Dropping  files dragged onto the page
 
 (function () {
   "use strict";
@@ -304,7 +305,114 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 4. Messages
+  // 4. Pages. A range is { from, to }. One page is a range too: { from: 5, to: 5 }.
+  // ---------------------------------------------------------------------------
+
+  // Reads what the user typed, for a PDF with this many pages. Gives the ranges it understood,
+  // in the same order, and the first thing that's wrong as [text key, values], or null.
+  function readPages(typed, count) {
+    const plain = plainDigits(typed)
+      .replace(/[\u2010-\u2015\u2212]/g, "-") // all kinds of dashes
+      .replace(/\s*-\s*/g, "-");
+    const ranges = [];
+    let wrong = null;
+    // Between ranges: spaces, commas and semicolons, also the Arabic ones.
+    for (const text of plain.split(/[\s,;\u060c\u061b]+/).filter(Boolean)) {
+      const found = text.match(/^(\d+)(-(\d*))?$/);
+      let problem = null;
+      if (!found) {
+        problem = ["errorPages", { text: text }];
+      } else {
+        const from = Number(found[1]);
+        const to = found[3] ? Number(found[3]) : found[2] ? count : from; // "8-" is 8 to the end
+        const missing = [from, to].find(function (page) { return page < 1 || page > count; });
+        if (missing !== undefined) problem = ["errorNoPage", { page: missing, pages: count }];
+        else if (from > to) problem = ["errorBackwards", { text: text, better: to + "-" + from }];
+        else ranges.push({ from, to });
+      }
+      wrong = wrong || problem;
+    }
+    return { ranges, wrong };
+  }
+
+  // One PDF has each page once. Gives the ranges without pages that came before, so "1-5, 4-8"
+  // becomes 1-5 and 6-8.
+  function withoutRepeats(ranges) {
+    const seen = new Set();
+    const result = [];
+    for (const { from, to } of ranges) {
+      let range = null;
+      for (let page = from; page <= to; page++) {
+        if (seen.has(page)) { range = null; continue; }
+        seen.add(page);
+        if (range) range.to = page;
+        else result.push(range = { from: page, to: page });
+      }
+    }
+    return result;
+  }
+
+  function countPages(ranges) {
+    return ranges.reduce(function (sum, range) { return sum + range.to - range.from + 1; }, 0);
+  }
+
+  function listPages(ranges) {
+    return ranges.flatMap(function ({ from, to }) {
+      return Array.from({ length: to - from + 1 }, function (_, i) { return from + i; });
+    });
+  }
+
+  // Makes a field for typing pages. What's wrong with them shows when the user leaves the field or goes on, not
+  // while typing. "own" is:
+  //   field, wrong   the elements for the pages and for what's wrong with them
+  //   mustType       (optional) an empty field is wrong too
+  //   typed()        called after every change
+  //   left()         called when the user leaves the field after a change
+  // Gives { open(count), read(), draw(), findStop() }. open() is for a new file with this many pages, read()
+  // gives what readPages() does, and findStop() shows what's wrong and gives the field, or null.
+  function startPageField({ field, wrong: wrongText, mustType, typed, left }) {
+    let strict = false; // show what's wrong?
+    let count = 0;
+
+    function read() {
+      const { ranges, wrong } = readPages(field.value, count);
+      return { ranges, wrong: wrong || (mustType && !ranges.length ? ["errorEmpty"] : null) };
+    }
+    function draw() {
+      const { wrong } = read();
+      const text = strict && wrong ? say(wrong[0], wordPages(wrong[1])) : "";
+      if (wrongText.textContent !== text) wrongText.textContent = text;
+      field.setAttribute("aria-invalid", String(Boolean(text)));
+    }
+    function findStop() {
+      strict = true;
+      if (!read().wrong) return null;
+      draw();
+      sayAgain(wrongText, wrongText.textContent);
+      return field;
+    }
+
+    field.addEventListener("input", function () {
+      if (!read().wrong) strict = false;
+      typed();
+    });
+    // An empty field is fine for now.
+    field.addEventListener("change", function () {
+      if (field.value.trim()) strict = true;
+      left();
+    });
+    return {
+      open: function (pages) { field.value = ""; strict = false; count = pages; },
+      read, draw, findStop,
+    };
+  }
+  // "This PDF has {pages}" needs the word too: "24 pages".
+  function wordPages(values) {
+    return values && values.pages ? { ...values, pages: say("pages", { n: values.pages }) } : values;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. Messages
   // ---------------------------------------------------------------------------
 
   // Emptied first, so that screen readers read the same message again on every try.
@@ -337,7 +445,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 5. Dropping
+  // 6. Dropping
   // ---------------------------------------------------------------------------
 
   // Is it on the page? What it's in can be hidden too.
@@ -364,6 +472,7 @@
     make, makeIcon, planStrip, makeSheets, makeSheetRow, makeSkipped, makeUnknownSheet, makeGroup,
     makeSmall, makePictureStrip, makePictureSheet, tellPhoto,
     newFile, openFile, tryPassword, drawFile, sizeText, plainDigits, baseName, newName, wrongKind,
+    readPages, withoutRepeats, countPages, listPages, startPageField,
     sayAgain, drawErrors, makeResult, drawResult, isShown, takeDrops,
   };
 })();

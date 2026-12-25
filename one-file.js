@@ -23,15 +23,21 @@
   //   typeFirst            put the cursor there after opening a file too
   //   choose(sources)      (optional) gets the chosen files first, and calls take() for those that
   //                        belong here
+  //   prepare(file)        (optional) more to do before a file counts as open. Gives nothing when it worked, or
+  //                        an error's key
   //   opened(file)         a file was opened: get the fields ready. If this fails, the file is refused
+  //   drop(file)           (optional) this file isn't needed anymore
   //   draw(file)           draws the strip and the fields. Only called when a file is open
   //   findStop(file)       shows what must be fixed first, and gives the field for it
   //   make(file, onStep)   gives { bytes, name } and what the message needs. onStep(text key, values)
   //                        shows progress
+  //   canStop              (optional) the user can stop long work. onStep() then fails with "stopped"
   //   ready(result)        gives the message for a finished result
-  //   failed(error)        gives the text key when it didn't work
-  // Gives what the tool needs to change something itself: { changed, draw, tell, isBusy, take, close,
-  // focus }. isBusy() is also true while the result shows, so that nothing talks over its message.
+  //   failed(error)        gives the text key when it didn't work. The text can have {name}, and {page} if
+  //                        the error has one
+  // Gives what the tool needs to change something itself: { changed, draw, tell, saySum, isBusy, take, close,
+  // focus }. saySum() lets screen readers hear the new sum once the typing stops, not after every key. isBusy()
+  // is also true while the result shows, so that nothing talks over its message.
   // take(sources, errors) opens the first of these files, and shows these errors.
   function startOneFile(tool, own) {
     const section = own.section || document.querySelector('[data-tool="' + tool + '"]');
@@ -43,6 +49,7 @@
     let file = null;     // as newFile() in shared.js makes it
     let errors = [];     // [text key, values], shown until the next change
     let busy = false;    // while making the result
+    let stopping = false; // the user doesn't want it anymore
     let result = null;   // { url, name, size, ... } of the last one
     let progress = null; // [text key, values]
 
@@ -66,30 +73,35 @@
       file = next;
       draw();
 
-      const code = await openFile(next, chosen[0]);
-      if (file !== next) return; // another one was chosen meanwhile
+      const code = await openFile(next, chosen[0]) || await prepare(next);
+      if (file !== next) return drop(next); // another one was chosen meanwhile
       next.before = null;
       if (code === "locked") {
+        drop(before);
         draw();
         return;
       }
       if (code || !opened()) {
         file = before;
+        drop(next);
         errors.push([code || "errorDamaged", { name: next.name }]);
         draw();
         return;
       }
+      drop(before);
       // On a laptop the user can type right away. On a phone the keyboard would hide the strip.
       const waiting = [document.body, addButton].includes(document.activeElement);
       if (own.typeFirst && waiting && isShown(section) && matchMedia("(hover: hover)").matches) own.field.focus();
     }
 
     async function unlock(locked) {
-      const code = await tryPassword(locked);
-      if (code === "locked" || file !== locked) return;
+      const code = await tryPassword(locked) || await prepare(locked);
+      if (code === "locked") return;
+      if (file !== locked) return drop(locked);
       errors = [];
       if (code || !opened()) {
         file = null;
+        drop(locked);
         errors.push([code || "errorDamaged", { name: locked.name }]);
         draw();
         addButton.focus();
@@ -97,6 +109,17 @@
       }
       own.field.focus();
     }
+
+    // Until this is done too, the screen says that the file is opening.
+    async function prepare(next) {
+      if (!own.prepare || file !== next) return;
+      next.state = "opening";
+      draw();
+      const code = await own.prepare(next);
+      next.state = "ready";
+      return code;
+    }
+    function drop(old) { if (old && own.drop) own.drop(old); }
 
     // Gives false when the tool can't read the file after all.
     function opened() {
@@ -112,6 +135,7 @@
 
     function close() {
       changed();
+      drop(file);
       file = null;
       draw();
     }
@@ -125,6 +149,12 @@
 
     // For screen readers.
     function tell(key, values) { said.textContent = say(key, values); }
+    function isTalking() { return busy || Boolean(result); }
+    let saying = 0;
+    function saySum() {
+      clearTimeout(saying);
+      saying = setTimeout(function () { if (!isTalking()) said.textContent = sum.textContent; }, 1000);
+    }
 
     // -------------------------------------------------------------------------
     // 2. Drawing
@@ -137,7 +167,6 @@
       strip.hidden = panel.hidden = !file;
       sum.hidden = form.hidden = goButton.hidden = !ready;
       addButton.classList.toggle("main", !file);
-      addButton.textContent = say(file ? own.texts.other : own.texts.choose);
       if (file) {
         if (about.firstChild !== file.about.text) {
           about.replaceChildren(file.about.text, file.about.lock, file.about.notes);
@@ -151,7 +180,10 @@
     }
 
     function drawStatus() {
-      panel.inert = form.inert = addButton.disabled = busy; // the form isn't always in the panel
+      const canStop = busy && Boolean(own.canStop) && progress.length > 1; // only when it takes long
+      panel.inert = form.inert = busy; // the form isn't always in the panel
+      addButton.disabled = busy && !canStop;
+      addButton.textContent = say(canStop ? "stop" : file ? own.texts.other : own.texts.choose);
       goButton.setAttribute("aria-disabled", String(busy));
       if (busy) status.textContent = say(progress[0], progress[1]);
       else if (result) drawResult(status, own.ready(result), result);
@@ -174,28 +206,44 @@
       // The fields are switched off for now, and the keyboard focus would get lost with them.
       if (panel.contains(document.activeElement)) goButton.focus();
       busy = true;
+      stopping = false;
       progress = [own.texts.working];
       draw();
       const started = Date.now();
       let paused = 0;
       try {
         const { bytes, name, ...facts } = await own.make(file, async function (key, values) {
+          if (stopping) throw window.PdfWork.problem("stopped");
           // Let the browser show how far it is. Only long work needs to count.
           if (Date.now() - paused <= 100) return;
           if (key && Date.now() - started > 1000) {
             progress = [key, values];
             drawStatus();
           }
-          await new Promise(function (done) { setTimeout(done, 20); });
+          await pause();
           paused = Date.now();
         });
         result = { ...facts, ...makeResult(bytes, name) };
       } catch (error) {
-        errors.push([own.failed(error), { name: file.name }]);
+        if (!stopping) errors.push([own.failed(error), { name: file.name, page: error.page }]);
       }
       busy = false;
       draw();
+      if (stopping && !result) tell("stopped");
       if (result) status.querySelector("a").click();
+    }
+
+    // A timer runs once a second in a tab in the background, and later once a minute. Messages don't have to wait.
+    function pause() {
+      return new Promise(function (done) {
+        if (!document.hidden) {
+          setTimeout(done, 20);
+          return;
+        }
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = function () { port1.close(); done(); };
+        port2.postMessage(null);
+      });
     }
 
     // -------------------------------------------------------------------------
@@ -203,6 +251,10 @@
     // -------------------------------------------------------------------------
 
     function chooseFile() {
+      if (busy) { // the button says "Stop" now
+        stopping = true;
+        return;
+      }
       // The library can load while the user is choosing. If it fails, takeFile() reports it.
       window.PdfWork.loadLibrary().catch(function () {});
       input.click();
@@ -224,7 +276,7 @@
 
     draw();
     return {
-      changed, draw, tell, isBusy: function () { return busy || Boolean(result); },
+      changed, draw, tell, saySum, isBusy: isTalking,
       take: takeFile, close, focus: function () { addButton.focus(); },
     };
   }

@@ -25,6 +25,7 @@
       splitTab: "Split",
       pagesTab: "Pages",
       imagesTab: "Images to PDF",
+      exportTab: "PDF to images",
       resizeTab: "Resize images",
       detailsTab: "File details",
       mergeTitle: "Merge PDFs",
@@ -141,6 +142,23 @@
       errorOtherImage: "{name} wasn't added, because it's a {kind} image. Save it as JPG or PNG first.",
       errorImages: "The PDF couldn't be made. The images may be too large for this device. Try fewer at a time.",
       errorConvert: '{name} wasn\'t added, because it\'s a {kind} image. Save it as JPG first, with "Resize images" above.',
+      exportTitle: "PDF to images",
+      exportLead: "Turn the pages of a PDF into JPG or PNG images. Your file is safe and never leaves this device.",
+      exportEmpty: "No file yet. Choose a PDF, and each page becomes an image.",
+      exportPages: "Pages",
+      // Word joiners (U+2060) and hard spaces keep the example in one line.
+      exportHint: "Leave this empty for all pages, or type some of them, such as 1\u2060-\u20603,\u00a05,\u00a08\u2060-\u206010.",
+      sizePrint: "Large, up to 3500 pixels, for printing",
+      exportGo: "Make images and download",
+      sumImages: { one: "You'll get 1 {kind} image.", other: "You'll get {n} {kind} images in one ZIP file." },
+      exportWorking: "Making the images\u2026",
+      exporting: "Making image {n} of {total}\u2026",
+      stop: "Stop",
+      stopped: "Stopped. No images were saved.",
+      noteLackingText: "Some Chinese, Japanese or Korean text in this PDF can't be shown here, so it will be missing in the images.",
+      errorNoPictures: "{name} wasn't added, because its pages can't be shown here. The file may be damaged, or this browser too old.",
+      errorExport: "Page {page} couldn't be turned into an image. It may be too large for this device. Choose a smaller size, or leave this page out.",
+      errorExportAll: "The images couldn't be made. They may be too large for this device. Choose a smaller size, or fewer pages.",
       resizeTitle: "Resize images",
       resizeLead: "Make images smaller, or save them as JPG, PNG or WebP. Your images are safe and never leave this device.",
       resizeEmpty: "No images yet. Add one or more, and see how small they get.",
@@ -282,6 +300,7 @@
       splitTab: "تقسيم",
       pagesTab: "الصفحات",
       imagesTab: "صور إلى PDF",
+      exportTab: "PDF إلى صور",
       resizeTab: "تغيير حجم الصور",
       detailsTab: "تفاصيل الملف",
       mergeTitle: "دمج ملفات PDF",
@@ -404,6 +423,25 @@
       errorOtherImage: "لم يُضف {name} لأنه صورة {kind}. احفظه أولًا بصيغة JPG أو PNG.",
       errorImages: "تعذّر إنشاء الملف. قد يكون حجم الصور أكبر مما يتحمّله هذا الجهاز. جرّب عددًا أقل من الصور.",
       errorConvert: 'لم يُضف {name} لأنه صورة {kind}. احفظه أولًا بصيغة JPG من خلال "تغيير حجم الصور" في الأعلى.',
+      exportTitle: "تحويل PDF إلى صور",
+      exportLead: "حوّل صفحات ملف PDF إلى صور JPG أو PNG. ملفك بأمان ولا يغادر هذا الجهاز.",
+      exportEmpty: "لا يوجد ملف بعد. اختر ملف PDF، وستصبح كل صفحة صورة.",
+      exportPages: "الصفحات",
+      exportHint: "اتركه فارغًا لتحويل كل الصفحات، أو اكتب بعضها، مثل \u20661\u2060-\u20603,\u00a05,\u00a08\u2060-\u206010\u2069.",
+      sizePrint: "كبيرة، حتى 3500 بكسل، للطباعة",
+      exportGo: "إنشاء الصور وتنزيلها",
+      sumImages: {
+        one: "ستحصل على صورة {kind} واحدة.", two: "ستحصل على صورتَي {kind} في ملف ZIP واحد.", few: "ستحصل على {n} صور {kind} في ملف ZIP واحد.",
+        many: "ستحصل على {n} صورة {kind} في ملف ZIP واحد.", other: "ستحصل على {n} صورة {kind} في ملف ZIP واحد.",
+      },
+      exportWorking: "جارٍ إنشاء الصور\u2026",
+      exporting: "جارٍ إنشاء الصورة {n} من {total}\u2026",
+      stop: "إيقاف",
+      stopped: "تم الإيقاف. لم تُحفظ أي صور.",
+      noteLackingText: "تعذّر هنا عرض بعض النصوص الصينية أو اليابانية أو الكورية في هذا الملف، لذلك لن تظهر في الصور.",
+      errorNoPictures: "لم يُضف {name} لأنه تعذّر عرض صفحاته هنا. ربما كان الملف تالفًا، أو المتصفح قديمًا جدًا.",
+      errorExport: "تعذّر تحويل الصفحة {page} إلى صورة. قد تكون أبعادها أكبر مما يتحمّله هذا الجهاز. اختر أبعادًا أصغر، أو استبعد هذه الصفحة.",
+      errorExportAll: "تعذّر إنشاء الصور. قد تكون أبعادها أكبر مما يتحمّله هذا الجهاز. اختر أبعادًا أصغر، أو صفحات أقل.",
       resizeTitle: "تغيير حجم الصور",
       resizeLead: "صغّر حجم الصور، أو احفظها بصيغة JPG أو PNG أو WebP. تبقى صورك بأمان ولا تغادر هذا الجهاز.",
       resizeEmpty: "لا توجد صور بعد. أضف صورة واحدة أو أكثر، وشاهد كم يصغر حجمها.",
@@ -612,7 +650,7 @@
   // 3. Tools
   // ---------------------------------------------------------------------------
 
-  const TOOLS = ["merge", "split", "pages", "images", "resize", "details"];
+  const TOOLS = ["merge", "split", "pages", "images", "export", "resize", "details"];
   let tool = "merge";
 
   // "#split" gives "split". Anything unknown gives the first tool.
