@@ -4,8 +4,10 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-25, night: a ninth tool, Page numbers**, on the live site. It will be version 1.5, once the maintainer tested it on the phone
-and reviewed its Arabic. Also new since version 1.4:
+**2026-12-25, night: version 1.5** is on the live site, with a ninth tool: **Page numbers**. It puts numbers on the pages of a PDF, in six
+styles, in English and Arabic. The maintainer tested it on the phone and reviewed its Arabic (two texts changed): all fine. After that, a
+checkbox for the first page came in, as they asked, with two short new texts. The tag is `v1.5.0`, on the commit "docs: version 1.5".
+Also new since version 1.4:
 
 - The first visit is ready sooner. The buttons worked only after all 22 script files had loaded one after another, in Chromium
   browsers. Now they load side by side (`defer` in `index.html`).
@@ -229,11 +231,13 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - The live site with Page numbers (2026-12-25): its files match the repo, and all 221 tests pass there in both browsers. In Brave, the
   tool also works there without internet, and it contacts no other site. The buttons work after about 1 second on a first visit. Before
   the scripts loaded side by side, two such visits took 16 and 26 seconds on the same slow connection.
-- Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
+- **Page numbers on the maintainer's Android phone** (2026-12-25), from the live site: everything works. The checkbox came later.
+- **The checkbox for the first page** (2026-12-25, on the laptop): all 222 tests pass in both browsers, and it works in both when opened from
+  the folder. In Brave only: keyboard only, 320 px and 200% zoom, light and dark, both languages, and the update from the version before.
+- Not tested: the checkbox for the first page on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** the phone test and the Arabic review of Page numbers, then **release 1.5**. After that, the **watermark** (step 17), the last
-planned tool. It can use much of Page numbers: see the technical notes.
+**Next step:** the **watermark** (step 18), the last planned tool. It can use much of Page numbers: see the technical notes.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -330,10 +334,10 @@ saves the upload, which matters on a slow connection.
 14. **Pages** (rotate, delete and move) and **release 1.2**: done.
 15. **PDF to images** and **release 1.3**: done.
 16. **Compress PDF** and **release 1.4**: done.
-17. **Page numbers**: done, except for the phone test, the Arabic review and **release 1.5**. Then the watermark.
-    Each finished tool is a release (1.5, 1.6 and so on), once the maintainer tested it on the phone and reviewed its Arabic. A small one such as 1.2.1 is only for a fix that people need
-    right away. For a release: update the README and the Status section, commit "docs: version 1.5", push, and put the tag
-    `v1.5.0` on that commit.
+17. **Page numbers** and **release 1.5**: done.
+18. **Watermark**. Each finished tool is a release (1.5, 1.6 and so on), once the maintainer tested it on the phone and reviewed its Arabic. A small one such as 1.2.1 is only for a fix that people need
+    right away. For a release: update the README and the Status section, commit "docs: version 1.6", push, and put the tag
+    `v1.6.0` on that commit.
 
 ## Technical notes
 
@@ -506,8 +510,10 @@ saves the upload, which matters on a slow connection.
 - Page numbers (2026-12-25): the place is chosen on a small sheet with six spots, because that needs no words, and left is left in both
   languages. The styles are shown as they will look, also in the list, and all six are there in both languages, because an Arabic document
   can be numbered in the English interface.
-- "First number" is for the first page that gets one, so with `2-` the page after the cover is page 1. Pages in between that get no number
-  are counted, because readers count them.
+- "First number" is for the first page that gets one, so without the cover, the page after it is page 1. Pages in between that get no
+  number are counted, because readers count them.
+- Leaving out the cover is a checkbox ("Don't number the first page"). At first, people had to type `2-` for it, and the maintainer found
+  that hard to use. It also counts when pages are typed, and it isn't there for a PDF with one page.
 - There is no choice of color or font. Black with a thin white edge works everywhere.
 - Compress PDF (2026-12-25) has one choice, the quality, with the real size beside each. People often have a limit, such as 5 MB for an
   email, so they can see which one fits. "Medium" is the usual one: in a scan, letters of 6 points can still be read well.
