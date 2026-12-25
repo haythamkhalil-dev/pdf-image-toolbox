@@ -234,6 +234,8 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - **Page numbers on the maintainer's Android phone** (2026-12-25), from the live site: everything works. The checkbox came later.
 - **The checkbox for the first page** (2026-12-25, on the laptop): all 222 tests pass in both browsers, and it works in both when opened from
   the folder. In Brave only: keyboard only, 320 px and 200% zoom, light and dark, both languages, and the update from the version before.
+- The live site with version 1.5 (2026-12-25): its files match the repo, and all 222 tests pass there in both browsers. In Brave, Page numbers
+  also works there without internet, and it contacts no other site.
 - Not tested: the checkbox for the first page on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
@@ -335,8 +337,8 @@ saves the upload, which matters on a slow connection.
 15. **PDF to images** and **release 1.3**: done.
 16. **Compress PDF** and **release 1.4**: done.
 17. **Page numbers** and **release 1.5**: done.
-18. **Watermark**. Each finished tool is a release (1.5, 1.6 and so on), once the maintainer tested it on the phone and reviewed its Arabic. A small one such as 1.2.1 is only for a fix that people need
-    right away. For a release: update the README and the Status section, commit "docs: version 1.6", push, and put the tag
+18. **Watermark**. Each finished tool is a release (1.6 and so on), once the maintainer tested it on the phone and reviewed its
+    Arabic. A small one such as 1.2.1 is only for a fix that people need right away. For a release: update the README and the Status section, commit "docs: version 1.6", push, and put the tag
     `v1.6.0` on that commit.
 
 ## Technical notes
