@@ -4,9 +4,8 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 
 **[Open the app](https://haythamkhalil.dev/pdf-image-toolbox/)**
 
-> **Status: version 1.2**, and one new tool since then, PDF to images. All seven tools were tested in Brave and Firefox on a
-> Linux laptop, and all but the new one in Brave on an Android phone. **Not tested yet:** PDF to images on a phone, iPhone and
-> Safari, and screen readers. The app has labels and announcements for screen
+> **Status: version 1.3.** All seven tools were tested in Brave and Firefox on a Linux laptop, and in Brave on an Android
+> phone. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for screen
 > readers, but nobody has tried it with one.
 
 ## Features

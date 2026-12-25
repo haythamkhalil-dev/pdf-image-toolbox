@@ -4,10 +4,11 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-25: a seventh tool, PDF to images**, after version 1.2. Each page of a PDF becomes a JPG or PNG, in one of three sizes, and
-several come as a ZIP. It's tested on the laptop. The phone test and the review of its Arabic are still open.
+**2026-12-25: version 1.3** is on the live site, with a seventh tool: **PDF to images**. Each page of a PDF becomes a JPG or PNG, in one
+of three sizes, and several come as a ZIP. The maintainer tested it on the phone and reviewed its Arabic (one text changed): all fine.
+The tag is `v1.3.0`, on the commit "docs: version 1.3". The new look below is also part of it.
 
-**2026-12-24, late night: a new look**, after version 1.2 and without a version of its own yet. It's still "Page strip", in the brand's
+**2026-12-24, late night: a new look**, after version 1.2. It's still "Page strip", in the brand's
 colors, with a colored area for the title and the result, the icon at the top, a drawing for each tool on its first screen, and all
 tool links in one line that can be swiped on phones. The tools work as before, and no text was changed. The maintainer uses it on the
 phone, and all is fine.
@@ -175,11 +176,12 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   pictures is smoothed in gray now, not in colors.
 - The live site with PDF to images (2026-12-25): its files match the repo, and all 178 tests pass there in both browsers. In Brave, the
   tool also works there without internet, and it contacts no other site.
-- Not tested: PDF to images on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard use in Firefox, much
+- **PDF to images on the maintainer's Android phone** (2026-12-25), from the live site: everything works well.
+- Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard use in Firefox, much
   larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** the maintainer tests PDF to images on the phone and reviews its Arabic. Then it's version 1.3 (see step 15). After that
-comes **Compress PDF**, which is important to the maintainer. What is known about it is in the technical notes.
+**Next step:** **Compress PDF** (step 16), which is important to the maintainer. What is known about it is in the technical notes.
+Measure first how much smaller real PDFs get.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -263,10 +265,11 @@ saves the upload, which matters on a slow connection.
 12. **Resize images**: done.
 13. **Release 1.1**: done.
 14. **Pages** (rotate, delete and move) and **release 1.2**: done.
-15. **Later tools**, one at a time, in the order listed above. Each finished tool is a release (1.3, 1.4 and so on), once the
+15. **PDF to images** and **release 1.3**: done.
+16. **Later tools**, one at a time, in the order listed above. Each finished tool is a release (1.4, 1.5 and so on), once the
     maintainer tested it on the phone and reviewed its Arabic. A small one such as 1.2.1 is only for a fix that people need
-    right away. For a release: update the README and the Status section, commit "docs: version 1.3", push, and put the tag
-    `v1.3.0` on that commit.
+    right away. For a release: update the README and the Status section, commit "docs: version 1.4", push, and put the tag
+    `v1.4.0` on that commit.
 
 ## Technical notes
 
