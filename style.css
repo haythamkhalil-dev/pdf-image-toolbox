@@ -691,6 +691,79 @@ a { color: var(--accent); text-underline-offset: 4px; }
 @media (hover: hover) { .level:hover { background: color-mix(in srgb, var(--tint) 50%, var(--surface)); } .level:has(:checked):hover { background: var(--tint); } }
 .levels .hint { margin: 8px 0 0; }
 
+/* ---- Page numbers: a piece of a page with its number, then the pages with a mark. The place is chosen on a small sheet ---- */
+
+/* What is on white paper stays purple in dark mode, because lilac is too faint there. */
+@media (max-width: 759px) { #numbers-strip { --sheet: 64px; column-gap: 10px; } } /* one line on most phones */
+.piece { flex: 0 1 340px; min-width: min(100%, 260px); }
+.spot {
+  grid-area: 1 / 1;
+  place-self: start;
+  position: relative;
+  inset-block-start: var(--y);
+  inset-inline-start: var(--x);
+  width: max(9px, var(--w));
+  height: max(5px, var(--h));
+  background: #6a35c9;
+  border-radius: 2px;
+  outline: 1px solid #ffffff;
+  transform: translate(-50%, -50%);
+}
+.pictures .sheets i:has(.spot) { direction: ltr; }
+.pictures .sheets i:has(.spot) canvas { grid-area: 1 / 1; }
+
+.numbering {
+  display: grid;
+  grid-template: "place style" auto "place size" 1fr "first first" auto "pages pages" auto / auto minmax(0, 1fr);
+  align-items: start;
+  justify-content: start;
+  gap: 14px 16px;
+  padding: 14px 16px 18px;
+  border-block-start: 1px solid var(--line);
+}
+.numbering .choice { max-width: none; }
+.numbering > :nth-child(2) { grid-area: style; }
+.numbering > :nth-child(3) { grid-area: size; }
+.numbering > :nth-child(4) { grid-area: first; }
+.numbering .typed { grid-area: pages; }
+.numbering .places { grid-area: place; margin: 0; padding: 0; border: 0; }
+.places legend { padding: 0; font-weight: 600; }
+.places .paper {
+  display: grid;
+  grid-template: 44px 44px / repeat(3, 44px);
+  align-content: space-between;
+  box-sizing: content-box;
+  width: 132px;
+  height: 150px;
+  margin-block-start: 4px;
+  /* lines of text between the two rows */
+  background: repeating-linear-gradient(#ffffff 0 6px, #d4d4d4 6px 8px) 50% 50% / 96px 46px no-repeat #ffffff;
+  border: 1.5px solid #6a35c9;
+  border-radius: 3px;
+}
+.places label { position: relative; display: grid; place-items: center; cursor: pointer; }
+.places input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.places span { width: 14px; height: 14px; border: 2px solid #767676; border-radius: 50%; }
+.places :checked + span {
+  display: grid;
+  place-items: center;
+  width: auto;
+  min-width: 28px;
+  height: 22px;
+  padding-inline: 4px;
+  background: #6a35c9;
+  border: 0;
+  border-radius: 4px;
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+}
+@media (hover: hover) { .places label:hover :not(:checked) + span { border-color: #6a35c9; background: #e7def8; } }
+.places :focus-visible + span { outline: 3px solid #6a35c9; outline-offset: 2px; }
+@media (forced-colors: active) { .places :checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+@media (max-width: 359px) { .numbering { grid-template: "place" auto "style" auto "size" auto "first" auto "pages" auto / minmax(0, 1fr); } }
+
 /* ---- File details ---- */
 
 /* The caption is what PDF programs show for the file: its title and author. */
@@ -818,4 +891,5 @@ footer p { margin: 8px 0; }
   .files:not(.single) .picture ~ .notes { padding-inline-start: 129px; }
   .files.unordered .picture ~ :is(.found-in, .notes) { padding-inline-start: 105px; } /* the rows have no grip */
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .numbering { grid-template: "place style size first" auto "place pages pages pages" 1fr / auto minmax(0, 220px) minmax(0, 220px) minmax(0, 220px); column-gap: 24px; }
 }

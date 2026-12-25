@@ -26,12 +26,14 @@ const FILES = [
   "resize-work.js",
   "shrink-work.js",
   "compress-work.js",
+  "numbers-work.js",
   "shared.js",
   "file-list.js",
   "one-file.js",
   "merge.js",
   "split.js",
   "pages.js",
+  "numbers.js",
   "compress.js",
   "images.js",
   "export.js",
@@ -47,6 +49,7 @@ const FILES = [
   "lib/pdf-lib.min.js",
   "lib/pdfjs.js",
   "lib/fflate.js",
+  "lib/page-numbers-font.js",
   "lib/ibm-plex-sans-latin-400.woff2",
   "lib/ibm-plex-sans-latin-600.woff2",
   "lib/ibm-plex-sans-arabic-400.woff2",
@@ -55,7 +58,7 @@ const FILES = [
 
 // The fingerprint of these files. It must change whenever one of them does, or people keep the
 // old version. tests.js checks it and says what to write here.
-const VERSION = "4bd78465066d";
+const VERSION = "dafb44782ab5";
 
 // All the sites on haythamkhalil.dev share one storage, hence the prefix.
 const PREFIX = "pdf-image-toolbox-";

@@ -548,5 +548,5 @@
     if (doc.getPageCount() !== pages || notes.includes("protected")) throw problem("damaged");
   }
 
-  window.CompressWork = { LEVELS, compressPdf, checkPdf, isBlocked };
+  window.CompressWork = { LEVELS, compressPdf, checkPdf, isBlocked, clean }; // the last one for numbers-work.js too
 })();

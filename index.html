@@ -33,6 +33,7 @@
         <a href="#merge" data-i18n="mergeTab">Merge</a>
         <a href="#split" data-i18n="splitTab">Split</a>
         <a href="#pages" data-i18n="pagesTab">Pages</a>
+        <a href="#numbers" data-i18n="numbersTab">Page numbers</a>
         <a href="#compress" data-i18n="compressTab">Compress</a>
         <a href="#images" data-i18n="imagesTab">Images to PDF</a>
         <a href="#export" data-i18n="exportTab">PDF to images</a>
@@ -161,6 +162,84 @@
         <p class="status" id="pages-status" role="status"></p>
       </div>
       <p class="only-heard" id="pages-said" role="status"></p>
+    </section>
+    <section data-tool="numbers" hidden>
+      <div class="stage">
+        <h1 tabindex="-1" data-i18n="numbersTitle">Add page numbers</h1>
+        <p class="lead" data-i18n="numbersLead">Put a number on every page of a PDF, or only on some. Your file is safe and never leaves this device.</p>
+
+        <!-- numbers.js fills these in. First a piece of a page with its number, and the pages, then the file and the choices. -->
+        <div class="empty" id="numbers-empty">
+          <!-- Every page gets a mark at the bottom. -->
+          <svg class="sketch" viewBox="0 0 190 78" aria-hidden="true">
+            <rect class="paper" x="2" y="4" width="42" height="60" rx="2" /><rect class="paper" x="50" y="4" width="42" height="60" rx="2" />
+            <rect class="paper" x="98" y="4" width="42" height="60" rx="2" /><rect class="paper" x="146" y="4" width="42" height="60" rx="2" />
+            <rect class="solid" x="16" y="51" width="14" height="7" rx="2" /><rect class="solid" x="64" y="51" width="14" height="7" rx="2" />
+            <rect class="solid" x="112" y="51" width="14" height="7" rx="2" /><rect class="solid" x="160" y="51" width="14" height="7" rx="2" />
+            <rect class="ink" x="1" y="72" width="188" height="3" />
+          </svg>
+          <p data-i18n="numbersEmpty">No file yet. Choose a PDF, and see how its pages look with numbers.</p>
+          <p class="drop-hint" data-i18n="splitDrop">You can also drag and drop it here.</p>
+        </div>
+        <ul class="strip pictures" id="numbers-strip" aria-label="Pages of the new PDF" data-i18n-label="imagesStrip" hidden></ul>
+        <p class="sum" id="numbers-sum" hidden></p>
+      </div>
+      <div class="files single" id="numbers-file" hidden>
+        <div class="file" id="numbers-about"></div>
+        <form class="numbering" id="numbers-form" hidden>
+          <fieldset class="places">
+            <legend data-i18n="numberPlace">Place on the page</legend>
+            <!-- A small sheet with six places. Left is left on paper, whatever the language. -->
+            <div class="paper" dir="ltr">
+              <label><input type="radio" name="place" value="top-left" aria-label="Top left" data-i18n-label="placeTopLeft"><span></span></label>
+              <label><input type="radio" name="place" value="top-center" aria-label="Top center" data-i18n-label="placeTopCenter"><span></span></label>
+              <label><input type="radio" name="place" value="top-right" aria-label="Top right" data-i18n-label="placeTopRight"><span></span></label>
+              <label><input type="radio" name="place" value="bottom-left" aria-label="Bottom left" data-i18n-label="placeBottomLeft"><span></span></label>
+              <label><input type="radio" name="place" value="bottom-center" aria-label="Bottom center" data-i18n-label="placeBottomCenter" checked><span></span></label>
+              <label><input type="radio" name="place" value="bottom-right" aria-label="Bottom right" data-i18n-label="placeBottomRight"><span></span></label>
+            </div>
+          </fieldset>
+          <div class="choice">
+            <label for="numbers-style" data-i18n="numberStyle">Style</label>
+            <!-- Written into the PDF like this, so they are the same in both languages. -->
+            <select id="numbers-style">
+              <option value="number">&#8294;1, 2, 3&#8297;</option>
+              <option value="total">&#8294;1 / 12&#8297;</option>
+              <option value="english">Page 1 of 12</option>
+              <option value="arabic">صفحة 1 من 12</option>
+              <option value="eastern">١، ٢، ٣</option>
+              <option value="easternArabic">صفحة ١ من ١٢</option>
+            </select>
+          </div>
+          <div class="choice">
+            <label for="numbers-size" data-i18n="textSize">Text size</label>
+            <select id="numbers-size">
+              <option value="9" data-i18n="textSmall">Small</option>
+              <option value="12" data-i18n="textMedium" selected>Medium</option>
+              <option value="16" data-i18n="textLarge">Large</option>
+            </select>
+          </div>
+          <div class="choice">
+            <label for="numbers-first" data-i18n="firstNumber">First number</label>
+            <input type="text" id="numbers-first" dir="ltr" inputmode="numeric" autocomplete="off" enterkeyhint="go" value="1" aria-describedby="numbers-first-wrong">
+            <p class="wrong" id="numbers-first-wrong" role="alert"></p>
+          </div>
+          <div class="choice typed">
+            <label for="numbers-pages" data-i18n="exportPages">Pages</label>
+            <input type="text" id="numbers-pages" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="numbers-wrong numbers-hint">
+            <p class="wrong" id="numbers-wrong" role="alert"></p>
+            <p class="hint" id="numbers-hint" data-i18n="numbersHint">Leave this empty for all pages, or type 2&#8288;- to leave out a cover.</p>
+          </div>
+        </form>
+      </div>
+      <ul class="problems" id="numbers-problems" role="alert"></ul>
+      <div class="actions">
+        <button type="submit" class="button main" id="numbers-go" form="numbers-form" data-i18n="numbersGo" hidden>Add numbers and download</button>
+        <button type="button" class="button" id="numbers-add">Choose a PDF</button>
+        <input type="file" id="numbers-input" accept=".pdf,application/pdf" hidden>
+      </div>
+      <p class="status" id="numbers-status" role="status"></p>
+      <p class="only-heard" id="numbers-said" role="status"></p>
     </section>
     <section data-tool="compress" hidden>
       <div class="stage">
@@ -471,6 +550,7 @@
   <script defer src="resize-work.js"></script>
   <script defer src="shrink-work.js"></script>
   <script defer src="compress-work.js"></script>
+  <script defer src="numbers-work.js"></script>
   <script defer src="shared.js"></script>
   <script defer src="offline.js"></script>
   <script defer src="file-list.js"></script>
@@ -478,6 +558,7 @@
   <script defer src="merge.js"></script>
   <script defer src="split.js"></script>
   <script defer src="pages.js"></script>
+  <script defer src="numbers.js"></script>
   <script defer src="compress.js"></script>
   <script defer src="images.js"></script>
   <script defer src="export.js"></script>

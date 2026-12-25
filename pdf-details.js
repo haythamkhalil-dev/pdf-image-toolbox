@@ -411,5 +411,11 @@
     if (doc.catalog.lookup(name("PageMode")) === name("UseAttachments")) doc.catalog.delete(name("PageMode"));
   }
 
-  window.PdfDetails = { readDetails, changeDetails, readDate, writeDate, tools: { dropXmp, dropSignatures } }; // the tools are for compress-work.js
+  // For Page numbers: the marks of an open PDF that a new one won't have. See readXmp().
+  function readMarks(doc) {
+    const xmp = readXmp(window.PDFLib, doc);
+    return xmp ? xmp.marks : [];
+  }
+
+  window.PdfDetails = { readDetails, readMarks, changeDetails, readDate, writeDate, tools: { dropXmp, dropSignatures } }; // the tools are for compress-work.js
 })();

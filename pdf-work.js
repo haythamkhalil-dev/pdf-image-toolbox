@@ -952,7 +952,7 @@
 
   window.PdfWork = {
     load, loadLibrary, openPdf, joinPdfs, takePages, makeZip, problem, pause,
-    // For pdf-details.js and compress-work.js. The first argument of most is the library.
+    // For pdf-details.js, compress-work.js and numbers-work.js. The first argument of most is the library.
     tools: { itemsOn, readNames, isSignature, makeStamp, visitAll, removeUnused, removeProgramData, cleanPhotos, readFilters, readJpg, readSteps, joinStreams },
   };
 })();

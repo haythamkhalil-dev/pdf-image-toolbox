@@ -1788,6 +1788,161 @@
     equal(changed, [1, 1, 1]);
   });
 
+  group("Putting numbers on pages");
+
+  const Numbers = window.NumbersWork;
+  const PLACES = ["top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"];
+
+  async function addNumbers(file, wish, password = "") {
+    const { pages } = await Work.openPdf(file.slice(0), password);
+    const usual = { pages: pages.map(function (_, i) { return i + 1; }), first: 1, style: "number", place: "bottom-center", points: 12 };
+    return new Uint8Array(await (await Numbers.addNumbers(file.slice(0), password, { ...usual, ...wish }, async function () {})).arrayBuffer());
+  }
+  // Which of the six places have something in them, on each page. The number is this wide: "part" of the text size.
+  async function placesTaken(file, points = 12, part = 0.6) {
+    const { doc } = await Work.openPdf(file.slice(0));
+    const pictures = await window.PdfPictures.openPictures(new Blob([file]));
+    const seen = [];
+    try {
+      for (const [i, page] of doc.getPages().entries()) {
+        const shape = Numbers.seePage(window.PDFLib, page), canvas = await pictures.draw(i + 1, 1000);
+        seen.push(PLACES.filter(function (place) { return Numbers.isTaken(canvas, shape, Numbers.findSpot(shape, place, points, part)); }).join());
+      }
+    } finally { pictures.close(); }
+    return seen;
+  }
+  // The text of a page, the way browsers copy it.
+  async function textOf(file, number) {
+    const { Lib, workerAddress } = await window.PdfPictures.loadLibrary();
+    const worker = new Worker(workerAddress);
+    await new Promise(function (done) { worker.onmessage = done; });
+    const doc = await Lib.getDocument({ data: file.slice(), worker: new Lib.PDFWorker({ port: worker }) }).promise;
+    const { items } = await (await doc.getPage(number)).getTextContent();
+    worker.terminate();
+    return items.map(function (item) { return item.str.trim(); }).filter(Boolean).join("|");
+  }
+
+  test("a number is written in six ways, with the digits of its language", function () {
+    equal(Object.keys(Numbers.STYLES).map(function (style) { return Numbers.tellNumber(style, 10, 24); }),
+      ["10", "10 / 24", "Page 10 of 24", "صفحة 10 من 24", "١٠", "صفحة ١٠ من ٢٤"]);
+  });
+  test("the first page with a number gets the first number, and pages between count too", function () {
+    const count = function (pages, first) { return Array.from(Numbers.countOn(pages, first), function (pair) { return pair.join(":"); }).join(" "); };
+    equal([count([1, 2, 3], 1), count([5, 2, 3, 2], 1), count([4], 0), count([], 1)], ["1:1 2:2 3:3", "2:1 3:2 5:4", "4:0", ""]);
+  });
+  test("a number keeps its place and size in proportion to the page", function () {
+    const spot = function (width, height, place, points = 10, part = 0.5) {
+      const { x, y, size } = Numbers.findSpot({ width, height }, place, points, part);
+      return [x, y, size].map(function (value) { return Math.round(value * 10) / 10; });
+    };
+    equal([spot(595, 842, "bottom-left"), spot(595, 842, "bottom-center"), spot(595, 842, "top-right")], [[30, 30, 10], [295, 30, 10], [560, 804.9, 10]]);
+    equal([spot(5950, 8420, "bottom-left"), spot(842, 595, "bottom-right")], [[300, 300, 100], [807, 30, 10]]); // a phone app's page, and a wide one
+    equal(spot(297.5, 421, "bottom-left")[2], 7);                    // it can still be read on small pages
+    equal(spot(100, 400, "bottom-center", 16, 20), [5, 5, 4.5]);     // a long text fits on a narrow page
+  });
+  test("the number is in its place on turned and cut pages, and nowhere else", async function () {
+    const file = await makePdf([[300, 400], [300, 400], [400, 300], [300, 400], [300, 400], [300, 400]], function (doc, Lib) {
+      const turn = function (i, angle) { doc.getPage(i).node.set(Lib.PDFName.of("Rotate"), Lib.PDFNumber.of(angle)); };
+      [[1, 90], [2, 180], [3, -90], [4, 45]].forEach(function ([i, angle]) { turn(i, angle); });
+      doc.getPage(5).setMediaBox(-50, 70, 500, 600);
+      doc.getPage(5).setCropBox(20, 100, 900, 300); // larger than the paper
+      turn(5, 270);
+    });
+    for (const place of PLACES) equal([place, ...await placesTaken(await addNumbers(file, { place }))], [place, ...Array(6).fill(place)]);
+    equal(await placesTaken(await addNumbers(file, { pages: [2, 4] })), ["", "bottom-center", "", "bottom-center", "", ""]);
+  });
+  test("whatever a page does before, the number looks the same", async function () {
+    const messes = [
+      "0.1 0 0 0.1 90 90 cm",                                        // everything after it would be tiny
+      "q q 5 0 0 5 0 0 cm 1 1 1 rg q",                               // left open
+      "2 0 0 2 0 0 cm Q Q",                                          // closed too often
+      "0 0 1 1 re W n",                                              // only a tiny part can be drawn on
+      "BT 40 Tz 9 Tc 30 Ts 3 Tr",                                    // the text isn't closed
+      "/OC /Hidden BDC q",                                           // in a layer that is hidden
+      "/Clear gs ) ]",                                               // everything is see-through
+    ];
+    const file = await makePdf([...messes, "", ""].map(function () { return [300, 400]; }), function (doc, Lib) {
+      const { context } = doc, name = Lib.PDFName.of;
+      const layer = context.register(context.obj({ Type: "OCG", Name: Lib.PDFString.of("Hidden") }));
+      doc.catalog.set(name("OCProperties"), context.obj({ OCGs: [layer], D: { OFF: [layer] } }));
+      const shared = context.register(context.obj({ Properties: { Hidden: layer }, ExtGState: { Clear: { ca: 0, CA: 0 } } }));
+      messes.forEach(function (mess, i) {
+        doc.getPage(i).node.set(name("Resources"), shared);
+        // Some programs cut the steps anywhere between two words.
+        const parts = i % 2 ? [mess] : mess.split(/ (.*)/).filter(Boolean);
+        doc.getPage(i).node.set(name("Contents"), context.obj(parts.map(function (part) { return context.register(context.stream(part)); })));
+      });
+      doc.getPage(messes.length).node.delete(name("Contents"));
+      doc.getPage(messes.length + 1).node.delete(name("Resources"));
+    });
+    const made = await addNumbers(file);
+    equal(await placesTaken(made), Array(messes.length + 2).fill("bottom-center"));
+
+    // Everything is closed before the number starts, also for programs that are stricter than this one.
+    const { doc } = await Work.openPdf(made.slice()), Lib = window.PDFLib, left = [];
+    for (const page of doc.getPages()) {
+      const streams = page.node.lookup(Lib.PDFName.of("Contents")).asArray().map(function (part) { return doc.context.lookup(part); });
+      const open = { q: 0, BT: 0, BDC: 0 };
+      Work.tools.readSteps(Work.tools.joinStreams(Lib, streams), function (step, values) {
+        if (values[0] === "/Artifact") left.push(Object.values(open).join(""));
+        if (step in open) open[step]++;
+        const start = { Q: "q", ET: "BT", EMC: "BDC" }[step];
+        if (start) open[start]--;
+      });
+      left.push(Object.values(open).join(""));
+    }
+    equal(left, Array(2 * (messes.length + 2)).fill("000"));
+  });
+  test("a step back that nothing belongs to still does nothing", async function () {
+    // The square is only at the top right as long as the "Q" is ignored, as before.
+    const file = await makePdf([[300, 300]], function (doc, Lib) {
+      doc.getPage(0).node.set(Lib.PDFName.of("Contents"), doc.context.register(doc.context.stream("1 0 0 1 200 200 cm Q 0 0 80 80 re f")));
+    });
+    const looks = async function (bytes) { return (await lookAt(bytes, 1, [[0.8, 0.2], [0.1, 0.9]]))[2]; };
+    equal([await looks(file), await looks(await addNumbers(file))], ["#.", "#."]);
+  });
+  test("the numbers are text that can be searched, once on each page, also in Arabic", async function () {
+    const file = await makePdf([[300, 400], [300, 400]]);
+    const seen = [];
+    for (const style in Numbers.STYLES) seen.push(await textOf(await addNumbers(file, { style, first: 9 }), 2));
+    equal(seen, ["10", "10 / 10", "Page 10 of 10", "صفحة 10 من 10", "١٠", "صفحة ١٠ من ١٠"]);
+  });
+  test("everything else in the PDF stays, and numbers can be added twice", async function () {
+    const file = await makePdf([[300, 400], [300, 400]], async function (doc, Lib) {
+      doc.setTitle("My title");
+      await doc.attach(new Uint8Array([1, 2, 3]), "table.csv");
+      doc.catalog.set(Lib.PDFName.of("StructTreeRoot"), doc.context.register(doc.context.obj({ Type: "StructTreeRoot" })));
+    });
+    const twice = await addNumbers(await addNumbers(file), { place: "top-left", style: "eastern" });
+    const { doc, notes } = await Work.openPdf(twice.slice()), name = window.PDFLib.PDFName.of;
+    equal([doc.getTitle(), notes, doc.catalog.has(name("StructTreeRoot")), doc.getPageCount()], ["My title", ["attachments"], true, 2]);
+    equal([await placesTaken(twice, 12, 0.3), await textOf(twice, 2)], [["top-left,bottom-center", "top-left,bottom-center"], "2|٢"]);
+    // The fonts of the first time keep their names.
+    equal(doc.getPage(0).node.Resources().lookup(name("Font")).keys().length, 4);
+  });
+  test("passwords and signatures are treated as in the other tools", async function () {
+    const open = await Work.openPdf(await addNumbers(await sample("locked.pdf"), {}, "abc"));
+    equal([open.pages.length, open.notes], [6, []]);
+    const signed = await Work.openPdf(await addNumbers(await sample("signed.pdf"))), name = window.PDFLib.PDFName.of;
+    equal([signed.notes, String(signed.doc.getPage(0).node.Annots().lookup(0).get(name("Subtype")))], [[], "/Stamp"]);
+    equal((await Work.openPdf(await addNumbers(await sample("form.pdf")))).doc.getForm().getTextField("name").getText(), "Sample One");
+    equal(await codeOf(addNumbers(await sample("locked.pdf"), {}, "wrong")), "wrongPassword");
+  });
+  test("a plain background is free, whatever its color, and text or a line isn't", function () {
+    const page = { width: 100, height: 100 }, spot = { x: 40, y: 10, width: 20, height: 10, size: 14 };
+    const see = function (draw) {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 200, height: 200 }), pen = canvas.getContext("2d");
+      pen.fillStyle = "#ffffff";
+      pen.fillRect(0, 0, 200, 200);
+      draw(pen);
+      return Numbers.isTaken(canvas, page, spot);
+    };
+    const fill = function (color, ...box) { return function (pen) { pen.fillStyle = color; pen.fillRect(...box); }; };
+    equal([see(function () {}), see(fill("#10243f", 0, 0, 200, 200)), see(fill("#000000", 0, 0, 200, 140))], [false, false, false]);
+    equal([see(fill("#000000", 0, 170, 200, 2)), see(fill("#000000", 100, 0, 100, 200)), see(fill("#000000", 90, 165, 5, 8))], [true, true, true]);
+    equal(see(function (pen) { for (let i = 0; i < 4000; i++) fill(i % 3 ? "#f4f4f4" : "#dddddd", i % 200, i % 197, 1, 1)(pen); }), false); // a scan
+  });
+
   group("Making a PDF of images");
 
   const round = function (place) { return Object.values(place).map(Math.round); };
@@ -2393,6 +2548,120 @@
       page.close();
       try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}
     }
+  });
+
+  group("The Page numbers screen");
+
+  const markAt = function (page) { return page.all("#numbers-strip .spot").map(function (el) { return [parseInt(el.style.getPropertyValue("--x"), 10), parseInt(el.style.getPropertyValue("--y"), 10)].join(); }); };
+  const sheetsOf = function (page) { return page.texts("#numbers-strip .group:not(.piece) .caption").join(" "); };
+  function setNumbers(page, name, value) {
+    const el = page.find("#numbers-" + name);
+    el.value = value;
+    el.dispatchEvent(new page.app.Event(el.localName === "input" ? "input" : "change", { bubbles: true }));
+  }
+  async function takeNumbered(page) {
+    page.find("#numbers-go").click();
+    await until("the result", function () { return page.find("#numbers-status a") || page.find("#numbers-problems li"); }, 20);
+    equal(page.texts("#numbers-problems li"), []);
+    const link = page.find("#numbers-status a");
+    return { name: link.download, bytes: new Uint8Array(await (await fetch(link.href)).arrayBuffer()) };
+  }
+  // A PDF whose pages have a text at the bottom, except the first one.
+  function makeFooters(count) {
+    return makePdf(Array(count).fill([595, 842]), function (doc) {
+      doc.getPages().slice(1).forEach(function (page) { page.drawRectangle({ x: 290, y: 30, width: 15, height: 8 }); });
+    });
+  }
+
+  test("it starts with one button, and shows a piece of a page and where the numbers go", async function () {
+    const page = await openTool("numbers");
+    const shown = function () { return page.texts(".actions .button:not([hidden])"); };
+    try {
+      equal([shown(), page.find("#numbers-empty").hidden, page.find("#numbers-file").hidden], [["Choose a PDF"], false, true]);
+      await page.add(["a.pdf", await makePdf(Array(24).fill([595, 842]))]);
+      equal([shown(), page.texts("#numbers-sum"), page.texts(".notes li")], [["Add numbers and download", "Choose another PDF"], ["24 pages get a number, from 1 to 24."], []]);
+      equal([sheetsOf(page), page.texts(".piece .caption"), markAt(page)], ["1 2 3 pages 4\u201323 24", ["A piece of page 1, enlarged."], Array(4).fill("50,95")]);
+      await until("the pictures", function () { return page.all("#numbers-strip .sheets canvas").length === 4; }, 20);
+    } finally { page.close(); }
+  });
+  test("the strip and the sentence follow every choice", async function () {
+    const page = await openTool("numbers");
+    try {
+      await page.add(["a.pdf", await makePdf(Array(24).fill([595, 842]))]);
+      page.find('[value="top-left"]').click();
+      equal([markAt(page)[0], page.find(":checked + span").textContent], ["5,4", "1"]);
+      setNumbers(page, "pages", "2-");
+      setNumbers(page, "first", "\u0665"); // 5, typed with an Arabic keyboard
+      setNumbers(page, "style", "easternArabic");
+      equal([sheetsOf(page), page.texts("#numbers-sum"), page.find(":checked + span").textContent], ["\u2013 ٥ ٦ pages 4\u201323 ٢٧", ["23 pages get a number, from 5 to 27."], "٥"]);
+      equal([markAt(page).length, page.texts(".piece .caption")], [3, ["A piece of page 2, enlarged."]]);
+      setNumbers(page, "pages", "12");
+      equal([sheetsOf(page), page.texts("#numbers-sum")], ["\u2013 pages 2\u201311 ٥ \u2013 pages 14\u201323 \u2013", ["1 page gets a number: 5."]]);
+    } finally { page.close(); }
+  });
+  test("the pages that the strip shows", function () {
+    const pick = function (...values) { return App.pickPages(...values).join(" "); };
+    equal([pick(3, 1, 3, 4), pick(24, 1, 24, 4), pick(24, 2, 24, 4), pick(24, 3, 24, 4), pick(40, 10, 40, 4), pick(1, 1, 1, 4)],
+      ["1 2 3", "1 2 3 24", "1 2 3 24", "1 2 3 4 24", "1 10 11 40", "1"]);
+  });
+  test("mistakes in the fields are shown, and nothing is saved until they are fixed", async function () {
+    const page = await openTool("numbers");
+    const wrong = function () { return [...page.texts("#numbers-first-wrong"), ...page.texts("#numbers-wrong")]; };
+    try {
+      await page.add(["a.pdf", await makePdf(Array(3).fill([595, 842]))]);
+      setNumbers(page, "first", "x");
+      equal([wrong(), page.texts("#numbers-sum"), markAt(page)], [["", ""], [""], []]); // not while typing
+      page.find("#numbers-go").click();
+      equal([wrong(), page.doc.activeElement.id, page.find("#numbers-first").getAttribute("aria-invalid")], [["Type a whole number, such as 1.", ""], "numbers-first", "true"]);
+      setNumbers(page, "first", "0");
+      setNumbers(page, "pages", "9");
+      page.find("#numbers-go").click();
+      equal([wrong(), page.doc.activeElement.id, page.find("#numbers-status").textContent], [["", "There is no page 9. This PDF has 3 pages."], "numbers-pages", ""]);
+      equal(["7", " 12 ", "\u0663", "", "-1", "1.5", "1234567"].map(App.readFirst), [7, 12, 3, null, null, null, null]);
+    } finally { page.close(); }
+  });
+  test("the new PDF has the chosen numbers, and a change takes it away", async function () {
+    const page = await openTool("numbers");
+    try {
+      await page.add(["my contract.pdf", await makePdf(Array(3).fill([595, 842]))]);
+      setNumbers(page, "style", "english");
+      setNumbers(page, "pages", "2-3");
+      page.find('[value="top-right"]').click();
+      const { name, bytes } = await takeNumbered(page);
+      equal([name, await textOf(bytes, 1), await textOf(bytes, 2), await textOf(bytes, 3)], ["my contract-numbered.pdf", "", "Page 1 of 2", "Page 2 of 2"]);
+      equal([await placesTaken(bytes, 12, 5), page.texts("#numbers-status")[0].startsWith("Your PDF is ready: 3 pages, ")], [["", "top-right", "top-right"], true]);
+      setNumbers(page, "size", "16");
+      equal(page.find("#numbers-status a"), null);
+    } finally { page.close(); }
+  });
+  test("it says when there is something in this place already, and shows that page", async function () {
+    const page = await openTool("numbers");
+    const sum = function () { return page.texts("#numbers-sum")[0]; };
+    const warning = " On page 2, there is already something in this place. Choose another place, or leave this page out.";
+    try {
+      await page.add(["a.pdf", await makeFooters(4)]);
+      await until("the warning", function () { return sum().includes("already"); }, 20);
+      equal([sum(), page.texts(".piece .caption")], ["4 pages get a number, from 1 to 4." + warning, ["A piece of page 2, enlarged."]]);
+      page.find('[value="bottom-right"]').click();
+      equal([sum(), page.texts(".piece .caption")], ["4 pages get a number, from 1 to 4.", ["A piece of page 1, enlarged."]]);
+    } finally { page.close(); }
+  });
+  test("locked files, attached files and pages that can't be drawn", async function () {
+    const page = await openTool("numbers");
+    try {
+      await page.add(["locked.pdf", await sample("locked.pdf")]);
+      page.find(".lock input").value = "abc";
+      page.find(".lock .button").click();
+      await until("the pages", function () { return !page.find("#numbers-form").hidden; }, 20);
+      equal([page.texts(".notes li"), page.doc.activeElement.value], [["The new PDF won't have this file's password or limits."], "bottom-center"]);
+      equal((await Work.openPdf((await takeNumbered(page)).bytes)).pages.length, 6);
+
+      page.app.PdfPictures.openPictures = function () { return Promise.reject(new Error("too old")); };
+      await page.add(["b.pdf", await makePdf([[595, 842]], function (doc) { return doc.attach(new Uint8Array([1]), "a.csv"); })]);
+      await until("the other file", function () { return page.texts(".file-name")[0] === "b.pdf" && !page.find("#numbers-form").hidden; }, 20);
+      equal(page.texts(".notes li"), ["The files attached to this PDF stay in it, as they are.", "The pages can't be shown here, so you see their numbers instead."]);
+      equal([sheetsOf(page), await textOf((await takeNumbered(page)).bytes, 1)], ["1", "1"]);
+    } finally { page.close(); }
   });
 
   group("The Compress PDF screen");
