@@ -303,6 +303,8 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   Opening, splitting, merging and page numbers give the same bytes as version 1.7 for 158 of 159 PDFs. The other one is locked, and keeps its title now.
 - The shared code changed: screenshots of all other tools are identical, except for the links at the top. axe found no mistakes in the eleven tools,
   only false alarms about links that are scrolled out of sight.
+- The live site with Password (2026-12-26): its files match the repo, and all 265 tests pass there in both browsers. In Brave, the tool also works there
+  without internet, and it contacts no other site.
 - Not tested: Password on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
