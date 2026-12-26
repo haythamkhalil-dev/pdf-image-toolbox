@@ -5,7 +5,7 @@ Guidance for working in this repo, and the plan for it. Read this first.
 ## Status
 
 **2026-12-26, late night: Password**, an eleventh tool, is on the live site. It puts a password on a PDF, and changes or removes one that the user
-knows. The maintainer hasn't tested it on the phone yet, and its Arabic isn't reviewed. After that comes version 1.8. Also fixed, in all PDF
+knows. The maintainer reviewed its Arabic (two texts changed), but hasn't tested it on the phone yet. After that comes version 1.8. Also fixed, in all PDF
 tools: locked PDFs from newer programs lost their title and author, and File details didn't show them.
 
 **2026-12-26, night: version 1.7** is on the live site. There is no new tool in it: the whole project was gone through and tested again, which gave some
@@ -308,7 +308,7 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - Not tested: Password on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** the phone test and the Arabic review of Password, then **version 1.8**. After that, **WebP images directly in Images to PDF**, which
+**Next step:** the phone test of Password, then **version 1.8**. One Arabic text is new since the review: the one under the title (`passwordLead`). After that, **WebP images directly in Images to PDF**, which
 the maintainer also wants: see the technical notes. More ideas: opening files from other apps ("Open with"), and testing with a screen reader.
 
 Keep this section current: what changed, what was tested and where, and the next step.
@@ -418,7 +418,7 @@ saves the upload, which matters on a slow connection.
 17. **Page numbers** and **release 1.5**: done.
 18. **Watermark** and **release 1.6**: done.
 19. **A check of the whole project** and **release 1.7**: done.
-20. **Password**: built, and waiting for the phone test and the Arabic review. Then **release 1.8**.
+20. **Password**: built, and waiting for the phone test. Then **release 1.8**.
 21. **WebP images in Images to PDF**: next.
 
 Each finished tool is a release (1.8 and so on), once the maintainer tested it on the phone and reviewed its Arabic. A small one such as
@@ -532,6 +532,13 @@ push, and put the tag `v1.8.0` on that commit.
   - `plainPassword()` brings a password into the form that the PDF rules ask for, so that a letter with an accent is the same however it's
     typed, and invisible marks from copied text don't count. Opening a file tries the password as it was typed first, because not all programs do this.
   - The result is opened twice by pdf.js before it's given out, without the password and with it (`checkLock()`). A mistake there would lock everybody out.
+  - **The warning about easy passwords** (`isWeak()`) has no list of words, because that would be large and miss most names, above all Arabic ones.
+    Four or more letters in a row count as a word, unless they have a letter pair that hardly any word has. Then a year adds little, and "P@ssw0rd" is
+    read as a word too. Measured on 2026-12-26: it notices 95% of the common passwords with 10 or more characters (73% before), 99% of the "Word2026"
+    kind (24% before) and 90% of two words and a year (none before). It never warned about suggested passwords or 4 to 5 random words, but about
+    1 to 8% of random ones from password managers. That's fine: it only suggests a longer one, and stops nobody.
+  - AES-256 is the largest key that PDFs know. PDF 2.0 got a newer way to use it in 2023 (AES-GCM, ISO/TS 32003), which would also show if someone
+    changed the file. Few programs may open that yet, so it isn't used. The usual way can't show it, so never promise that a locked PDF wasn't changed.
   - Without `crypto.subtle`, such as on a phone that opens a laptop's `http://` address, the library encrypts, slowly.
 - **WebP in Images to PDF** is possible. A PDF can't hold WebP data, so it has to become something else: a JPG with high quality, made and checked as in Resize
   images, or PNG data when nothing may be lost or something is see-through. `ImageDecoder` gives the pixels without the noise of a canvas, where the browser has it.
@@ -633,6 +640,8 @@ push, and put the tag `v1.8.0` on that commit.
   common wish. The other tools remove it too, but nobody would guess that.
 - The typed password stays for the next file, because people often send several files to the same person. It's gone when the page is closed.
 - There is no choice of encryption, and no "don't print" or "don't copy": see the limits.
+- The text under the title says "real encryption: AES-256", as the maintainer asked. Many people know only the other kind of PDF password, where the file
+  opens for everyone and only asks not to be printed or copied.
 - The tool links are a bit closer together on laptops (9 px instead of 12), so that all eleven fit.
 - Split (2026-12-26) has three choices for the result, as one row of buttons, instead of a checkbox for ranges. Before, somebody who wanted every page
   as a PDF had to type 1, 2, 3 and so on. For that choice, an empty field means all pages, as in PDF to images.
