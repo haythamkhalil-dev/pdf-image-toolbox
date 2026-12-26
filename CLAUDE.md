@@ -4,9 +4,10 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-26: Watermark**, the tenth tool and the last planned one, is on the live site. It writes a text across the pages of a PDF, once or
-repeated, in any language, and can turn the pages into images, so that it's harder to remove. The maintainer reviewed its Arabic: all
-fine, no text changed. The phone test is still open. After that comes version 1.6. The checkbox of Page numbers works on the phone, and its Arabic is fine.
+**2026-12-26: version 1.6** is on the live site, with a tenth tool, the last planned one: **Watermark**. It writes a text across the pages of a
+PDF, once or repeated, in any language, and can turn the pages into images, so that it's harder to remove. The maintainer tested it on the
+phone and reviewed its Arabic (one text changed, in both languages): all fine. The checkbox of Page numbers works on the phone too, and its
+Arabic is fine. The tag is `v1.6.0`, on the commit "docs: version 1.6".
 
 **2026-12-25, night: version 1.5** is on the live site, with a ninth tool: **Page numbers**. It puts numbers on the pages of a PDF, in six
 styles, in English and Arabic. The maintainer tested it on the phone and reviewed its Arabic (two texts changed): all fine. After that, a
@@ -255,10 +256,12 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - The shared code changed: screenshots of all other tools are identical, except for the links at the top and Brave's noise in new images.
 - The live site with Watermark (2026-12-26): its files match the repo, and all 239 tests pass there in both browsers. In Brave, the tool also works
   there without internet, and it contacts no other site.
-- Not tested: Watermark on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
+- **Watermark on the maintainer's Android phone** (2026-12-26), from the live site: everything works.
+- Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** the phone test of Watermark, then **version 1.6** (step 18). After that, all planned tools are done.
+**Next step:** all planned tools are done. What is left is testing where nobody has yet: iPhone and Safari, and a screen reader. New ideas are the
+maintainer's to choose.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -360,9 +363,11 @@ saves the upload, which matters on a slow connection.
 15. **PDF to images** and **release 1.3**: done.
 16. **Compress PDF** and **release 1.4**: done.
 17. **Page numbers** and **release 1.5**: done.
-18. **Watermark**: built, its Arabic is reviewed, and it's waiting for the phone test. Each finished tool is a release (1.6 and so on), once the maintainer tested it on the phone and reviewed its
-    Arabic. A small one such as 1.2.1 is only for a fix that people need right away. For a release: update the README and the Status section, commit "docs: version 1.6", push, and put the tag
-    `v1.6.0` on that commit.
+18. **Watermark** and **release 1.6**: done.
+
+Each finished tool is a release (1.7 and so on), once the maintainer tested it on the phone and reviewed its Arabic. A small one such as
+1.2.1 is only for a fix that people need right away. For a release: update the README and the Status section, commit "docs: version 1.7",
+push, and put the tag `v1.7.0` on that commit.
 
 ## Technical notes
 
