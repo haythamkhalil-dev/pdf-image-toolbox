@@ -1,5 +1,5 @@
-// PDF & Image Toolbox: the screen of a tool that works on one PDF at a time. Split, Pages, Compress PDF, PDF to images
-// and File details work this way: choose a file, say what to do with it, download the result.
+// PDF & Image Toolbox: the screen of a tool that works on one PDF at a time. Split, Pages, Page numbers, Watermark, Compress
+// PDF, PDF to images and File details work this way: choose a file, say what to do with it, download the result.
 //
 // 1. File     choosing and unlocking it
 // 2. Drawing  showing the file, the messages and the buttons
@@ -33,7 +33,8 @@
   //   findStop(file)       (optional) shows what must be fixed first, and gives the field for it
   //   make(file, onStep)   gives { bytes, name } and what the message needs. onStep(text key, values)
   //                        shows progress
-  //   canStop              (optional) the user can stop long work. onStep() then fails with "stopped"
+  //   canStop              (optional) the user can stop long work. onStep() then fails with "stopped". texts.stopped can
+  //                        have another message for it
   //   ready(result)        gives the message for a finished result
   //   failed(error)        gives the text key when it didn't work. The text can have {name}, and {page} if
   //                        the error has one
@@ -236,7 +237,7 @@
       }
       busy = false;
       draw();
-      if (stopping && !result) tell("stopped");
+      if (stopping && !result) tell(own.texts.stopped || "stopped");
       if (result) status.querySelector("a").click();
     }
 

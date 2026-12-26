@@ -63,6 +63,28 @@
     });
   }
 
+  // For a strip that only shows some pages of a PDF: the first and the last one, those where something starts and ends, and as many
+  // others as there is room for. "from" and "to" are the first and last page that it's about.
+  function pickPages(count, from, to, most) {
+    const picked = new Set([1, from, count, from + 1, to, from - 1].filter(function (page) { return page >= 1 && page <= count; }).slice(0, most));
+    for (let page = 1; page <= count && picked.size < most; page++) picked.add(page);
+    // A single page that is left out between two others takes no more room than its count.
+    for (const page of Array.from(picked)) if (page + 2 <= count && picked.has(page + 2)) picked.add(page + 1);
+    return Array.from(picked).sort(function (a, b) { return a - b; });
+  }
+  // One group for each of these pages, made by makePage(page), and the counts between them.
+  function makePages(shown, makePage) {
+    return shown.flatMap(function (page, i) {
+      const from = (shown[i - 1] || page) + 1, to = page - 1;
+      if (from > to) return [makePage(page)];
+      const sheets = makeSheetRow();
+      sheets.append(makeSkipped(to - from + 1));
+      const group = makeGroup(sheets, "", say("pageRange", { n: to - from + 1, from, to }));
+      group.lastChild.classList.add("missing");
+      return [group, makePage(page)];
+    });
+  }
+
   // Draws one group of pages the way planStrip() decided.
   function makeSheets(pages, plan) {
     const sheets = makeSheetRow();
@@ -159,6 +181,47 @@
     const sheets = makeSheetRow();
     sheets.append(sheet);
     return sheets;
+  }
+
+  // Pictures of the pages of a PDF (see pdf-pictures.js), for tools that work without them too. Puts them into file.pictures, or null
+  // and a note.
+  async function openPictures(file) {
+    try {
+      file.pictures = await window.PdfPictures.openPictures(file.source, file.password);
+      // For a damaged PDF, the two libraries may not find the same pages. A wrong picture is worse than none.
+      if (file.pictures.count === file.pages.length) return;
+      file.pictures.close();
+    } catch (error) { /* the tool still works */ }
+    file.pictures = null;
+    file.notes.push("noPictures");
+  }
+
+  // Draws the pages that are missing, one after the other. "wanted" is a list of { page, longest, drawn }: the page goes into the map "drawn", as a
+  // canvas with this many pixels, or null when that failed. added(page, canvas, drawn) is called after each. The list can be another
+  // one meanwhile: the latest counts. Gives true when this call drew something.
+  async function drawPictures(file, wanted, added) {
+    file.wanted = wanted;
+    if (file.isDrawing || !file.pictures) return false;
+    file.isDrawing = true;
+    for (let next; (next = file.wanted.find(function ({ page, drawn }) { return !drawn.has(page); }));) {
+      const { page, longest, drawn } = next;
+      const canvas = await file.pictures.draw(page, longest).catch(function () { return null; });
+      if (file.isDropped) return false;
+      drawn.set(page, canvas);
+      await added(page, canvas, drawn);
+      if (file.isDropped) return false;
+    }
+    file.isDrawing = false;
+    return true;
+  }
+  // Drops drawn pages that aren't needed anymore, when there are more than this.
+  function forget(drawn, needed, most) {
+    for (const [page, canvas] of drawn) {
+      if (drawn.size <= most) return;
+      if (needed.includes(page)) continue;
+      drawn.delete(page);
+      if (canvas) canvas.width = canvas.height = 0; // some browsers keep the memory otherwise
+    }
   }
 
   // What a photo says about itself (see photo-details.js), as a list of sentences.
@@ -489,8 +552,8 @@
   }
 
   App.shared = {
-    make, makeIcon, planStrip, makeSheets, makeSheetRow, makeSkipped, makeUnknownSheet, makeGroup,
-    makeSmall, makePictureStrip, makePictureSheet, tellPhoto,
+    make, makeIcon, planStrip, pickPages, makePages, makeSheets, makeSheetRow, makeSkipped, makeUnknownSheet, makeGroup,
+    makeSmall, makePictureStrip, makePictureSheet, openPictures, drawPictures, forget, tellPhoto,
     newFile, openFile, tryPassword, drawFile, sizeText, percent, plainDigits, baseName, newName, wrongKind,
     readPages, withoutRepeats, countPages, listPages, startPageField,
     sayAgain, drawErrors, makeResult, drawResult, pause, isShown, takeDrops,

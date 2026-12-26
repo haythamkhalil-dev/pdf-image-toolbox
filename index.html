@@ -34,6 +34,7 @@
         <a href="#split" data-i18n="splitTab">Split</a>
         <a href="#pages" data-i18n="pagesTab">Pages</a>
         <a href="#numbers" data-i18n="numbersTab">Page numbers</a>
+        <a href="#watermark" data-i18n="watermarkTab">Watermark</a>
         <a href="#compress" data-i18n="compressTab">Compress</a>
         <a href="#images" data-i18n="imagesTab">Images to PDF</a>
         <a href="#export" data-i18n="exportTab">PDF to images</a>
@@ -241,6 +242,96 @@
       </div>
       <p class="status" id="numbers-status" role="status"></p>
       <p class="only-heard" id="numbers-said" role="status"></p>
+    </section>
+    <section data-tool="watermark" hidden>
+      <div class="stage">
+        <h1 tabindex="-1" data-i18n="watermarkTitle">Add a watermark</h1>
+        <p class="lead" data-i18n="watermarkLead">Write a text across the pages of a PDF, such as who a copy is for. Your file is safe and never leaves this device.</p>
+
+        <!-- watermark.js fills these in. First a large page with the text on it, and small ones, then the file and the choices. -->
+        <div class="empty" id="watermark-empty">
+          <!-- Something is written across every page. -->
+          <svg class="sketch" viewBox="0 0 190 78" aria-hidden="true">
+            <rect class="paper" x="2" y="4" width="42" height="60" rx="2" /><rect class="paper" x="50" y="4" width="42" height="60" rx="2" />
+            <rect class="paper" x="98" y="4" width="42" height="60" rx="2" /><rect class="paper" x="146" y="4" width="42" height="60" rx="2" />
+            <path class="solid" d="M8.4 51.7L31.7 13.3L37.6 16.8L14.3 55.2zM56.4 51.7L79.7 13.3L85.6 16.8L62.3 55.2zM104.4 51.7L127.7 13.3L133.6 16.8L110.3 55.2zM152.4 51.7L175.7 13.3L181.6 16.8L158.3 55.2z" />
+            <rect class="ink" x="1" y="72" width="188" height="3" />
+          </svg>
+          <p data-i18n="watermarkEmpty">No file yet. Choose a PDF, and see how its pages look with a watermark.</p>
+          <p class="drop-hint" data-i18n="splitDrop">You can also drag and drop it here.</p>
+        </div>
+        <ul class="strip pictures" id="watermark-strip" aria-label="Pages of the new PDF" data-i18n-label="imagesStrip" hidden></ul>
+        <p class="sum" id="watermark-sum" hidden></p>
+      </div>
+      <div class="files single" id="watermark-file" hidden>
+        <div class="file" id="watermark-about"></div>
+        <form class="marking" id="watermark-form" hidden>
+          <div class="choice words">
+            <label for="watermark-text" data-i18n="watermarkText">Text</label>
+            <input type="text" id="watermark-text" dir="auto" maxlength="100" autocomplete="off" enterkeyhint="go" aria-describedby="watermark-text-wrong watermark-text-hint">
+            <p class="wrong" id="watermark-text-wrong" role="alert"></p>
+            <div class="ready" role="group" aria-label="Texts to choose from" data-i18n-label="readyTexts">
+              <button type="button" data-i18n="wordCopy">COPY</button>
+              <button type="button" data-i18n="wordDraft">DRAFT</button>
+              <button type="button" data-i18n="wordSecret">CONFIDENTIAL</button>
+            </div>
+            <p class="hint" id="watermark-text-hint" data-i18n="watermarkWho">On a copy of your ID, say who it's for, such as: Only for the rental application.</p>
+          </div>
+          <fieldset class="patterns">
+            <legend data-i18n="onEachPage">On each page</legend>
+            <label>
+              <svg viewBox="0 0 46 64" aria-hidden="true"><rect class="paper" x="1" y="1" width="44" height="62" rx="2" /><path class="solid" d="M8.4 49.7L31.7 11.3L37.6 14.8L14.3 53.2z" /></svg>
+              <span class="check"><input type="radio" name="pattern" value="once" checked> <span data-i18n="markOnce">Once</span></span>
+            </label>
+            <label>
+              <svg viewBox="0 0 46 64" aria-hidden="true"><rect class="paper" x="1" y="1" width="44" height="62" rx="2" /><path class="lines" d="M6 14L16 8.2M24 14L34 8.2M15 26L25 20.2M32 27L41 21.8M6 38L16 32.2M24 38L34 32.2M15 50L25 44.2M32 51L41 45.8M6 60L13 56M24 60L33 54.8" /></svg>
+              <span class="check"><input type="radio" name="pattern" value="repeated"> <span data-i18n="markRepeated">Repeated</span></span>
+            </label>
+          </fieldset>
+          <div class="choice">
+            <label for="watermark-size" data-i18n="textSize">Text size</label>
+            <select id="watermark-size">
+              <option value="small" data-i18n="textSmall">Small</option>
+              <option value="medium" data-i18n="textMedium" selected>Medium</option>
+              <option value="large" data-i18n="textLarge">Large</option>
+            </select>
+          </div>
+          <div class="choice">
+            <label for="watermark-color" data-i18n="color">Color</label>
+            <select id="watermark-color">
+              <option value="gray" data-i18n="colorGray">Gray</option>
+              <option value="red" data-i18n="colorRed">Red</option>
+              <option value="blue" data-i18n="colorBlue">Blue</option>
+            </select>
+          </div>
+          <div class="choice">
+            <label for="watermark-strength" data-i18n="strength">Strength</label>
+            <select id="watermark-strength">
+              <option value="light" data-i18n="strengthLight">Light</option>
+              <option value="medium" data-i18n="strengthMedium" selected>Medium</option>
+              <option value="strong" data-i18n="strengthStrong">Strong</option>
+            </select>
+          </div>
+          <div class="choice typed">
+            <label for="watermark-pages" data-i18n="exportPages">Pages</label>
+            <input type="text" id="watermark-pages" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="watermark-wrong watermark-hint">
+            <p class="wrong" id="watermark-wrong" role="alert"></p>
+            <p class="hint" id="watermark-hint" data-i18n="markedPages">Leave this empty for all pages, or type some of them, such as 1&#8288;-&#8288;3,&nbsp;5,&nbsp;8&#8288;-&#8288;10.</p>
+          </div>
+          <div class="harder" id="watermark-images-line">
+            <label class="check"><input type="checkbox" id="watermark-images" aria-describedby="watermark-images-hint"> <span data-i18n="asImages">Make the watermark harder to remove</span></label>
+            <p class="hint" id="watermark-images-hint" data-i18n="asImagesHint">The pages become images. Their text can't be selected or searched anymore, links stop working, and the file can get larger.</p>
+          </div>
+        </form>
+      </div>
+      <ul class="problems" id="watermark-problems" role="alert"></ul>
+      <div class="actions">
+        <button type="submit" class="button main" id="watermark-go" form="watermark-form" data-i18n="watermarkGo" hidden>Add watermark and download</button>
+        <button type="button" class="button" id="watermark-add">Choose a PDF</button>
+        <input type="file" id="watermark-input" accept=".pdf,application/pdf" hidden>
+      </div>
+      <p class="status" id="watermark-status" role="status"></p>
+      <p class="only-heard" id="watermark-said" role="status"></p>
     </section>
     <section data-tool="compress" hidden>
       <div class="stage">
@@ -552,6 +643,7 @@
   <script defer src="shrink-work.js"></script>
   <script defer src="compress-work.js"></script>
   <script defer src="numbers-work.js"></script>
+  <script defer src="watermark-work.js"></script>
   <script defer src="shared.js"></script>
   <script defer src="offline.js"></script>
   <script defer src="file-list.js"></script>
@@ -560,6 +652,7 @@
   <script defer src="split.js"></script>
   <script defer src="pages.js"></script>
   <script defer src="numbers.js"></script>
+  <script defer src="watermark.js"></script>
   <script defer src="compress.js"></script>
   <script defer src="images.js"></script>
   <script defer src="export.js"></script>

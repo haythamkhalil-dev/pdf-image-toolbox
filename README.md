@@ -4,7 +4,7 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 
 **[Open the app](https://haythamkhalil.dev/pdf-image-toolbox/)**
 
-> **Status: version 1.5.** All nine tools were tested in Brave and Firefox on a Linux laptop, and in Brave on an Android
+> **Status: version 1.5, and Watermark**, which is new and wasn't tested on a phone yet. The other nine tools were tested in Brave and Firefox on a Linux laptop, and in Brave on an Android
 > phone. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for screen
 > readers, but nobody has tried it with one.
 
@@ -19,6 +19,9 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 - **Page numbers**: put a number on every page of a PDF, or only on some, such as all but the cover. Choose the place, the text
   size, the first number and one of six styles, in English or Arabic: "3", "3 / 12", "Page 3 of 12", "صفحة 3 من 12", "٣" and
   "صفحة ٣ من ١٢". See it on a piece of a real page, with a warning when something is in that place already.
+- **Watermark**: write a text across the pages of a PDF, such as "DRAFT", or who a copy of your ID is for. In any language, once from corner
+  to corner or repeated all over the page, in three sizes, colors and strengths, on all pages or only some. See it on a real page while you
+  type. If you want, the pages become images, which makes the text harder to remove.
 - **Compress PDF**: make a PDF smaller, for example to send it by email. Scans and photos often become 80 to 95% smaller. Choose
   from three qualities, see the real size of each, and compare a piece of a page before and after. Text stays as sharp as it is.
 - **Images to PDF**: turn JPG and PNG images into one PDF, in the order you choose, on A4, Letter or pages with the
@@ -35,8 +38,6 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
   and which names and texts are in it. Get the same photo without any of it, or several at once in a ZIP file. The picture
   isn't changed at all, and it still shows the right way up.
 
-Planned: watermark.
-
 ## Good to know
 
 - Files are held in memory, so very large PDFs may fail, especially on phones.
@@ -50,6 +51,9 @@ Planned: watermark.
   stay as they are. Attached files, tags, page labels, the title and the author stay too. The mark for archives (PDF/A) is lost.
 - Page numbers looks for something in the same place only on the pages it shows, not on all of them. It can't change or remove
   numbers that are on the pages already. The mark for archives (PDF/A) is lost.
+- A watermark makes a copy harder to misuse, but nothing makes that impossible. A PDF program can take the text off again, unless the pages
+  become images. Then it takes a lot of work, but their text can't be selected or searched anymore, links stop working, and the file
+  can get larger. The mark for archives (PDF/A) is lost either way.
 - File details can't change names in the text of the pages, the name of the file or its dates on your device. The mark for
   archives (PDF/A) is lost. Someone may still be able to tell that the PDF was changed.
 - In photos, the color profile stays, because the colors would look different without it. It can have the name of a screen
@@ -65,7 +69,7 @@ Planned: watermark.
 - Resize images never makes an image larger, and keeps the old picture when a new one wouldn't be a smaller file. Moving images
   keep only their first picture. Extra brightness for HDR screens is lost, and very strong colors become a bit weaker.
 - Some browsers can be set to spoil pictures that web pages make, as a protection against tracking. Resize images, PDF to
-  images and Compress PDF notice that and say so. Allow it for the page, or use another browser.
+  images, Compress PDF and Watermark notice that and say so. Allow it for the page, or use another browser.
 
 ## How it works
 

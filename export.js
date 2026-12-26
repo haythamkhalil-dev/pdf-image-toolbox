@@ -121,11 +121,11 @@
       if (file.small.size <= MOST_KEPT) break;
       if (!shown.has(number)) file.small.delete(number);
     }
-    if (!file.isDropped) noticeText(file, file.pictures);
+    if (!file.isDropped && file.pictures.lacksText()) noticeText(file);
   }
 
-  function noticeText(file, pictures) {
-    if (file.lacksText || !pictures.lacksText()) return;
+  function noticeText(file) {
+    if (file.lacksText) return;
     file.lacksText = true;
     screen.draw();
   }
@@ -134,42 +134,22 @@
   // 4. Making
   // ---------------------------------------------------------------------------
 
-  const QUALITY = 0.9;      // of JPG. Text gets smudges around it with less
-  const MOST_PIXELS = 16e6; // of an image on a page. Scans with more hardly look better, and take twice as long
-  const MOST_SAVING = 2;    // drawn pages that are saved at the same time. More would take too much memory on phones
+  const QUALITY = 0.9; // of JPG. Text gets smudges around it with less
 
   async function makeImages(file, onStep) {
-    const numbers = readNumbers(file), kind = format.value, most = Number(size.value);
+    const numbers = readNumbers(file), kind = format.value, most = Number(size.value), total = numbers.length;
     const base = baseName(file.name, "file"), end = "." + kind.toLowerCase();
+    // The PDF is opened once more for this, because the one for the strip makes large images small.
+    const { images, lacksText } = await window.PdfPictures.savePages(file.source, file.password, {
+      numbers, kind, quality: QUALITY, longest: function (shape) { return App.planPage(shape, most).longest; },
+    }, function (n) { return onStep("exporting", { n, total }); });
+    if (lacksText) noticeText(file);
+
     // The same number of digits for all, or a ZIP would show page 10 before page 2.
-    const digits = numbers.length > 1 ? String(Math.max(...numbers)).length : 1;
-    const made = [];
-    const saving = []; // the oldest first
-    // Opened once more, because the one for the strip makes large images small.
-    const pictures = await window.PdfPictures.openPictures(file.source, file.password, MOST_PIXELS);
-    try {
-      for (const number of numbers) {
-        await onStep("exporting", { n: made.length + saving.length + 1, total: numbers.length });
-        const canvas = await pictures.draw(number, function (shape) { return App.planPage(shape, most).longest; }).catch(nameIt(number));
-        const name = base + "-page-" + String(number).padStart(digits, "0") + end;
-        // Saving takes longer than drawing, but the browser does it beside the page. So it goes on with the next one.
-        const saved = window.ResizeWork.savePage(canvas, kind, QUALITY).then(function (image) { return [name, image]; }, nameIt(number));
-        saved.catch(function () {}); // it's looked at below
-        saving.push(saved);
-        if (saving.length > MOST_SAVING) made.push(await saving.shift());
-      }
-      while (saving.length) made.push(await saving.shift());
-      noticeText(file, pictures);
-    } finally {
-      pictures.close();
-    }
+    const digits = total > 1 ? String(Math.max(...numbers)).length : 1;
+    const made = images.map(function ({ blob }, i) { return [base + "-page-" + String(numbers[i]).padStart(digits, "0") + end, blob]; });
     if (made.length === 1) return { bytes: made[0][1], name: made[0][0], images: 1 };
     return { bytes: await window.PdfWork.makeZip(made), name: base + "-images.zip", images: made.length };
-  }
-
-  // For the message, an error says which page it's about.
-  function nameIt(number) {
-    return function (error) { throw Object.assign(window.PdfWork.problem(error.code), { page: number }); };
   }
 
   // ---------------------------------------------------------------------------

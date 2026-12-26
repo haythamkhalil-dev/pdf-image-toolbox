@@ -3,6 +3,7 @@
 //
 // 1. Library   starting pdf.js, also when the app was opened from the folder
 // 2. Pictures  opening a PDF and drawing its pages
+// 3. Saving    pages as JPG or PNG
 
 (function () {
   "use strict";
@@ -171,5 +172,37 @@
     };
   }
 
-  window.PdfPictures = { loadLibrary, openPictures, nextFrame };
+  // ---------------------------------------------------------------------------
+  // 3. Saving
+  // ---------------------------------------------------------------------------
+
+  const MOST_SHARP = 16e6; // pixels of an image on a page. Scans with more hardly look better, and take twice as long
+  const MOST_SAVING = 2;   // drawn pages that are saved at the same time. More would take too much memory on phones
+
+  // Turns pages into images. "numbers" are the pages, "longest" is as in draw(), and "kind" is "JPG" or "PNG". Gives { images, lacksText }, with
+  // { blob, shape } for each page, where "shape" is the size of the page. onStep(n) is called before each. The error for a
+  // page that doesn't work has its number as "page".
+  async function savePages(source, password, { numbers, longest, kind, quality }, onStep) {
+    const nameIt = function (page) { return function (error) { throw Object.assign(problem(error.code), { page }); }; };
+    const images = [], saving = []; // the oldest first
+    const pictures = await window.PdfPictures.openPictures(source, password, MOST_SHARP); // tests.js can put another one there
+    try {
+      for (const number of numbers) {
+        await onStep(images.length + saving.length + 1);
+        let shape;
+        const canvas = await pictures.draw(number, function (page) { shape = { width: page.width, height: page.height }; return longest(shape); }).catch(nameIt(number));
+        // Saving takes longer than drawing, but the browser does it beside the page. So it goes on with the next one.
+        const saved = window.ResizeWork.savePage(canvas, kind, quality).then(function (blob) { return { blob, shape }; }, nameIt(number));
+        saved.catch(function () {}); // it's looked at below
+        saving.push(saved);
+        if (saving.length > MOST_SAVING) images.push(await saving.shift());
+      }
+      while (saving.length) images.push(await saving.shift());
+      return { images, lacksText: pictures.lacksText() };
+    } finally {
+      pictures.close();
+    }
+  }
+
+  window.PdfPictures = { loadLibrary, openPictures, savePages, nextFrame };
 })();

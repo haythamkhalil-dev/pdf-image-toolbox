@@ -141,8 +141,9 @@
   }
   function hex(number) { return number.toString(16).padStart(4, "0"); }
 
-  // Puts the fonts on the list of a page, and gives the names they have there. Pages often share one list.
-  function listFonts(Lib, page, fonts) {
+  // Puts things that the steps of a page use on the lists of this page, and gives the names they have there: "kind" is such as "Font", and
+  // "base" how the names begin. Pages often share one list.
+  function listThings(Lib, page, kind, base, things) {
     const { PDFName, PDFDict } = Lib;
     const { context } = page.doc;
     const find = function (holder, key, value) {
@@ -152,12 +153,12 @@
       return made;
     };
     const resources = find(page.node, "Resources", context.lookup(page.node.getInheritableAttribute(PDFName.of("Resources"))));
-    const list = find(resources, "Font", resources.lookup(PDFName.of("Font")));
-    return fonts.map(function (font, i) {
-      // The name could be taken, because this PDF got page numbers before.
-      let name = PDFName.of("PageNumbers" + i);
-      for (let n = 2; list.has(name) && list.get(name) !== font; n++) name = PDFName.of("PageNumbers" + i + "-" + n);
-      list.set(name, font);
+    const list = find(resources, kind, resources.lookup(PDFName.of(kind)));
+    return things.map(function (thing, i) {
+      // The name could be taken, because this PDF went through this tool before.
+      let name = PDFName.of(base + i);
+      for (let n = 2; list.has(name) && list.get(name) !== thing; n++) name = PDFName.of(base + i + "-" + n);
+      list.set(name, thing);
       return name;
     });
   }
@@ -170,7 +171,7 @@
   // keeps them readable on dark pages, and can't be seen on white ones.
   function writeNumber(Lib, page, fonts, frame, { shapes, spot, matrix }) {
     const { context } = page.doc;
-    const [name, halo] = listFonts(Lib, page, fonts);
+    const [name, halo] = listThings(Lib, page, "Font", "PageNumbers", fonts);
     const short = function (number) { return String(Number(number.toFixed(3))); };
     const code = "<" + shapes.map(function (shape) { return hex(shape[0]); }).join("") + "> Tj";
     const size = short(spot.size), at = "1 0 0 1 " + short(spot.x) + " " + short(spot.y) + " Tm ";
@@ -258,5 +259,5 @@
     return made;
   }
 
-  window.NumbersWork = { STYLES, tellNumber, findShapes, measure, findSpot, isTaken, seePage, countOn, loadFont, addNumbers, HALO };
+  window.NumbersWork = { STYLES, tellNumber, findShapes, measure, findSpot, isTaken, seePage, countOn, loadFont, addNumbers, HALO, closeSteps, listThings }; // the last two for watermark-work.js
 })();

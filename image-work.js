@@ -462,8 +462,14 @@
   const LONGEST = 14400; // the longest page that PDF programs open
 
   // Gives the page and the size of the picture in the middle of it: { width, height, across,
-  // down }. "size" is "a4", "letter" or "image", for a page with the shape of the picture.
+  // down }. "size" is "a4", "letter" or "image", for a page with the shape of the picture. An image with a "page" fills a page of
+  // that size.
   function placeImage(image, size) {
+    if (image.page) {
+      const scale = Math.min(1, LONGEST / Math.max(image.page.width, image.page.height));
+      const width = image.page.width * scale, height = image.page.height * scale;
+      return { width, height, across: width, down: height };
+    }
     const sideways = image.turns % 2 === 1;
     const wide = sideways ? image.height : image.width;
     const high = sideways ? image.width : image.height;

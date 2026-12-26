@@ -765,6 +765,45 @@ a { color: var(--accent); text-underline-offset: 4px; }
 @media (forced-colors: active) { .places :checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 @media (max-width: 359px) { .numbering { grid-template: "place" auto "style" auto "size" auto "first" auto "skip" auto "pages" auto / minmax(0, 1fr); } }
 
+/* ---- Watermark: one large page, and small ones. Whether the text is on a page once or repeated is chosen with two small sheets ---- */
+
+#watermark-strip { --sheet: 64px; gap: 14px 10px; }
+#watermark-strip .whole { --sheet: 250px; }
+/* On phones, the small pages are in one line beside the large one. So the page can be seen while typing. The text under a count
+   would be too wide for that, and the numbers beside it say the same. */
+@media (max-width: 759px) { #watermark-strip .skipped { height: 64px; } #watermark-strip .missing { width: 0; min-width: 100%; overflow: hidden; text-indent: 100%; } }
+.marking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 18px 16px;
+  padding: 14px 16px 14px;
+  border-block-start: 1px solid var(--line);
+}
+.marking .choice { flex: 1 1 120px; max-width: none; }
+.marking > :is(.words, .patterns, .typed, .harder) { flex-basis: 100%; }
+.marking .words input { text-align: start; } /* the text has its own direction */
+.ready { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px 6px; }
+.ready button {
+  min-height: 44px;
+  padding: 0 14px;
+  background: none;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+}
+@media (hover: hover) { .ready button:hover { background: var(--tint); border-color: var(--accent); } }
+.patterns { display: flex; flex-wrap: wrap; gap: 0 12px; margin: 0; padding: 0; border: 0; }
+.patterns legend { padding: 0; font-weight: 600; }
+.patterns > label { display: grid; justify-items: center; margin-block-start: 6px; padding: 12px 16px 2px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.patterns svg { height: 84px; }
+.patterns :is(.solid, .paper) { stroke: #6a35c9; } /* on white paper, so purple in dark mode too */
+.patterns .solid { fill: #6a35c9; stroke: none; }
+.patterns .lines { fill: none; stroke: #6a35c9; stroke-width: 2.5; }
+.patterns > label:has(:checked) { background: var(--tint); border-color: var(--accent); font-weight: 600; }
+@media (hover: hover) { .patterns > label:hover { background: var(--tint); } }
+.marking .check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.harder .hint { margin: 0; padding-inline-start: 32px; }
+
 /* ---- File details ---- */
 
 /* The caption is what PDF programs show for the file: its title and author. */
@@ -892,5 +931,11 @@ footer p { margin: 8px 0; }
   .files:not(.single) .picture ~ .notes { padding-inline-start: 129px; }
   .files.unordered .picture ~ :is(.found-in, .notes) { padding-inline-start: 105px; } /* the rows have no grip */
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #watermark-strip { --sheet: 128px; gap: 18px 20px; }
+  #watermark-strip .whole { --sheet: 380px; }
+  .marking { display: grid; grid-template-columns: repeat(3, minmax(0, 220px)) auto; justify-content: start; column-gap: 24px; }
+  .marking > :is(.words, .typed) { grid-column: 1 / 4; }
+  .marking .patterns { grid-area: 1 / 4 / 3; align-content: flex-start; flex-wrap: nowrap; }
+  .marking .harder { grid-column: 1 / -1; }
   .numbering { grid-template: "place style size first" auto "place skip skip skip" auto "place pages pages pages" 1fr / auto minmax(0, 220px) minmax(0, 220px) minmax(0, 220px); column-gap: 24px; }
 }

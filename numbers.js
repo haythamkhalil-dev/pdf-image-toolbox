@@ -22,22 +22,12 @@
     return /^\d{1,6}$/.test(text) ? Number(text) : null;
   };
 
-  // Which pages the strip shows: the first and the last one, where the numbers start and end, and as many others as there is
-  // room for. "from" and "to" are the first and last page with a number.
-  App.pickPages = function (count, from, to, most) {
-    const picked = new Set([1, from, count, from + 1, to, from - 1].filter(function (page) { return page >= 1 && page <= count; }).slice(0, most));
-    for (let page = 1; page <= count && picked.size < most; page++) picked.add(page);
-    // A single page that is left out between two others takes no more room than its count.
-    for (const page of Array.from(picked)) if (page + 2 <= count && picked.has(page + 2)) picked.add(page + 1);
-    return Array.from(picked).sort(function (a, b) { return a - b; });
-  };
-
   // For tests.js. tests.html has no such screen, so nothing starts there.
   if (!document.getElementById("numbers-form")) return;
 
   const say = App.say, Work = window.NumbersWork;
   const {
-    make, makeSmall, makeSheetRow, makeSkipped, makeGroup, makePictureSheet, drawFile, sizeText, baseName, withoutRepeats, listPages, startPageField, sayAgain,
+    make, makeSmall, pickPages, makePages, makeGroup, makePictureSheet, openPictures, drawPictures, forget, drawFile, sizeText, baseName, withoutRepeats, listPages, startPageField, sayAgain,
   } = App.shared;
 
   const find = function (name) { return document.getElementById("numbers-" + name); };
@@ -72,12 +62,12 @@
   function draw(file) {
     const wish = readWish(file), { numbers } = wish;
     const list = Array.from(numbers.keys()), from = list[0] || 1, to = list[list.length - 1] || 1;
-    const shown = App.pickPages(file.pages.length, from, to, MOST_SHEETS);
+    const shown = pickPages(file.pages.length, from, to, MOST_SHEETS);
 
     // A page that already has something in this place is the one to look at.
     const taken = shown.find(function (page) { return numbers.has(page) && isTaken(file, page, wish); });
     const looked = taken || (numbers.size ? from : null);
-    strip.replaceChildren(...looked ? [makePiece(file, looked, wish)] : [], ...makePages(file, shown, wish));
+    strip.replaceChildren(...looked ? [makePiece(file, looked, wish)] : [], ...makeNumbered(file, shown, wish));
 
     sum.textContent = numbers.size ? say("sumNumbers", { n: numbers.size, from: numbers.get(from), to: wish.total }) : wish.isWrong ? "" : say("sumNoNumbers");
     if (taken) sum.append(" " + say("numberTaken", { page: taken }));
@@ -85,27 +75,21 @@
     pages.draw();
     drawFirst();
     drawFile(file);
-    drawPictures(file, shown, looked);
+    drawMissing(file, shown, looked);
   }
 
   // The small pictures. A mark is where the number goes, and the caption is the number itself.
-  function makePages(file, shown, wish) {
+  function makeNumbered(file, shown, wish) {
     const digits = wish.style.startsWith("eastern") ? "eastern" : "number";
-    return shown.flatMap(function (page, i) {
+    return makePages(shown, function (page) {
       const sheets = makePictureSheet(file.pages[page - 1], file.tiny.get(page) || "");
       const number = wish.numbers.get(page), group = makeGroup(sheets, "", number === undefined ? "\u2013" : "");
       if (number !== undefined) {
         group.querySelector(".caption").append(make("b", "", Work.tellNumber(digits, number)));
         sheets.firstChild.append(makeMark(file.pages[page - 1], findSpot(file, page, wish)));
       }
-      const gap = page - (shown[i - 1] || page) - 1;
-      return gap > 0 ? [makeGap(page - gap, page - 1), group] : [group];
+      return group;
     });
-  }
-  function makeGap(from, to) {
-    const sheets = makeSheetRow();
-    sheets.append(makeSkipped(to - from + 1));
-    return makeGroup(sheets, "", say("pageRange", { n: to - from + 1, from, to }));
   }
   function makeMark(page, spot) {
     const mark = make("b", "spot"), set = function (name, part) { mark.style.setProperty(name, (part * 100).toFixed(2) + "%"); };
@@ -180,55 +164,23 @@
   const MOST_KEPT = 24;    // small pictures of pages that aren't in the strip anymore
   const MOST_AREA = 12e6;  // pixels of a large one, for very long pages
 
-  // Draws the pictures that are missing. "shown" and "looked" can change meanwhile, so the file keeps the latest.
-  async function drawPictures(file, shown, looked) {
-    file.wanted = { shown, looked };
-    if (file.isDrawing || !file.pictures) return;
-    file.isDrawing = true;
-    for (let next; !file.isDropped && (next = findMissing(file));) {
-      const { page, longest, drawn } = next;
-      const canvas = await file.pictures.draw(page, longest).catch(function () { return null; });
-      if (file.isDropped) return;
-      drawn.set(page, canvas);
-      if (canvas && drawn === file.small) file.tiny.set(page, await makeSmall(canvas));
-      if (file.isDropped) return;
-      screen.draw();
+  // Draws the pictures that are missing: first the page of the piece, and then the others. "shown" are the pages in the strip.
+  async function drawMissing(file, shown, looked) {
+    const { small, large, tiny } = file;
+    const wanted = [...looked ? [looked] : [], ...shown].map(function (page) { return { page, longest: SMALL, drawn: small }; });
+    if (looked) {
+      const { width, height } = file.pages[looked - 1], sharp = Math.min(LOOK.sharp * 595 / Math.min(width, height), Math.sqrt(MOST_AREA / (width * height)));
+      wanted.splice(1, 0, { page: looked, longest: Math.max(width, height) * sharp, drawn: large });
     }
-    file.isDrawing = false;
-    forget(file.small, file.wanted.shown, MOST_KEPT);
-    forget(file.tiny, file.wanted.shown, MOST_KEPT);
-    forget(file.large, [file.wanted.looked], 1);
-  }
-
-  function findMissing({ wanted: { shown, looked }, small, large, pages }) {
-    const asSmall = function (page) { return { page, longest: SMALL, drawn: small }; };
-    if (looked && !small.has(looked)) return asSmall(looked);
-    if (looked && !large.has(looked)) {
-      const { width, height } = pages[looked - 1], sharp = Math.min(LOOK.sharp * 595 / Math.min(width, height), Math.sqrt(MOST_AREA / (width * height)));
-      return { page: looked, longest: Math.max(width, height) * sharp, drawn: large };
-    }
-    const page = shown.find(function (page) { return !small.has(page); });
-    return page && asSmall(page);
-  }
-
-  function forget(drawn, needed, most) {
-    for (const [page, canvas] of drawn) {
-      if (drawn.size <= most) return;
-      if (needed.includes(page)) continue;
-      drawn.delete(page);
-      if (canvas) canvas.width = canvas.height = 0; // some browsers keep the memory otherwise
-    }
-  }
-
-  async function openPictures(file) {
-    try {
-      file.pictures = await window.PdfPictures.openPictures(file.source, file.password);
-      // For a damaged PDF, the two libraries may not find the same pages. A wrong picture is worse than none.
-      if (file.pictures.count === file.pages.length) return;
-      file.pictures.close();
-    } catch (error) { /* the numbers can be added without pictures */ }
-    file.pictures = null;
-    file.notes.push("noPictures");
+    const hasDrawn = await drawPictures(file, wanted, async function (page, canvas, drawn) {
+      if (canvas && drawn === small) tiny.set(page, await makeSmall(canvas));
+      if (!file.isDropped) screen.draw();
+    });
+    if (!hasDrawn) return;
+    const needed = function (drawn) { return file.wanted.filter(function (one) { return one.drawn === drawn; }).map(function (one) { return one.page; }); };
+    forget(small, needed(small), MOST_KEPT);
+    forget(tiny, needed(small), MOST_KEPT);
+    forget(large, needed(large), 1);
   }
 
   // ---------------------------------------------------------------------------

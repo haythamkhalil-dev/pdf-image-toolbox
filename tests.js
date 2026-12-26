@@ -1943,6 +1943,230 @@
     equal(see(function (pen) { for (let i = 0; i < 4000; i++) fill(i % 3 ? "#f4f4f4" : "#dddddd", i % 200, i % 197, 1, 1)(pen); }), false); // a scan
   });
 
+  group("Writing a text across pages");
+
+  const Water = window.WatermarkWork;
+  const USUAL = { text: "COPY 8", pattern: "once", size: "medium", color: "gray", strength: "medium" };
+  const allPages = function (count) { return Array.from({ length: count }, function (_, i) { return i + 1; }); };
+
+  async function addWatermark(file, wish, password = "") {
+    const { pages } = await Work.openPdf(file.slice(0), password);
+    const made = await Water.addWatermark(file.slice(0), password, { ...USUAL, pages: allPages(pages.length), ...wish }, async function () {});
+    return new Uint8Array(await made.arrayBuffer());
+  }
+  // Draws pages of a PDF, and gives their canvases.
+  async function drawAll(file, longest = 400) {
+    const pictures = await window.PdfPictures.openPictures(new Blob([file])), drawn = [];
+    try {
+      for (const number of allPages(pictures.count)) drawn.push(await pictures.draw(number, longest));
+    } finally { pictures.close(); }
+    return drawn;
+  }
+  function lightsOf(canvas) {
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    return Array.from({ length: data.length / 4 }, function (_, i) { return data[i * 4 + 3] ? (data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]) / 3 : 255; });
+  }
+  // How many of a hundred pixels are clearly different. Edges are never drawn exactly the same.
+  function differ(one, other, limit = 40) {
+    const [a, b] = [one, other].map(lightsOf);
+    return a.length === b.length ? a.filter(function (light, i) { return Math.abs(light - b[i]) > limit; }).length / a.length * 100 : 100;
+  }
+  function paper(width, height, draw) {
+    const canvas = Object.assign(document.createElement("canvas"), { width, height }), pen = canvas.getContext("2d");
+    pen.fillStyle = "#ffffff";
+    pen.fillRect(0, 0, width, height);
+    if (draw) draw(pen);
+    return canvas;
+  }
+  // The box around everything that isn't white, in parts of the page: [left, top, right, bottom].
+  function inkBox(canvas) {
+    const xs = [], ys = [];
+    lightsOf(canvas).forEach(function (light, i) { if (light < 245) { xs.push(i % canvas.width); ys.push(Math.floor(i / canvas.width)); } });
+    const most = function (pick, list) { return list.reduce(function (a, b) { return pick(a, b); }, list[0]); };
+    return [most(Math.min, xs) / canvas.width, most(Math.min, ys) / canvas.height, (most(Math.max, xs) + 1) / canvas.width, (most(Math.max, ys) + 1) / canvas.height];
+  }
+
+  test("the outline of a text looks like the text, in both directions and with holes in its letters", function () {
+    for (const text of ["COPY B8%", "\u0633\u0631\u064a \u0644\u0644\u063a\u0627\u064a\u0629", "\u0646\u0633\u062e\u0629 ABC 26", "g\u00fc\u00a9 i;"]) {
+      const { loops, left, right } = Water.traceText(text), size = 160;
+      const traced = paper(1300, 320, function (pen) {
+        pen.fillStyle = "#000000";
+        pen.beginPath();
+        for (const loop of loops) {
+          loop.forEach(function ([x, y], i) { pen[i ? "lineTo" : "moveTo"](20 + (x - left) * size, 200 - y * size); });
+          pen.closePath();
+        }
+        pen.fill("evenodd");
+      });
+      const drawn = paper(1300, 320, function (pen) {
+        pen.fillStyle = "#000000";
+        pen.font = '600 160px "Plex", system-ui, sans-serif';
+        pen.direction = /^[a-zA-Z]/.test(text) ? "ltr" : "rtl";
+        pen.textAlign = "left";
+        pen.fillText(text, 20 - left * size, 200);
+      });
+      equal([text, differ(traced, drawn, 90) < 0.02, inkBox(drawn)[2] > 0.2, right > left], [text, true, true, true]);
+    }
+    equal(["O", "8", "I", "\u200b"].map(function (text) { return Water.traceText(text).loops.length; }), [2, 3, 1, 0]);
+  });
+  test("once: the text is in the middle and inside the page, and long texts get more lines", function () {
+    const lines = [];
+    for (const [width, height] of [[595, 842], [842, 595], [300, 300], [600, 9000], [9000, 700], [80, 60]]) {
+      for (const text of ["COPY", "Only for the rental application, 26 December 2026", "\u0633\u0631\u064a"]) {
+        const scale = 500 / Math.max(width, height), canvas = paper(Math.ceil(width * scale), Math.ceil(height * scale));
+        Water.paintText(canvas, { width, height }, { ...USUAL, text, size: "large" });
+        const [left, top, right, bottom] = inkBox(canvas), pixel = 1 / canvas.width + 1 / canvas.height;
+        const isInside = left > 0 && top > 0 && right < 1 && bottom < 1, close = (text.length > 9 ? 0.2 : 0.06) + 2 * pixel; // lines aren't equally long
+        equal([width, text, isInside, Math.abs(left + right - 1) < close, Math.abs(top + bottom - 1) < close], [width, text, true, true, true]);
+        if (width === 595) lines.push(Water.placeText({ width, height }, { ...USUAL, text }).spots.length);
+      }
+    }
+    equal(lines, [1, 3, 1]);
+    const sizes = ["small", "medium", "large"].map(function (size) { return Water.placeText({ width: 595, height: 842 }, { ...USUAL, size }).size; });
+    equal(sizes.map(function (size) { return Math.round(size / sizes[2] * 100); }), [50, 75, 100]);
+    // It goes from corner to corner, but not steeper than 60 degrees and not flatter than 30.
+    const slope = function (width, height) { const { cos, sin } = Water.placeText({ width, height }, USUAL); return Math.round(Math.atan2(sin, cos) * 180 / Math.PI); };
+    equal([slope(400, 400), slope(595, 842), slope(600, 9000), slope(9000, 600)], [45, 55, 60, 30]);
+    // The words stay in order, and every one is there.
+    equal(Water.placeText({ width: 595, height: 842 }, { ...USUAL, text: " a  bb ccc dddd eeeee ffffff ggggggg " }).spots.map(function (spot) { return spot.text; }).join(" "), "a bb ccc dddd eeeee ffffff ggggggg");
+    equal([Water.placeText({ width: 595, height: 842 }, { ...USUAL, text: " " }).spots, Water.placeText({ width: 595, height: 842 }, { ...USUAL, text: "x ".repeat(50) }).spots.length], [[], 4]);
+  });
+  test("repeated: the text is all over the page, whole at least once, and never too often", function () {
+    for (const [width, height] of [[595, 842], [842, 595], [600, 9000], [9000, 700], [80, 60]]) {
+      for (const text of ["COPY", "Only for the rental application at Example Street 5, together with the contract of 26 December 2026"]) {
+        const { size, cos, sin, spots } = Water.placeText({ width, height }, { ...USUAL, text, pattern: "repeated" }), { left, right } = Water.traceText(text);
+        const whole = spots.filter(function ({ x, y }) {
+          return [left, right].every(function (at) { const [a, b] = [x + at * size * cos, y + at * size * sin]; return a > 0 && a < width && b > 0 && b < height; });
+        });
+        // Every part of the page has some of it.
+        const canvas = paper(Math.max(8, Math.round(width / 4)), Math.max(8, Math.round(height / 4)));
+        Water.paintText(canvas, { width, height }, { ...USUAL, text, pattern: "repeated", strength: "strong" });
+        const [a, b, c, d] = inkBox(canvas);
+        equal([width, text, whole.length > 0, a < 0.12, b < 0.12, c > 0.88, d > 0.88], [width, text, true, true, true, true, true]);
+      }
+    }
+    const count = Water.placeText({ width: 400, height: 14400 }, { ...USUAL, text: "COPY", pattern: "repeated", size: "small" }).spots.length;
+    equal([count > 1500, count < 3500], [true, true]);
+  });
+  test("the PDF looks like the preview, on turned, cut and messy pages, and only on the chosen ones", async function () {
+    const messes = ["0.1 0 0 0.1 90 90 cm", "q q 5 0 0 5 0 0 cm q", "0 0 1 1 re W n", "BT 40 Tz 3 Tr", "/OC /Hidden BDC q", "/Clear gs ) ]"];
+    const sizes = [[300, 400], [300, 400], [400, 300], [300, 400], [300, 400], ...messes.map(function () { return [300, 400]; })];
+    const file = await makePdf(sizes, function (doc, Lib) {
+      const { context } = doc, name = Lib.PDFName.of;
+      doc.getPages().forEach(function (page) { page.drawRectangle({ x: 40, y: 250, width: 200, height: 60 }); });
+      [[1, 90], [2, 180], [3, -90]].forEach(function ([i, angle]) { doc.getPage(i).node.set(name("Rotate"), Lib.PDFNumber.of(angle)); });
+      doc.getPage(4).setMediaBox(-50, 70, 500, 600);
+      doc.getPage(4).setCropBox(20, 100, 900, 300);
+      const layer = context.register(context.obj({ Type: "OCG", Name: Lib.PDFString.of("Hidden") }));
+      doc.catalog.set(name("OCProperties"), context.obj({ OCGs: [layer], D: { OFF: [layer] } }));
+      messes.forEach(function (mess, i) {
+        const page = doc.getPage(5 + i);
+        page.node.set(name("Resources"), context.obj({ Properties: { Hidden: layer }, ExtGState: { Clear: { ca: 0, CA: 0 } } }));
+        page.node.set(name("Contents"), context.register(context.stream("0 g 40 250 200 60 re f " + mess)));
+      });
+    });
+    const shapes = (await Work.openPdf(file.slice())).doc.getPages().map(function (page) { return Numbers.seePage(window.PDFLib, page); });
+    for (const wish of [{ text: "COPY 8" }, { text: "\u0646\u0633\u062e\u0629 ABC", pattern: "repeated", size: "large", color: "red", strength: "strong" }]) {
+      const expected = await drawAll(file), pages = allPages(sizes.length).filter(function (page) { return page !== 2; });
+      for (const page of pages) Water.paintText(expected[page - 1], shapes[page - 1], { ...USUAL, ...wish });
+      const clean = await drawAll(file), made = await drawAll(await addWatermark(file, { ...wish, pages }));
+      equal(made.map(function (canvas, i) { return differ(canvas, expected[i]) < 0.7; }), sizes.map(function () { return true; }));
+      equal(made.map(function (canvas, i) { return differ(canvas, clean[i], 15) > 1.5; }), sizes.map(function (_, i) { return i !== 1; }));
+    }
+  });
+  test("what is under the text shines through, on white and on black", async function () {
+    // A page that is black on the left. The same text is on both halves.
+    const file = await makePdf([[400, 400]], function (doc) { doc.getPage(0).drawRectangle({ x: 0, y: 0, width: 200, height: 400 }); });
+    const lights = [];
+    for (const strength of ["light", "medium", "strong"]) {
+      const [canvas] = await drawAll(await addWatermark(file, { text: "\u2588".repeat(6), strength, size: "large" })), all = lightsOf(canvas);
+      lights.push(all[200 * 400 + 180], all[200 * 400 + 220]);
+    }
+    const [dark, white] = [0, 1].map(function (side) { return [0, 2, 4].map(function (i) { return lights[i + side]; }); });
+    equal([dark[0] > 12, dark[1] > dark[0] + 8, dark[2] > dark[1] + 8, white[0] < 243, white[1] < white[0] - 8, white[2] < white[1] - 8, white[2] > dark[2] + 60], Array(7).fill(true));
+  });
+  test("the text also lies on stamps and pictures that were put on a page later", async function () {
+    const file = await makePdf([[400, 300], [300, 400], [300, 400], [300, 400]], function (doc, Lib) {
+      const { context } = doc, name = Lib.PDFName.of;
+      const looks = context.register(context.stream("0.9 0.9 0.6 rg 0 0 300 400 re f", { Type: "XObject", Subtype: "Form", BBox: [0, 0, 300, 400] }));
+      const put = function (i, item) { doc.getPage(i).node.set(name("Annots"), context.obj([context.register(context.obj({ Type: "Annot", Rect: [0, 0, 300, 400], AP: { N: looks }, ...item }))])); };
+      put(0, { Subtype: "Stamp", F: 4 });
+      doc.getPage(0).setMediaBox(0, 0, 300, 400);
+      doc.getPage(0).node.set(name("Rotate"), Lib.PDFNumber.of(90));
+      put(1, { Subtype: "Stamp", F: 2 }); // it's hidden
+      const nothing = context.register(context.stream("", { Type: "XObject", Subtype: "Form", BBox: [0, 0, 300, 400] }));
+      put(2, { Subtype: "Link", AP: { N: nothing } });
+    });
+    const made = await addWatermark(file, { strength: "strong" }), [clean, drawn] = [await drawAll(file), await drawAll(made)];
+    const { doc } = await Work.openPdf(made.slice()), shapes = doc.getPages().map(function (page) { return Numbers.seePage(window.PDFLib, page); });
+    clean.forEach(function (canvas, i) { Water.paintText(canvas, shapes[i], { ...USUAL, strength: "strong" }); });
+    equal(drawn.map(function (canvas, i) { return differ(canvas, clean[i]) < 0.7; }), [true, true, true, true]);
+    equal(doc.getPages().map(function (page) { return page.node.Annots()?.size() || 0; }), [2, 1, 1, 0]); // only the first page needs it
+    // A second one comes on top of the first.
+    const twice = await drawAll(await addWatermark(made, { text: "XX", color: "red" }));
+    equal(differ(twice[0], drawn[0], 15) > 1, true);
+  });
+  test("the text is in the PDF once, and pages of the same size share everything", async function () {
+    const file = await makePdf([...Array(40).fill([595, 842]), [842, 595]], function (doc) { for (const page of doc.getPages()) page.drawRectangle({ x: 9, y: 9, width: 9, height: 9 }); });
+    const made = await addWatermark(file, { text: "Only for the rental application", pattern: "repeated" });
+    const { doc } = await Work.openPdf(made.slice()), Lib = window.PDFLib, name = Lib.PDFName.of;
+    const outlines = doc.context.enumerateIndirectObjects().filter(function ([, thing]) { return thing instanceof Lib.PDFRawStream && thing.dict.get(name("Subtype")) === name("Form"); });
+    const last = new Set(doc.getPages().map(function (page) { return String(page.node.lookup(name("Contents")).asArray().pop()); }));
+    equal([outlines.length, last.size, made.length - file.length < 25000, await textOf(made, 1)], [1, 2, true, ""]);
+  });
+  test("everything else in the PDF stays, and a second watermark can be added", async function () {
+    const file = await makePdf([[300, 400], [300, 400]], async function (doc, Lib) {
+      doc.setTitle("My title");
+      await doc.attach(new Uint8Array([1, 2, 3]), "table.csv");
+      doc.catalog.set(Lib.PDFName.of("StructTreeRoot"), doc.context.register(doc.context.obj({ Type: "StructTreeRoot" })));
+      doc.getPage(1).node.set(Lib.PDFName.of("Group"), doc.context.obj({ S: "Transparency", CS: "DeviceCMYK" }));
+    });
+    const once = await addWatermark(file), twice = await addWatermark(once, { text: "XX", pattern: "repeated" });
+    const { doc, notes } = await Work.openPdf(twice.slice()), name = window.PDFLib.PDFName.of;
+    equal([doc.getTitle(), notes, doc.catalog.has(name("StructTreeRoot")), doc.getPageCount()], ["My title", ["attachments"], true, 2]);
+    // How the colors of a page are mixed is only said where nothing said it before.
+    equal(doc.getPages().map(function (page) { return String(page.node.lookup(name("Group")).get(name("CS"))); }), ["/DeviceRGB", "/DeviceCMYK"]);
+    const [one, two] = [await drawAll(once), await drawAll(twice)], both = paper(300, 400);
+    both.getContext("2d").drawImage((await drawAll(once))[0], 0, 0);
+    Water.paintText(both, { width: 300, height: 400 }, { ...USUAL, text: "XX", pattern: "repeated" });
+    equal([differ(one[0], two[0], 15) > 1, differ(both, two[0]) < 0.7], [true, true]); // both can be seen
+  });
+  test("passwords and signatures are treated as in the other tools", async function () {
+    const open = await Work.openPdf(await addWatermark(await sample("locked.pdf"), {}, "abc"));
+    equal([open.pages.length, open.notes], [6, []]);
+    const signed = await Work.openPdf(await addWatermark(await sample("signed.pdf"))), name = window.PDFLib.PDFName.of;
+    equal([signed.notes, String(signed.doc.getPage(0).node.Annots().lookup(0).get(name("Subtype")))], [[], "/Stamp"]);
+    equal((await Work.openPdf(await addWatermark(await sample("form.pdf")))).doc.getForm().getTextField("name").getText(), "Sample One");
+    equal(await codeOf(addWatermark(await sample("locked.pdf"), {}, "wrong")), "wrongPassword");
+  });
+  test("pages become images of the same size and look, with nothing else in the PDF", async function () {
+    const file = await makePdf([[300, 400], [595, 842], [500, 200]], async function (doc, Lib) {
+      doc.setTitle("My title");
+      await doc.attach(new Uint8Array([1, 2, 3]), "table.csv");
+      const font = await doc.embedFont(Lib.StandardFonts.HelveticaBold);
+      for (const page of doc.getPages()) page.drawText("Secret", { x: 40, y: 100, size: 60, font });
+      doc.getPage(0).node.set(Lib.PDFName.of("Rotate"), Lib.PDFNumber.of(90));
+    });
+    const marked = await addWatermark(file), steps = [];
+    const { pdf, lacksText } = await Water.turnIntoImages(new Blob([marked]), 3, async function (n, total) { steps.push(n + "/" + total); });
+    const made = new Uint8Array(await pdf.arrayBuffer()), open = await Work.openPdf(made.slice());
+    equal([steps, lacksText, open.notes, open.doc.getTitle() || ""], [["1/3", "2/3", "3/3"], false, [], ""]);
+    equal([open.pages.map(round), await textOf(marked, 1), await textOf(made, 1)], [[[400, 300], [595, 842], [500, 200]], "Secret", ""]);
+    const [one, other] = [await drawAll(marked), await drawAll(made)];
+    equal(one.map(function (canvas, i) { return differ(canvas, other[i], 60) < 1; }), [true, true, true]);
+    // 200 pixels for each inch of A4, and not more than 300 on small pages.
+    const Lib = window.PDFLib, name = Lib.PDFName.of;
+    const wide = open.doc.context.enumerateIndirectObjects().filter(function ([, thing]) { return thing instanceof Lib.PDFRawStream && thing.dict.get(name("Subtype")) === name("Image"); })
+      .map(function ([, thing]) { return thing.dict.get(name("Width")).asNumber(); });
+    equal(wide, [1667, 1654, 2083]);
+
+    const usual = window.PdfPictures.openPictures;
+    try {
+      window.PdfPictures.openPictures = async function (...values) { return { ...await usual(...values), lacksText: function () { return true; } }; };
+      equal((await Water.turnIntoImages(new Blob([marked]), 3, async function () {})).lacksText, true);
+    } finally { window.PdfPictures.openPictures = usual; }
+  });
+
   group("Making a PDF of images");
 
   const round = function (place) { return Object.values(place).map(Math.round); };
@@ -2624,7 +2848,7 @@
     } finally { page.close(); }
   });
   test("the pages that the strip shows", function () {
-    const pick = function (...values) { return App.pickPages(...values).join(" "); };
+    const pick = function (...values) { return App.shared.pickPages(...values).join(" "); };
     equal([pick(3, 1, 3, 4), pick(24, 1, 24, 4), pick(24, 2, 24, 4), pick(24, 3, 24, 4), pick(40, 10, 40, 4), pick(1, 1, 1, 4)],
       ["1 2 3", "1 2 3 24", "1 2 3 24", "1 2 3 4 24", "1 10 11 40", "1"]);
   });
@@ -2686,6 +2910,179 @@
       equal(page.texts(".notes li"), ["The files attached to this PDF stay in it, as they are.", "The pages can't be shown here, so you see their numbers instead."]);
       equal([sheetsOf(page), await textOf((await takeNumbered(page)).bytes, 1)], ["1", "1"]);
     } finally { page.close(); }
+  });
+
+  group("The Watermark screen");
+
+  const setMark = function (page, name, value) {
+    const el = page.find("#watermark-" + name);
+    el.value = value;
+    el.dispatchEvent(new page.app.Event(el.localName === "input" ? "input" : "change", { bubbles: true }));
+  };
+  // The page follows a moment after the typing.
+  async function typeMark(page, text) {
+    setMark(page, "text", text);
+    await new Promise(function (done) { setTimeout(done, 250); });
+  }
+  const captions = function (page) { return page.texts("#watermark-strip .caption").map(function (text) { return text.trim(); }).join(" "); };
+  // For each page in the strip: is something on it?
+  const inked = function (page) { return page.all("#watermark-strip canvas").map(function (canvas) { return lightsOf(canvas).some(function (light) { return light < 240; }) ? "#" : "."; }).join(""); };
+  async function takeMarked(page) {
+    page.find("#watermark-go").click();
+    await until("the result", function () { return page.find("#watermark-status a") || page.find("#watermark-problems li"); }, 20);
+    equal(page.texts("#watermark-problems li"), []);
+    const link = page.find("#watermark-status a");
+    return { name: link.download, bytes: new Uint8Array(await (await fetch(link.href)).arrayBuffer()) };
+  }
+  const blank = function (count) { return makePdf(Array(count).fill([595, 842])); };
+
+  test("it starts with one button, and shows a page with a text on it right away", async function () {
+    const page = await openTool("watermark");
+    const shown = function () { return page.texts(".actions .button:not([hidden])"); };
+    try {
+      equal([shown(), page.find("#watermark-empty").hidden, page.find("#watermark-file").hidden], [["Choose a PDF"], false, true]);
+      await page.add(["a.pdf", await blank(24)]);
+      equal([shown(), page.texts("#watermark-sum"), page.texts(".notes li"), page.find("#watermark-text").value], [["Add watermark and download", "Choose another PDF"], ["24 pages get the watermark."], [], "COPY"]);
+      equal([captions(page), inked(page)], ["Page 1 2 pages 3\u201323 24", "###"]); // on phones. Laptops have room for more
+      page.app.frameElement.style.cssText = "width: 1000px; max-width: none";
+      page.find("#watermark-strength").dispatchEvent(new page.app.Event("change"));
+      equal([captions(page), inked(page)], ["Page 1 2 3 4 pages 5\u201323 24", "#####"]);
+    } finally { page.close(); }
+  });
+  test("the page follows every choice, and only the chosen pages get the text", async function () {
+    const page = await openTool("watermark");
+    const large = function () { return page.find("#watermark-strip canvas").toDataURL(); };
+    try {
+      await page.add(["a.pdf", await blank(24)]);
+      const looks = [large()];
+      const next = function (change) { change(); looks.push(large()); };
+      await typeMark(page, "Only for me");
+      looks.push(large());
+      next(function () { page.find('[value="repeated"]').click(); });
+      next(function () { setMark(page, "size", "large"); });
+      next(function () { setMark(page, "color", "red"); });
+      next(function () { setMark(page, "strength", "strong"); });
+      next(function () { page.all(".ready button")[2].click(); });
+      equal([new Set(looks).size, page.find("#watermark-text").value], [7, "CONFIDENTIAL"]);
+
+      setMark(page, "pages", "3-");
+      equal([captions(page), inked(page), page.texts("#watermark-sum")], ["Page 3 1 2 3 pages 4\u201323 24", "#..##", ["22 pages get the watermark."]]);
+      setMark(page, "pages", "24");
+      equal([captions(page), inked(page), page.texts("#watermark-sum")], ["Page 24 1 2 pages 3\u201323 24", "#..#", ["1 page gets the watermark."]]);
+    } finally { page.close(); }
+  });
+  test("mistakes in the fields are shown, and nothing is saved until they are fixed", async function () {
+    const page = await openTool("watermark");
+    const wrong = function () { return [...page.texts("#watermark-text-wrong"), ...page.texts("#watermark-wrong")]; };
+    try {
+      await page.add(["a.pdf", await blank(3)]);
+      await typeMark(page, "  ");
+      equal([wrong(), page.texts("#watermark-sum"), inked(page)], [["", ""], [""], "..."]); // not while typing
+      page.find("#watermark-go").click();
+      equal([wrong(), page.doc.activeElement.id, page.find("#watermark-text").getAttribute("aria-invalid")], [["Type a text first, such as DRAFT.", ""], "watermark-text", "true"]);
+      await typeMark(page, "x");
+      setMark(page, "pages", "9");
+      page.find("#watermark-go").click();
+      equal([wrong(), page.doc.activeElement.id, page.find("#watermark-status").textContent, inked(page)], [["", "There is no page 9. This PDF has 3 pages."], "watermark-pages", "", "..."]);
+    } finally { page.close(); }
+  });
+  test("the new PDF looks like the page on the screen, and a change takes it away", async function () {
+    const page = await openTool("watermark");
+    try {
+      const file = await makePdf([[595, 842], [595, 842], [842, 595]], function (doc) { for (const one of doc.getPages()) one.drawRectangle({ x: 60, y: 60, width: 300, height: 90 }); });
+      await page.add(["my contract.pdf", file]);
+      await typeMark(page, "\u0646\u0633\u062e\u0629 for you");
+      page.find('[value="repeated"]').click();
+      setMark(page, "pages", "2-3");
+      await until("the pictures", function () { return inked(page) === "####" && lightsOf(page.find("#watermark-strip canvas")).some(function (light) { return light < 20; }); }, 20);
+      const { name, bytes } = await takeMarked(page), drawn = await drawAll(bytes, 1100), clean = await drawAll(file, 1100);
+      equal([name, page.texts("#watermark-status")[0].startsWith("Your PDF is ready: 3 pages, "), captions(page)], ["my contract-watermark.pdf", true, "Page 2 1 2 3"]);
+      equal([differ(drawn[0], clean[0], 15), differ(drawn[1], page.find("#watermark-strip canvas")) < 0.7, differ(drawn[2], clean[2], 15) > 1], [0, true, true]);
+      setMark(page, "color", "blue");
+      equal(page.find("#watermark-status a"), null);
+      await takeMarked(page);
+      await typeMark(page, "Other");
+      equal(page.find("#watermark-status a"), null);
+    } finally { page.close(); }
+  });
+  test("pages can become images, which can be stopped, and it says what that changes", async function () {
+    const page = await openTool("watermark");
+    const open = page.app.PdfPictures.openPictures, other = page.find("#watermark-add"), harder = page.find("#watermark-images");
+    try {
+      await page.add(["a.pdf", await makePdf(Array(30).fill([595, 842]), function (doc) { return doc.attach(new Uint8Array([1]), "a.csv"); })]);
+      equal(page.texts(".notes li"), [App.TEXT.en.noteKeptFiles]);
+      harder.click();
+      equal(page.texts(".notes li"), [App.TEXT.en.noteAttachments]);
+      page.app.PdfPictures.openPictures = async function (...values) {
+        const pictures = await open(...values);
+        return { ...pictures, draw: async function (...wish) { await new Promise(function (done) { setTimeout(done, 120); }); return pictures.draw(...wish); } };
+      };
+      page.find("#watermark-go").click();
+      await until("the count", function () { return /^Making image \d+ of 30/.test(page.find("#watermark-status").textContent); }, 10);
+      equal(other.textContent, "Stop");
+      other.click();
+      await until("the end", function () { return other.textContent === "Choose another PDF"; }, 5);
+      equal([page.find("#watermark-status").textContent, page.texts("#watermark-problems li"), page.texts("#watermark-said")], ["", [], ["Stopped. Nothing was saved."]]);
+
+      page.app.PdfPictures.openPictures = async function (...values) { return { ...await open(...values), lacksText: function () { return true; } }; };
+      await page.add(["b.pdf", await blank(1)]);
+      await until("the page", function () { return inked(page) === "#"; }, 20);
+      equal([harder.checked, page.texts(".notes li")], [false, []]); // it doesn't stay for the next file
+      harder.click();
+      const { bytes } = await takeMarked(page), { doc, pages } = await Work.openPdf(bytes.slice());
+      const kinds = doc.context.enumerateIndirectObjects().map(function ([, thing]) { return thing.dict && String(thing.dict.get(window.PDFLib.PDFName.of("Subtype"))); });
+      equal([pages.map(round), kinds.includes("/Image"), kinds.includes("/Form"), page.texts(".notes li")], [[[595, 842]], true, false, [App.TEXT.en.noteLackingText]]);
+    } finally { page.close(); }
+  });
+  test("locked files, pages that can't be drawn, and a browser that spoils pictures", async function () {
+    const page = await openTool("watermark");
+    try {
+      await page.add(["locked.pdf", await sample("locked.pdf")]);
+      page.find(".lock input").value = "abc";
+      page.find(".lock .button").click();
+      await until("the pages", function () { return !page.find("#watermark-form").hidden; }, 20);
+      equal([page.texts(".notes li"), page.doc.activeElement.id], [["The new PDF won't have this file's password or limits."], "watermark-text"]);
+      equal((await Work.openPdf((await takeMarked(page)).bytes)).pages.length, 6);
+
+      page.app.PdfPictures.openPictures = function () { return Promise.reject(new Error("too old")); };
+      await page.add(["b.pdf", await blank(2)]);
+      await until("the other file", function () { return page.texts(".file-name")[0] === "b.pdf" && !page.find("#watermark-form").hidden; }, 20);
+      equal([page.texts(".notes li"), page.find("#watermark-images-line").hidden, inked(page)], [[App.TEXT.en.noteNoPictures], true, "##"]);
+      equal((await drawAll((await takeMarked(page)).bytes)).map(function (canvas) { return lightsOf(canvas).some(function (light) { return light < 240; }); }), [true, true]);
+
+      page.app.CompressWork.isBlocked = function () { return true; };
+      await page.add(["c.pdf", await blank(2)]);
+      await until("the error", function () { return page.texts("#watermark-problems li").length; }, 20);
+      equal([page.texts("#watermark-problems li"), page.texts(".file-name")], [[App.TEXT.en.errorBlocked], ["b.pdf"]]);
+    } finally { page.close(); }
+  });
+  test("the first text is in the language of the page until something is typed, and nothing is cut off at 320 px", async function () {
+    const page = await openTool("watermark");
+    const before = (function () { try { return localStorage.getItem(App.LANG_KEY); } catch (e) { return null; } })();
+    const text = page.find("#watermark-text"), change = page.find("#lang-switch");
+    try {
+      page.app.frameElement.style.width = "322px";
+      await page.add(["a_very_long_file_name_without_any_spaces_in_it_at_all.pdf", await blank(9)]);
+      change.click();
+      equal(text.value, "\u0646\u0633\u062e\u0629");
+      change.click();
+      equal(text.value, "COPY");
+      await typeMark(page, "Mine");
+      const root = page.doc.documentElement;
+      for (const _ of [1, 2]) {
+        const { left, right } = page.find("#watermark-file").getBoundingClientRect();
+        const cut = page.all("#watermark-file *, #watermark-strip *").filter(function (el) {
+          const box = el.getBoundingClientRect();
+          return box.width && (box.left < left || box.right > right);
+        });
+        const low = page.all(".ready button, .patterns label, #watermark-form :is(select, input[type=text])").filter(function (el) { return el.getBoundingClientRect().height < 44; });
+        equal([root.scrollWidth <= root.clientWidth, cut.map(function (el) { return el.id || el.className || el.tagName; }), low.length, text.value], [true, [], 0, "Mine"]);
+        change.click();
+      }
+    } finally {
+      page.close();
+      try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}
+    }
   });
 
   group("The Compress PDF screen");
