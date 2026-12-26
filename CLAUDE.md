@@ -280,6 +280,8 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   one small mistake, which is fixed: the lists of errors had a role that lists can't have.
 - The shared code changed: screenshots of all other tools are identical.
 - "Share" was only tested with a made-up sharing function, because the laptop has none.
+- The live site with all of this (2026-12-26): its files match the repo, and all 247 tests pass there in both browsers. In Brave, Split also works there
+  without internet, and it contacts no other site.
 - Not tested: "Share" and pulling the page down on a real phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
