@@ -4,7 +4,7 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 
 **[Open the app](https://haythamkhalil.dev/pdf-image-toolbox/)**
 
-> **Status: version 1.6.** All ten tools were tested in Brave and Firefox on a Linux laptop, and in Brave on an Android
+> **Status: version 1.7.** All ten tools were tested in Brave and Firefox on a Linux laptop, and in Brave on an Android
 > phone. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for screen
 > readers, but nobody has tried it with one.
 
@@ -40,6 +40,8 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 
 ## Good to know
 
+- A finished file is saved on your device. Where the browser can do it, there is also a "Share" button, for sending it with an app that you
+  choose, such as your email. Nothing is sent before you do that.
 - Files are held in memory, so very large PDFs may fail, especially on phones.
 - The new PDF has no password, even if the original had one.
 - Digital signatures stay visible, but are no longer valid in the new PDF.

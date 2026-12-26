@@ -4,8 +4,9 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-26, evening: after version 1.6**, the whole project was gone through and tested again. It's on the live site, but not a version yet:
-the new things below need the maintainer's phone, and the new Arabic their review.
+**2026-12-26, night: version 1.7** is on the live site. There is no new tool in it: the whole project was gone through and tested again, which gave some
+fixes and two additions. The maintainer tested it on the phone and reviewed the six new Arabic texts: all fine, none changed. The tag is
+`v1.7.0`, on the commit "docs: version 1.7".
 
 - New: in **Split**, every page can become a PDF of its own, without typing anything ("Save the pages in"). A finished file has a
   **"Share"** button where the device can share it.
@@ -279,15 +280,16 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - axe, a program that checks accessibility, went through all ten tools, empty and with files, in both languages, light and dark. It found
   one small mistake, which is fixed: the lists of errors had a role that lists can't have.
 - The shared code changed: screenshots of all other tools are identical.
-- "Share" was only tested with a made-up sharing function, because the laptop has none.
+- On the laptop, "Share" was only tested with a made-up sharing function, because there is no real one.
 - The live site with all of this (2026-12-26): its files match the repo, and all 247 tests pass there in both browsers. In Brave, Split also works there
   without internet, and it contacts no other site.
-- Not tested: "Share" and pulling the page down on a real phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
+- **Version 1.7 on the maintainer's Android phone** (2026-12-26), from the live site: sharing a finished PDF, a PDF of every page in Split, and pulling the
+  page down while a file is open. All works.
+- Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** the maintainer tests "Share", Split and pulling the page down on the phone, and reviews six short Arabic texts (`share`, `splitInto`, `intoOne`,
-`intoRanges`, `intoPages`, `splitHintAll`). Then it's version 1.7. After that, ideas for the maintainer to choose from: a tool that puts a password on a
-PDF, opening files from other apps ("Open with"), WebP images directly in Images to PDF, and testing with a screen reader.
+**Next step:** nothing is open. Ideas for the maintainer to choose from: a tool that puts a password on a PDF (recommended first), opening files from
+other apps ("Open with"), WebP images directly in Images to PDF, and testing with a screen reader.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -390,10 +392,11 @@ saves the upload, which matters on a slow connection.
 16. **Compress PDF** and **release 1.4**: done.
 17. **Page numbers** and **release 1.5**: done.
 18. **Watermark** and **release 1.6**: done.
+19. **A check of the whole project** and **release 1.7**: done.
 
-Each finished tool is a release (1.7 and so on), once the maintainer tested it on the phone and reviewed its Arabic. A small one such as
-1.2.1 is only for a fix that people need right away. For a release: update the README and the Status section, commit "docs: version 1.7",
-push, and put the tag `v1.7.0` on that commit.
+Each finished tool is a release (1.8 and so on), once the maintainer tested it on the phone and reviewed its Arabic. A small one such as
+1.2.1 is only for a fix that people need right away. For a release: update the README and the Status section, commit "docs: version 1.8",
+push, and put the tag `v1.8.0` on that commit.
 
 ## Technical notes
 
