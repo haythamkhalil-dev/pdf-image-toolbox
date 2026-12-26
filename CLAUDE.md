@@ -253,6 +253,8 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - Watermark and size: 1,252 pages took 1.5 seconds, 15,000 pages 12, with the page frozen for up to 0.4. 40 scans (117 MB) took 2 seconds, with
   the page frozen for up to 0.8 seconds and about 690 MB of memory more. A page as an image has 300 to 600 KB.
 - The shared code changed: screenshots of all other tools are identical, except for the links at the top and Brave's noise in new images.
+- The live site with Watermark (2026-12-26): its files match the repo, and all 239 tests pass there in both browsers. In Brave, the tool also works
+  there without internet, and it contacts no other site.
 - Not tested: Watermark on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
