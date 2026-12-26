@@ -2214,6 +2214,169 @@
     } finally { window.PdfPictures.openPictures = usual; }
   });
 
+  group("Locking a PDF with a password");
+
+  const Lock = window.PasswordWork;
+  const lockIt = async function (file, password = "abc", old = "") {
+    return new Uint8Array(await (await Lock.setPassword(file.slice(0), old, password, async function () {})).arrayBuffer());
+  };
+  const asText = function (bytes) { return new TextDecoder("latin1").decode(bytes); };
+  // Two pages with a title, a photo-like image with its colors in its description, a note, an attached file and a bookmark.
+  const makeSecret = function () {
+    return makePdf([[300, 400], [400, 300]], async function (doc, Lib) {
+      const { context } = doc, name = Lib.PDFName.of, text = Lib.PDFString.of;
+      doc.setTitle("SECRET title");
+      await doc.attach(new TextEncoder().encode("SECRET data"), "SECRET.csv", { creationDate: new Date(0) });
+      const image = context.stream(new Uint8Array([0, 1, 1, 0]), { Type: "XObject", Subtype: "Image", Width: 2, Height: 2, BitsPerComponent: 8 });
+      image.dict.set(name("ColorSpace"), context.obj(["Indexed", "DeviceRGB", 1, Lib.PDFHexString.of("0000c0ffd000")]));
+      const [first] = doc.getPages();
+      first.node.set(name("Resources"), context.obj({ XObject: { Image: context.register(image) } }));
+      first.node.set(name("Contents"), context.register(context.stream("q 200 0 0 200 50 100 cm /Image Do Q % SECRET step")));
+      first.node.set(name("Annots"), context.obj([context.register(context.obj({ Type: "Annot", Subtype: "Text", Rect: [5, 5, 20, 20], Contents: text("SECRET note") }))]));
+      const mark = context.register(context.obj({ Title: text("SECRET mark"), Dest: [first.ref, "Fit"] }));
+      const marks = context.register(context.obj({ Type: "Outlines", First: mark, Last: mark, Count: 1 }));
+      context.lookup(mark).set(name("Parent"), marks);
+      doc.catalog.set(name("Outlines"), marks);
+    });
+  };
+
+  test("a locked PDF opens with its password, and in no other way", async function () {
+    const locked = await lockIt(await sample("links.pdf")), pages = (await Work.openPdf(await sample("links.pdf"))).pages;
+    equal([await codeOf(Work.openPdf(locked)), await codeOf(Work.openPdf(locked, "ABC")), await codeOf(Work.openPdf(locked, "abc "))], ["locked", "wrongPassword", "wrongPassword"]);
+    equal((await Work.openPdf(locked, "abc")).pages, pages);
+    // The same with the other library.
+    const count = async function (password) {
+      try {
+        const pictures = await window.PdfPictures.openPictures(new Blob([locked]), password);
+        pictures.close();
+        return pictures.count;
+      } catch (error) { return error.name; }
+    };
+    equal([await count(""), await count("ABC"), await count("abc")], ["PasswordException", "PasswordException", pages.length]);
+  });
+  test("nothing in a locked PDF can be read without the password", async function () {
+    const file = await makeSecret(), locked = await lockIt(file), text = asText(locked);
+    equal([asText(file).includes("SECRET"), text.includes("SECRET")], [true, false]);
+    // Texts in the open could only be between ( and ), or in < and > as numbers. Those are all encrypted: 16 random bytes, and blocks of 16.
+    const outside = text.replace(/stream\n[^]*?\nendstream/g, "");
+    const short = Array.from(outside.matchAll(/<([0-9a-fA-F]*)>/g), function ([, hex]) { return hex.length / 2; }).filter(function (size) { return size < 32 || size % 16; });
+    equal([/\((?!\))/.test(outside), short], [false, [16, 16, 16]]); // what is allowed, and the two numbers of the file itself
+    // Every text starts with other random bytes, or equal texts would look equal.
+    const starts = Array.from(outside.matchAll(/<([0-9a-fA-F]{64,})>/g), function ([, hex]) { return hex.slice(0, 32); });
+    equal([starts.length > 1, new Set(starts).size], [true, starts.length]);
+    // What is packed can only be unpacked with the password, apart from the list of places.
+    let readable = 0;
+    for (const { index, 1: data } of text.matchAll(/stream\n([^]*?)\nendstream/g)) {
+      const from = index + "stream\n".length;
+      if ((await window.ImageWork.tools.inflateAll(locked.subarray(from, from + data.length))).length) readable++;
+    }
+    equal(readable, 1);
+    // The same PDF never looks the same twice.
+    equal(asText(await lockIt(file)) === text, false);
+  });
+  test("everything in the PDF is still there, also colors that are in the description of an image", async function () {
+    const file = await makeSecret(), locked = await lockIt(file), again = await Work.openPdf(locked, "abc"), { doc } = again;
+    const details = window.PdfDetails.readDetails(doc), name = window.PDFLib.PDFName.of;
+    equal([again.notes, details.fields.title.value, details.files], [["protected", "attachments"], "SECRET title", [{ name: "SECRET.csv", size: 11 }]]);
+    equal(doc.catalog.lookup(name("Outlines")).lookup(name("First")).lookup(name("Title")).decodeText(), "SECRET mark");
+    equal(doc.getPage(0).node.Annots().lookup(0).lookup(name("Contents")).decodeText(), "SECRET note");
+    const pictures = await window.PdfPictures.openPictures(new Blob([locked]), "abc"), [before] = await drawAll(file);
+    const drawn = await pictures.draw(1, 400);
+    pictures.close();
+    const [red, green, blue] = drawn.getContext("2d").getImageData(100, 150, 1, 1).data; // Brave changes the numbers a little
+    equal([differ(drawn, before, 5), red < 5, green < 5, Math.abs(blue - 192) < 5], [0, true, true, true]);
+    equal((await Work.openPdf(await lockIt(await sample("form.pdf")), "abc")).doc.getForm().getTextField("name").getText(), "Sample One");
+  });
+  test("large PDFs, and PDFs with unusual numbers, are written right", async function () {
+    const many = await lockIt(await makePdf(Array(350).fill([200, 300]), function (doc, Lib) {
+      doc.getPages().forEach(function (page, i) { page.node.set(Lib.PDFName.of("Note"), doc.context.register(Lib.PDFString.of("page " + (i + 1)))); });
+    }));
+    const { doc } = await Work.openPdf(many, "abc"), name = window.PDFLib.PDFName.of;
+    equal(doc.getPages().filter(function (page, i) { return page.node.lookup(name("Note")).decodeText() !== "page " + (i + 1); }).length, 0);
+    // Numbers with a second part above 0, and holes between them.
+    const parts = ["1 0 obj\n<< /Type /Catalog /Pages 7 3 R /Lang (en) >>\nendobj\n", "7 3 obj\n<< /Type /Pages /Count 1 /Kids [90 2 R] >>\nendobj\n",
+      "90 2 obj\n<< /Type /Page /Parent 7 3 R /MediaBox [0 0 100 100] /Note (here) >>\nendobj\n"];
+    const odd = await lockIt(new TextEncoder().encode("%PDF-1.4\n" + parts.join("") + "trailer\n<< /Size 91 /Root 1 0 R >>\n%%EOF\n"));
+    const open = (await Work.openPdf(odd, "abc")).doc;
+    equal([open.catalog.lookup(name("Lang")).decodeText(), open.getPage(0).node.lookup(name("Note")).decodeText()], ["en", "here"]);
+    // The list at the end must say where each object is. Many programs search the file themselves when it's wrong, but not all.
+    const text = asText(odd), numbers = text.match(/\/Index \[ ([\d ]+) \]/)[1].split(" ").map(Number), from = text.lastIndexOf("stream\n", text.lastIndexOf("endstream") - 1) + "stream\n".length;
+    const list = new DataView((await window.ImageWork.tools.inflateAll(odd.subarray(from, text.lastIndexOf("\nendstream")))).buffer), wrong = [], seen = [];
+    for (let i = 0, at = 0; i < numbers.length; i += 2) {
+      for (let number = numbers[i]; number < numbers[i] + numbers[i + 1]; number++, at += 7) {
+        const [kind, place, second] = [list.getUint8(at), list.getUint32(at + 1), list.getUint16(at + 5)];
+        seen.push(number);
+        if (kind === 1 && !text.startsWith(number + " " + second + " obj", place)) wrong.push(number);
+      }
+    }
+    equal([seen.slice(0, 4), wrong], [[0, 1, 7, 90], []]);
+  });
+  test("a password can be changed or taken off, and there are no limits afterwards", async function () {
+    const old = await sample("locked.pdf"), changed = await lockIt(old, "new one", "abc"), open = await lockIt(old, "", "abc");
+    equal([await codeOf(Work.openPdf(changed, "abc")), (await Work.openPdf(changed, "new one")).pages.length], ["wrongPassword", 6]);
+    const { pages, notes } = await Work.openPdf(open);
+    equal([pages.length, notes], [6, []]);
+    equal(/\/P -4\b/.test(asText(changed)), true); // everything is allowed
+    equal(await codeOf(lockIt(old, "new one", "wrong")), "wrongPassword");
+  });
+  test("a signature or a mark for archives doesn't get in the way", async function () {
+    const signed = await Work.openPdf(await lockIt(await sample("signed.pdf")), "abc");
+    equal(signed.notes, ["protected"]);
+    const archive = await makePdf([[100, 100]], function (doc, Lib) {
+      const xmp = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/" pdfaid:part="2" pdfaid:conformance="B"/></rdf:RDF></x:xmpmeta>';
+      doc.catalog.set(Lib.PDFName.of("Metadata"), doc.context.register(doc.context.stream(xmp, { Type: "Metadata", Subtype: "XML" })));
+    });
+    equal(window.PdfDetails.readMarks((await Work.openPdf(archive)).doc), ["archive"]);
+    const { doc } = await Work.openPdf(await lockIt(archive), "abc");
+    equal(window.PdfDetails.readMarks(doc), []);
+  });
+  test("passwords in every language work, also when they are typed or copied in another way", async function () {
+    const file = await makePdf([[100, 100]]), arabic = "\u0643\u0644\u0645\u0629 \u0633\u0631 \u0662\u0660\u0662\u0666";
+    for (const [set, ...typed] of [[arabic, arabic, "\u2067" + arabic + "\u2069"], ["caf\u00e9 \u20ac", "caf\u00e9 \u20ac", "cafe\u0301\u00a0\u20ac"], ["cafe\u0301", "caf\u00e9"], ["(a\\b)<c>%/", "(a\\b)<c>%/"], ["x".repeat(200), "x".repeat(200)]]) {
+      const locked = await lockIt(file, set);
+      for (const password of typed) equal((await Work.openPdf(locked, password)).pages.length, 1);
+      equal(await codeOf(Work.openPdf(locked, set.slice(1))), set.length === 200 ? "no error" : "wrongPassword"); // only the first 127 bytes count in a PDF
+    }
+    equal(Work.plainPassword("a\u00adb\u200c\u200fc\u3000d\ufb01\ufeff"), "abc dfi");
+    // What is given back is the one that works, because the other library needs it too.
+    equal((await Work.openPdf(await lockIt(file, "cafe\u0301"), "cafe\u0301")).password, "caf\u00e9");
+  });
+  test("a password that is easy to guess is noticed", function () {
+    const weak = ["", "abc", "123456789012", "aaaaaaaaaaaaaaaa", "abcdefghijklmnop", "qwertyuiop", "Rent2026", "\u0633\u0631\u064a \u062c\u062f\u0627"];
+    const good = ["k7mq-2xhd-9fwt-p4ra", "my landlord has a red bike", "\u0635\u0627\u062d\u0628 \u0627\u0644\u0628\u064a\u062a \u0639\u0646\u062f\u0647 \u062f\u0631\u0627\u062c\u0629", "x9$Lq2!vTz"];
+    equal([weak.filter(function (password) { return !Lock.isWeak(password); }), good.filter(Lock.isWeak)], [[], []]);
+  });
+  test("suggested passwords are all different, easy to read, and use every letter equally", function () {
+    const made = Array.from({ length: 2000 }, Lock.suggest), counts = {};
+    equal([new Set(made).size, made.filter(function (one) { return !/^([a-hjkmnp-z2-9]{4}-){3}[a-hjkmnp-z2-9]{4}$/.test(one) || Lock.isWeak(one); })], [2000, []]);
+    for (const letter of made.join("").replaceAll("-", "")) counts[letter] = (counts[letter] || 0) + 1;
+    const all = Object.values(counts); // about 1032 each
+    equal([all.length, Math.min(...all) > 850, Math.max(...all) < 1220], [31, true, true]);
+    // Without care, the first eight would come more often: 9000 times together instead of 8258.
+    const early = Array.from("abcdefgh").reduce(function (sum, letter) { return sum + counts[letter]; }, 0);
+    equal([early > 7800, early < 8700], [true, true]);
+  });
+  test("it also works without the browser's own encryption", async function () {
+    const file = await makeSecret(), real = Object.getOwnPropertyDescriptor(Crypto.prototype, "subtle");
+    Object.defineProperty(Crypto.prototype, "subtle", { configurable: true, get: function () { return undefined; } });
+    try {
+      const locked = await lockIt(file), { doc } = await Work.openPdf(locked, "abc");
+      equal([asText(locked).includes("SECRET"), window.PdfDetails.readDetails(doc).fields.title.value], [false, "SECRET title"]);
+    } finally { Object.defineProperty(Crypto.prototype, "subtle", real); }
+  });
+  test("a new PDF that isn't locked right is never given out", async function () {
+    const file = await makePdf([[100, 100], [100, 100]]), { openPictures } = window.PdfPictures;
+    const answer = async function (open) {
+      window.PdfPictures.openPictures = open;
+      try { return await codeOf(lockIt(file)); } finally { window.PdfPictures.openPictures = openPictures; }
+    };
+    equal(await answer(async function () { return { count: 2, close: function () {} }; }), "notLocked"); // it opens for everyone
+    const closed = Object.assign(new Error(), { name: "PasswordException" });
+    equal(await answer(async function () { throw closed; }), "notLocked");
+    equal(await answer(async function (pdf, password) { if (!password) throw closed; return { count: 1, close: function () {} }; }), "notLocked");
+    equal(await answer(async function () { throw new Error("too old"); }), "no error"); // then the first library checks it
+  });
+
   group("Making a PDF of images");
 
   const round = function (place) { return Object.values(place).map(Math.round); };
@@ -3222,6 +3385,174 @@
         });
         const low = page.all(".ready button, .patterns label, #watermark-form :is(select, input[type=text])").filter(function (el) { return el.getBoundingClientRect().height < 44; });
         equal([root.scrollWidth <= root.clientWidth, cut.map(function (el) { return el.id || el.className || el.tagName; }), low.length, text.value], [true, [], 0, "Mine"]);
+        change.click();
+      }
+    } finally {
+      page.close();
+      try { if (before === null) localStorage.removeItem(App.LANG_KEY); else localStorage.setItem(App.LANG_KEY, before); } catch (e) {}
+    }
+  });
+
+  group("The Password screen");
+
+  const typePassword = function (page, name, value) {
+    const el = page.find("#password-" + name);
+    el.value = value;
+    el.dispatchEvent(new page.app.Event("input", { bubbles: true }));
+  };
+  // What the strip shows: P for a page, o for an outline and L for the locked sheet, and the captions.
+  const seeLock = function (page) {
+    const groups = page.all("#password-strip .group").map(function (group) {
+      const sheets = Array.from(group.querySelectorAll(".sheets i"), function (sheet) { return sheet.querySelector("svg") ? "L" : group.classList.contains("plain") ? "o" : "P"; });
+      return sheets.join("") + " " + group.querySelector(".caption").textContent;
+    });
+    return [...groups, ...page.texts("#password-sum")];
+  };
+  async function takeLocked(page) {
+    page.find("#password-go").click();
+    await until("the result", function () { return page.find("#password-status a") || page.find("#password-problems li"); }, 20);
+    equal(page.texts("#password-problems li"), []);
+    const link = page.find("#password-status a");
+    return { name: link.download, text: page.texts("#password-status")[0], bytes: new Uint8Array(await (await fetch(link.href)).arrayBuffer()) };
+  }
+  const NO_PASSWORD = "Type a password, and the new PDF will only open with it.", ONLY_WITH = "The new PDF will only open with this password.";
+
+  test("it starts with one button, and shows what people see with the password and without it", async function () {
+    const page = await openTool("password");
+    const shown = function () { return page.texts(".actions .button:not([hidden])"); };
+    try {
+      equal([shown(), page.find("#password-empty").hidden, page.find("#password-file").hidden], [["Choose a PDF"], false, true]);
+      await page.add(["my contract.pdf", await makePdf(Array(3).fill([100, 140]))]);
+      equal([shown(), seeLock(page), page.find("#password-old").hidden, page.texts(".notes li")], [["Add password and download", "Choose another PDF"], ["ooo pages 1\u20133", NO_PASSWORD], true, []]);
+      typePassword(page, "first", "my landlord has a red bike");
+      equal(seeLock(page), ["ooo pages 1\u20133", "Type the same password once more, to be sure that it's right."]);
+      typePassword(page, "second", "my landlord has a red bike");
+      equal(seeLock(page), ["PPP With the password", "L Without it", ONLY_WITH]);
+      const { name, text, bytes } = await takeLocked(page);
+      equal([name, /^Your PDF is ready: 3 pages, .+ It was checked again: it only opens with the password\./.test(text)], ["my contract-locked.pdf", true]);
+      equal([await codeOf(Work.openPdf(bytes)), (await Work.openPdf(bytes, "my landlord has a red bike")).pages.length], ["locked", 3]);
+      typePassword(page, "second", "my landlord has a red bik");
+      equal([page.find("#password-status a"), seeLock(page).length], [null, 2]);
+    } finally { page.close(); }
+  });
+  test("nothing is saved without a password, or when the two aren't the same", async function () {
+    const page = await openTool("password");
+    const wrong = function () { return [page.texts("#password-wrong")[0], page.doc.activeElement.id, page.all("#password-fields [aria-invalid=true]").map(function (el) { return el.id; }).join()]; };
+    const first = page.find("#password-first"), second = page.find("#password-second"), missing = "Type a password first.", other = App.TEXT.en.errorNotSame;
+    try {
+      await page.add(["a.pdf", await makePdf([[100, 140]])]);
+      equal([wrong()[0], wrong()[2]], ["", ""]);
+      page.find("#password-go").click();
+      equal(wrong(), [missing, "password-first", "password-first"]);
+      typePassword(page, "first", "\u200b"); // can't be seen, and doesn't count
+      page.find("#password-go").click();
+      equal(wrong()[0], missing);
+      typePassword(page, "first", "abc");
+      typePassword(page, "second", "ab");
+      second.focus();
+      page.find("#password-go").click();
+      equal(wrong(), [other, "password-second", "password-second"]);
+      typePassword(page, "second", "abc");
+      equal([wrong()[0], seeLock(page).pop()], ["", "The new PDF will only open with this password, but it's easy to guess. A longer one is safer."]);
+      typePassword(page, "second", "abcd"); // the user leaves the field
+      equal(wrong()[0], "");
+      second.dispatchEvent(new page.app.Event("change", { bubbles: true }));
+      equal([wrong()[0], page.find("#password-status").textContent], [other, ""]);
+
+      // A password that is shown doesn't have to be typed twice.
+      page.find("#password-show").click();
+      equal([wrong()[0], first.type, page.find("#password-again").hidden, seeLock(page).length], ["", "text", true, 3]);
+      equal([first.spellcheck, first.autocomplete], [false, "new-password"]);
+      page.find("#password-show").click();
+      equal([first.type, first.value, second.type, second.value, page.find("#password-again").hidden, seeLock(page).length], ["password", "abc", "password", "", false, 2]);
+    } finally { page.close(); }
+  });
+  test("a suggested password is shown and works, and stays for the next file", async function () {
+    const page = await openTool("password"), first = page.find("#password-first");
+    try {
+      await page.add(["a.pdf", await makePdf([[100, 140]])]);
+      page.find("#password-suggest").click();
+      const made = first.value;
+      equal([made.length, first.type, page.find("#password-show").checked, seeLock(page)], [19, "text", true, ["P With the password", "L Without it", ONLY_WITH]]);
+      equal((await Work.openPdf((await takeLocked(page)).bytes, made)).pages.length, 1);
+      page.find("#password-suggest").click();
+      equal([first.value === made, page.find("#password-status a")], [false, null]);
+      const next = first.value;
+      await page.add(["b.pdf", await makePdf([[100, 140], [100, 140]])]);
+      equal([first.value, seeLock(page)[0], page.find("#password-status a")], [next, "PP With the password", null]);
+    } finally { page.close(); }
+  });
+  test("a file that has a password can lose it, or get another one", async function () {
+    const page = await openTool("password");
+    const unlock = async function () {
+      await page.add(["locked.pdf", await sample("locked.pdf")]);
+      page.find(".lock input").value = "abc";
+      page.find(".lock .button").click();
+      await until("the pages", function () { return !page.find("#password-form").hidden; }, 10);
+    };
+    try {
+      await unlock();
+      const [remove, change] = page.all("#password-old input"), go = page.find("#password-go");
+      equal([page.doc.activeElement === remove, remove.checked, page.find("#password-fields").hidden, go.textContent], [true, true, true, "Remove password and download"]);
+      equal([seeLock(page), page.texts(".notes li")], [["PPPPPP pages 1\u20136", "The new PDF will open without a password."], [App.TEXT.en.noteProtected]]);
+      const open = await takeLocked(page);
+      equal([open.name, open.text.includes("checked"), (await Work.openPdf(open.bytes)).pages.length], ["locked-unlocked.pdf", false, 6]);
+
+      change.click();
+      equal([page.find("#password-status a"), go.textContent, page.texts(".notes li"), seeLock(page).pop()], [null, "Add password and download", [App.TEXT.en.noteNewLock], NO_PASSWORD]);
+      go.click();
+      equal([page.texts("#password-wrong"), page.find("#password-status").textContent], [["Type a password first."], ""]);
+      remove.click();
+      change.click();
+      equal(page.texts("#password-wrong"), [""]);
+      typePassword(page, "first", "other");
+      typePassword(page, "second", "other");
+      const changed = await takeLocked(page);
+      equal([changed.name, await codeOf(Work.openPdf(changed.bytes, "abc")), (await Work.openPdf(changed.bytes, "other")).pages.length], ["locked-locked.pdf", "wrongPassword", 6]);
+
+      await unlock(); // the next one starts with the first choice again
+      equal([remove.checked, page.find("#password-fields").hidden], [true, true]);
+      await page.add(["open.pdf", await makePdf([[100, 140]])]);
+      equal([page.find("#password-old").hidden, page.find("#password-fields").hidden, go.textContent], [true, false, "Add password and download"]);
+    } finally { page.close(); }
+  });
+  test("it says what else changes, and when it doesn't work", async function () {
+    const page = await openTool("password");
+    try {
+      await page.add(["signed.pdf", await sample("signed.pdf")]);
+      equal(page.texts(".notes li"), [App.TEXT.en.noteSigned]);
+      await page.add(["files.pdf", await makeSecret()]);
+      equal(page.texts(".notes li"), [App.TEXT.en.noteKeptFiles]);
+      page.find("#password-suggest").click();
+      const real = page.app.PasswordWork.setPassword;
+      page.app.PasswordWork.setPassword = async function () { throw Object.assign(new Error(), { code: "notLocked" }); };
+      page.find("#password-go").click();
+      await until("the error", function () { return page.texts("#password-problems li").length; });
+      equal([page.texts("#password-problems li"), page.find("#password-status").textContent], [[App.TEXT.en.errorDetails], ""]);
+      page.app.PasswordWork.setPassword = real;
+      equal((await takeLocked(page)).name, "files-locked.pdf");
+    } finally { page.close(); }
+  });
+  test("the Password screen fits at 320 px in both languages", async function () {
+    const page = await openTool("password"), change = page.find("#lang-switch");
+    const before = (function () { try { return localStorage.getItem(App.LANG_KEY); } catch (e) { return null; } })();
+    try {
+      page.app.frameElement.style.width = "322px";
+      await page.add(["a_very_long_file_name_without_any_spaces_in_it_at_all.pdf", await sample("locked.pdf")]);
+      page.find(".lock input").value = "abc";
+      page.find(".lock .button").click();
+      await until("the pages", function () { return !page.find("#password-form").hidden; }, 10);
+      page.all("#password-old input")[1].click();
+      page.find("#password-go").click();
+      const root = page.doc.documentElement;
+      for (const _ of [1, 2]) {
+        const { left, right } = page.find("#password-file").getBoundingClientRect();
+        const cut = page.all("#password-file *, #password-strip *").filter(function (el) {
+          const box = el.getBoundingClientRect();
+          return box.width && (box.left < left || box.right > right);
+        });
+        const low = page.all("#password-form :is(.check, button, input[type=password])").filter(function (el) { return el.getBoundingClientRect().height < 44; });
+        equal([root.scrollWidth <= root.clientWidth, cut.map(function (el) { return el.id || el.className || el.tagName; }), low.length], [true, [], 0]);
         change.click();
       }
     } finally {

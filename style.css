@@ -132,6 +132,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
    app.js keeps the chosen one in sight. The end where more links are fades out. The line is under the name and
    language, and on small screens it goes from edge to edge. */
 .tabs {
+  --inside: 12px; /* of a link, beside its text */
   --before: #000;
   --after: #000;
   --onward: 90deg;
@@ -139,7 +140,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   flex: 0 0 calc(100% + 2 * var(--gutter));
   display: flex;
   margin-inline: calc(-1 * var(--gutter));
-  padding-inline: calc(var(--gutter) - 12px); /* in line with the name above them */
+  padding-inline: calc(var(--gutter) - var(--inside)); /* in line with the name above them */
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
@@ -156,12 +157,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   justify-content: center;
   min-width: 44px;
   min-height: 46px;
-  padding-inline: 12px;
+  padding-inline: var(--inside);
   border-start-start-radius: var(--radius);
   border-start-end-radius: var(--radius);
   color: inherit;
   text-decoration: none;
 }
+@media (min-width: 1120px) { .tabs { --inside: 9px; } } /* so that all of them fit on a laptop */
 .tabs a:hover { background: var(--ground); }
 .tabs a:focus-visible { outline-offset: -3px; } /* or the line would cut it off */
 /* The chosen tool is a tab of the area below it. */
@@ -806,6 +808,22 @@ a { color: var(--accent); text-underline-offset: 4px; }
 @media (hover: hover) { .patterns > label:hover { background: var(--tint); } }
 .marking .check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .harder .hint { margin: 0; padding-inline-start: 32px; }
+
+/* ---- Password: what people see with it and without it, and the fields for it ---- */
+
+.sheets i.unknown:has(svg) { display: grid; place-items: center; }
+.unknown svg { width: 66%; fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linejoin: round; }
+
+.locking { padding: 14px 16px 16px; border-block-start: 1px solid var(--line); }
+.locking .options { margin: 0; }
+.locking .options + .twice { margin-block-start: 16px; }
+.twice { display: flex; flex-wrap: wrap; gap: 12px 16px; }
+.twice .choice { flex: 1 1 240px; max-width: 340px; }
+.twice .choice input { text-align: start; } /* a password has its own direction */
+.twice > :is(p, .ready) { flex-basis: 100%; margin: 0; }
+.twice .ready { gap: 4px 24px; }
+.twice .check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+@media (max-width: 759px) { .twice .choice { flex-basis: 100%; max-width: none; } }
 
 /* ---- File details ---- */
 

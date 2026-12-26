@@ -35,6 +35,7 @@
         <a href="#pages" data-i18n="pagesTab">Pages</a>
         <a href="#numbers" data-i18n="numbersTab">Page numbers</a>
         <a href="#watermark" data-i18n="watermarkTab">Watermark</a>
+        <a href="#password" data-i18n="passwordTab">Password</a>
         <a href="#compress" data-i18n="compressTab">Compress</a>
         <a href="#images" data-i18n="imagesTab">Images to PDF</a>
         <a href="#export" data-i18n="exportTab">PDF to images</a>
@@ -337,6 +338,64 @@
       </div>
       <p class="status" id="watermark-status" role="status"></p>
       <p class="only-heard" id="watermark-said" role="status"></p>
+    </section>
+    <section data-tool="password" hidden>
+      <div class="stage">
+        <h1 tabindex="-1" data-i18n="passwordTitle">Add or remove a password</h1>
+        <p class="lead" data-i18n="passwordLead">Lock a PDF, so that only people with the password can open it. Your file is safe and never leaves this device.</p>
+
+        <!-- password.js fills these in. First what people see with the password and without it, then the file and the password. -->
+        <div class="empty" id="password-empty">
+          <!-- The pages, and what is left of them for everyone else. -->
+          <svg class="sketch" viewBox="0 0 212 78" aria-hidden="true">
+            <rect class="solid" x="2" y="4" width="42" height="60" rx="2" /><rect class="solid" x="50" y="4" width="42" height="60" rx="2" /><rect class="solid" x="98" y="4" width="42" height="60" rx="2" />
+            <rect class="ink" x="1" y="72" width="140" height="3" />
+            <rect class="open" x="168" y="4" width="42" height="60" rx="2" />
+            <path class="solid" fill-rule="evenodd" d="M179 32h2.5v-4a7.5 7.5 0 0 1 15 0v4h2.5v15h-20zM185 32h8v-4a4 4 0 0 0-8 0z" />
+            <rect class="ink" x="167" y="72" width="44" height="3" />
+          </svg>
+          <p data-i18n="passwordEmpty">No file yet. Choose a PDF, then type a password for it.</p>
+          <p class="drop-hint" data-i18n="splitDrop">You can also drag and drop it here.</p>
+        </div>
+        <ul class="strip" id="password-strip" hidden></ul>
+        <p class="sum" id="password-sum" hidden></p>
+      </div>
+      <div class="files single" id="password-file" hidden>
+        <div class="file" id="password-about"></div>
+        <form class="locking" id="password-form" hidden>
+          <fieldset class="options segments" id="password-old">
+            <legend data-i18n="oldPassword">The password it has now</legend>
+            <label class="check"><input type="radio" name="old-password" value="remove" checked> <span data-i18n="removeOld">Remove it</span></label>
+            <label class="check"><input type="radio" name="old-password" value="change"> <span data-i18n="changeOld">Change it</span></label>
+          </fieldset>
+          <!-- "new-password" stops the browser from filling in another one. A shown password isn't checked for mistakes, because some
+               browsers send what they check to a server. -->
+          <div class="twice" id="password-fields">
+            <div class="choice">
+              <label for="password-first" data-i18n="newPassword">New password</label>
+              <input type="password" id="password-first" maxlength="100" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="password-wrong password-hint">
+            </div>
+            <div class="choice" id="password-again">
+              <label for="password-second" data-i18n="typeAgain">Type it again</label>
+              <input type="password" id="password-second" maxlength="100" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="password-wrong">
+            </div>
+            <p class="wrong" id="password-wrong" role="alert"></p>
+            <div class="ready">
+              <label class="check"><input type="checkbox" id="password-show"> <span data-i18n="showPassword">Show the password</span></label>
+              <button type="button" id="password-suggest" data-i18n="suggestPassword">Suggest a password</button>
+            </div>
+            <p class="hint" id="password-hint" data-i18n="passwordHint">Keep it in a safe place: without it, nobody can open the new PDF, not even you. Send it another way than the file, for example by phone.</p>
+          </div>
+        </form>
+      </div>
+      <div class="problems" id="password-problems" role="alert"></div>
+      <div class="actions">
+        <button type="submit" class="button main" id="password-go" form="password-form" hidden></button>
+        <button type="button" class="button" id="password-add">Choose a PDF</button>
+        <input type="file" id="password-input" accept=".pdf,application/pdf" hidden>
+      </div>
+      <p class="status" id="password-status" role="status"></p>
+      <p class="only-heard" id="password-said" role="status"></p>
     </section>
     <section data-tool="compress" hidden>
       <div class="stage">
@@ -649,6 +708,7 @@
   <script defer src="compress-work.js"></script>
   <script defer src="numbers-work.js"></script>
   <script defer src="watermark-work.js"></script>
+  <script defer src="password-work.js"></script>
   <script defer src="shared.js"></script>
   <script defer src="offline.js"></script>
   <script defer src="file-list.js"></script>
@@ -658,6 +718,7 @@
   <script defer src="pages.js"></script>
   <script defer src="numbers.js"></script>
   <script defer src="watermark.js"></script>
+  <script defer src="password.js"></script>
   <script defer src="compress.js"></script>
   <script defer src="images.js"></script>
   <script defer src="export.js"></script>

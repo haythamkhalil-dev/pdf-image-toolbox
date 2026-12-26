@@ -3,9 +3,9 @@
   "name_localized": { "ar": { "value": "أدوات PDF والصور", "dir": "rtl" } },
   "short_name": "PDF & Images",
   "short_name_localized": { "ar": { "value": "PDF والصور", "dir": "rtl" } },
-  "description": "Merge and split PDFs, rotate, delete, move and number their pages, add a watermark, turn images into a PDF and a PDF into images, make PDFs and images smaller, and see or remove the details of PDFs and photos. Your files stay on this device.",
+  "description": "Merge and split PDFs, rotate, delete, move and number their pages, add a watermark or a password, turn images into a PDF and a PDF into images, make PDFs and images smaller, and see or remove the details of PDFs and photos. Your files stay on this device.",
   "description_localized": {
-    "ar": { "value": "ادمج ملفات PDF وقسّمها، ودوّر صفحاتها أو احذفها أو انقلها أو رقّمها، وأضف إليها علامة مائية، وحوّل الصور إلى PDF والعكس، وصغّر حجم ملفات PDF والصور، واعرف تفاصيل ملفات PDF والصور أو أزلها. تبقى ملفاتك على هذا الجهاز.", "dir": "rtl" }
+    "ar": { "value": "ادمج ملفات PDF وقسّمها، ودوّر صفحاتها أو احذفها أو انقلها أو رقّمها، وأضف إليها علامة مائية أو كلمة مرور، وحوّل الصور إلى PDF والعكس، وصغّر حجم ملفات PDF والصور، واعرف تفاصيل ملفات PDF والصور أو أزلها. تبقى ملفاتك على هذا الجهاز.", "dir": "rtl" }
   },
   "lang": "en",
   "dir": "ltr",
@@ -44,6 +44,11 @@
       "name": "Add a watermark",
       "name_localized": { "ar": { "value": "إضافة علامة مائية", "dir": "rtl" } },
       "url": "./#watermark"
+    },
+    {
+      "name": "Add or remove a password",
+      "name_localized": { "ar": { "value": "إضافة كلمة مرور أو إزالتها", "dir": "rtl" } },
+      "url": "./#password"
     },
     {
       "name": "Compress a PDF",
