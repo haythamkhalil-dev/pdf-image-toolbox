@@ -81,7 +81,8 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 - After the first visit it also works without internet. When there is a new version, it says so at the bottom of the
   page.
 - It can be installed: press "Install as an app" at the bottom of the page, if your browser shows it. This was tested in
-  Brave on an Android phone. If no icon appears there, allow "Home screen shortcuts" for Brave in the phone's settings.
+  Brave on an Android phone. If no icon appears there, allow "Home screen shortcuts" for Brave in the phone's settings. It also installs in Firefox 162 on Linux, after setting `browser.taskbarTabs.enabled` to `true` in `about:config`
+  and pressing "Add tab to taskbar" in the address bar. Firefox's support for this on Linux is still experimental.
 
 The full plan is in [CLAUDE.md](CLAUDE.md).
 
