@@ -2342,8 +2342,9 @@
     equal((await Work.openPdf(await lockIt(file, "cafe\u0301"), "cafe\u0301")).password, "caf\u00e9");
   });
   test("a password that is easy to guess is noticed", function () {
-    const weak = ["", "abc", "123456789012", "aaaaaaaaaaaaaaaa", "abcdefghijklmnop", "qwertyuiop", "Rent2026", "\u0633\u0631\u064a \u062c\u062f\u0627"];
-    const good = ["k7mq-2xhd-9fwt-p4ra", "my landlord has a red bike", "\u0635\u0627\u062d\u0628 \u0627\u0644\u0628\u064a\u062a \u0639\u0646\u062f\u0647 \u062f\u0631\u0627\u062c\u0629", "x9$Lq2!vTz"];
+    const weak = ["", "abc", "123456789012", "aaaaaaaaaaaaaaaa", "abcdefghijklmnop", "qwertyuiop", "Rent2026",
+      "Ramadan2026", "fatima 1990!", "P@ssw0rd2026", "HusseinTariq1985", "Elephant12345678", "Elephant52839417", "!!!!!!!!!!!!!!!!", "11112222333344445555", "Khadija25121990", "1qaz2wsx3edc4rfv", "\u0631\u0645\u0636\u0627\u0646 \u0643\u0631\u064a\u0645 \u0662\u0660\u0662\u0666", "\u0633\u0631\u064a \u062c\u062f\u0627"];
+    const good = ["k7mq-2xhd-9fwt-p4ra", "my landlord has a red bike", "\u0635\u0627\u062d\u0628 \u0627\u0644\u0628\u064a\u062a \u0639\u0646\u062f\u0647 \u062f\u0631\u0627\u062c\u0629", "x9$Lq2!vTz", "correct horse battery staple", "xkqvtnwrzphd", "hT8vQzLmPw3x"];
     equal([weak.filter(function (password) { return !Lock.isWeak(password); }), good.filter(Lock.isWeak)], [[], []]);
   });
   test("suggested passwords are all different, easy to read, and use every letter equally", function () {

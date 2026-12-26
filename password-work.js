@@ -17,17 +17,44 @@
   // 1. Passwords
   // ---------------------------------------------------------------------------
 
-  // Is it easy to guess? Whoever has the file can let a program try passwords, as many as it can. This counts how many there are of
-  // this kind, as a power of 2. With 100,000 tries in a second, 2^50 take more than 300 years.
-  // Good passwords can't be told from bad ones for sure ("Ramadan2026"), so nothing should say that one is safe.
+  // Is it easy to guess? Whoever has the file can let a program try passwords, as many as it can. This estimates how many tries it needs,
+  // as a power of 2. With 100,000 tries in a second, 2^50 take more than 300 years.
+  //
+  // Such programs try words, names and years first, so "Ramadan2026" takes them seconds, although it's long. There is no list of words here: four
+  // or more letters count as one, in every language, unless they have a pair that hardly any word has (measured with 73,000 words and
+  // the 100,000 most common passwords). It misses some, and warns about a few good ones, so nothing should say that a password is safe.
   const ENOUGH = 50;
+  const WORD = 14, LETTER = 2.3; // for a word, and for each of its letters when it's a long one. A letter picked at random has 4.7
+  const YEAR = 7, DIGIT = 3.3;
+  const KEYS = "qwertyuiopasdfghjklzxcvbnm 1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik9ol0p \u0636\u0635\u062b\u0642\u0641\u063a\u0639\u0647\u062e\u062d\u062c\u062f \u0634\u0633\u064a\u0628\u0644\u0627\u062a\u0646\u0645\u0643\u0637"; // neighbors on the keyboard
+  const NO_WORD = new RegExp("b[fgjkmpqtvwxz]|c[bfgjmpqwxz]|d[kpqxz]|f[bdjkmnpqvwxz]|g[cjkpqvwxz]|h[cdgpvxz]|i[w]|j[bcfglmnpqrstvwxyz]|k[cdgpqvxz]|l[jqxz]|m[fghjkqtvwxz]|n[x]|o[q]|" +
+    "p[bcdfgjkmnqvwxz]|q[bcdefghijklmnoprstvxyz]|r[qxz]|s[jvz]|t[jqvx]|u[hjquw]|v[cdghjklmnpqrstvwxz]|w[cfgjkmpqtuvxyz]|x[bdfghjklmnqrsuvwz]|y[kqvxz]|z[bcdfghjkmnpqrstvw]", "i");
+  const LOOKALIKES = { "@": "a", 4: "a", 3: "e", 1: "i", "!": "i", 0: "o", $: "s", 5: "s", 7: "t" };
+
   function isWeak(password) {
-    const letters = Array.from(plainPassword(password));
+    const plain = plainPassword(password).replace(/[\u0660-\u0669\u06f0-\u06f9]/g, function (digit) { return digit.charCodeAt(0) & 15; });
     const kinds = [[/[0-9]/, 10], [/[a-z]/, 26], [/[A-Z]/, 26], [/[ -/:-@[-`{-~]/, 33], [/[^ -~]/, 30]];
-    const choices = kinds.reduce(function (sum, [kind, count]) { return sum + (letters.some(function (letter) { return kind.test(letter); }) ? count : 0); }, 0);
-    // "aaaa" and "1234" are no better than one letter.
-    const real = letters.filter(function (letter, i) { return !i || Math.abs(letter.codePointAt(0) - letters[i - 1].codePointAt(0)) > 1; });
-    return real.length * Math.log2(choices || 1) < ENOUGH;
+    const choices = kinds.reduce(function (sum, [kind, count]) { return sum + (kind.test(plain) ? count : 0); }, 0);
+    const each = Math.log2(choices || 1);
+    // "aaaa", "1234" and "qwer" are no better than one letter.
+    const count = function (text) {
+      const letters = Array.from(text);
+      return letters.filter(function (letter, i) {
+        const before = letters[i - 1];
+        return !i || Math.abs(letter.codePointAt(0) - before.codePointAt(0)) > 1 && !KEYS.includes((before + letter).toLowerCase());
+      }).length;
+    };
+
+    // "P@ssw0rd" is a word too. A capital letter starts a new one.
+    const words = plain.replace(/(\p{L})([@431!0$57])(?=\p{L})/gu, function (_, letter, sign) { return letter + LOOKALIKES[sign]; });
+    let sum = 0;
+    for (const [part] of words.matchAll(/\p{Lu}?[\p{Ll}\p{Lo}\p{M}]+|\p{Lu}+|\d+|[^\p{L}\d]/gu)) {
+      const size = Array.from(part).length, isWord = /^\p{L}{4,}$/u.test(part) && !NO_WORD.test(part), most = count(part) * each;
+      if (/^(14|19|20)\d\d$/.test(part)) sum += YEAR;
+      else if (/^\d{3,}$/.test(part)) sum += count(part) * DIGIT;
+      else sum += isWord ? Math.min(most, Math.max(WORD, size * LETTER)) : most;
+    }
+    return Math.min(sum, count(plain) * each) < ENOUGH;
   }
 
   // Makes a password such as "k7mq-2xhd-9fwt-p4ra", without letters that look like others. It's easy to read out on the phone, and there are

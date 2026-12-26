@@ -22,8 +22,9 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 - **Watermark**: write a text across the pages of a PDF, such as "DRAFT", or who a copy of your ID is for. In any language, once from corner
   to corner or repeated all over the page, in three sizes, colors and strengths, on all pages or only some. See it on a real page while you
   type. If you want, the pages become images, which makes the text harder to remove.
-- **Password**: lock a PDF, so that only people with the password can open it (AES-256 encryption). Type a password, or let the app suggest
-  one. The new PDF is checked before you get it: it must be closed without the password, and open with it. If a PDF has a password that you
+- **Password**: lock a PDF with real encryption: AES-256, the strongest that PDFs support. Without the password, it doesn't open at all. That's
+  more than the other kind of PDF password, which only asks programs not to print or copy, and which many of them ignore. Type a password, or let
+  the app suggest one. The new PDF is checked before you get it: it must be closed without the password, and open with it. If a PDF has a password that you
   know, you can also change or remove it.
 - **Compress PDF**: make a PDF smaller, for example to send it by email. Scans and photos often become 80 to 95% smaller. Choose
   from three qualities, see the real size of each, and compare a piece of a page before and after. Text stays as sharp as it is.
@@ -47,8 +48,8 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
   choose, such as your email. Nothing is sent before you do that.
 - Files are held in memory, so very large PDFs may fail, especially on phones.
 - The new PDF has no password, even if the original had one. Only Password can give it one.
-- Nobody can open a locked PDF without its password, and this app can't find a forgotten one. A short or common password can be guessed by a
-  program, though, so the app says when one is easy to guess. The name of the file can still be read. PDF programs from before about 2010 may not open
+- Nobody can open a locked PDF without its password, and this app can't find a forgotten one. A short password, or one made of a
+  name and a year, can be guessed by a program, though. The app warns about most of those, but not about all, so its own suggestions are the safest. The name of the file can still be read. PDF programs from before about 2010 may not open
   such files. The mark for archives (PDF/A) is lost, because those PDFs must not be locked.
 - Digital signatures stay visible, but are no longer valid in the new PDF.
 - Merge, Split and Pages don't keep attached files, page labels, scripts and accessibility tags. The other tools for PDFs keep them all.
