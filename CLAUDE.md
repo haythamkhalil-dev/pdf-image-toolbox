@@ -257,6 +257,8 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - The live site with Watermark (2026-12-26): its files match the repo, and all 239 tests pass there in both browsers. In Brave, the tool also works
   there without internet, and it contacts no other site.
 - **Watermark on the maintainer's Android phone** (2026-12-26), from the live site: everything works.
+- The live site with version 1.6 (2026-12-26): its files match the repo, and all 239 tests pass there in both browsers. In Brave, Watermark also
+  works there without internet, and it contacts no other site.
 - Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
