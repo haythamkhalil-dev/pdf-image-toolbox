@@ -195,6 +195,22 @@
       equal([await ends("merge"), await ends("details")], [[false, true], [true, false]]);
     } finally { closeApp(app); }
   });
+  test("the chosen tool's link comes back in sight when a font arrives late and makes it wider", async function () {
+    const app = await openApp("#details");
+    try {
+      app.frameElement.style.width = "322px";
+      await app.document.fonts.ready;
+      const tabs = app.document.querySelector(".tabs"), link = tabs.querySelector("[aria-current]");
+      const isSeen = function () { return link.getBoundingClientRect().left >= tabs.getBoundingClientRect().left && link.getBoundingClientRect().right <= tabs.getBoundingClientRect().right; };
+      app.location.hash = "merge";
+      await until("the other tool", function () { return tabs.scrollLeft === 0; });
+      const first = tabs.querySelector("a");
+      first.style.marginInlineStart = "400px"; // as if everything got wider
+      equal(first.getBoundingClientRect().right <= tabs.getBoundingClientRect().right, false);
+      app.document.fonts.dispatchEvent(new app.Event("loadingdone"));
+      equal([first.getBoundingClientRect().right <= tabs.getBoundingClientRect().right, isSeen()], [true, false]);
+    } finally { closeApp(app); }
+  });
   test("on the first screens, the button is in the drop area, and the text doesn't touch it", async function () {
     const app = await openApp("");
     const wrong = [];

@@ -11,7 +11,8 @@ the new things below need the maintainer's phone, and the new Arabic their revie
   **"Share"** button where the device can share it.
 - Fixed: the buttons of Pages worked while the PDF was saved, so a page deleted in that moment was still in the file. Two page numbers on top of
   each other when a PDF uses one page twice. "Stop" did nothing while a single page was drawn. Pulling the page down on a phone reloads
-  it, and all open files were gone: that's switched off while files are open, and the browser asks before unsaved work is lost.
+  it, and all open files were gone: that's switched off while files are open, and the browser asks before unsaved work is lost. On a slow
+  connection, the chosen link at the top could be cut off after switching to Arabic, because its font arrives later.
 - Faster: merging 300 small files took 6.7 seconds, and now 0.3. 1,500 pages as 1,500 PDFs take 2 seconds instead of 33.
 
 **2026-12-26: version 1.6** is on the live site, with a tenth tool, the last planned one: **Watermark**. It writes a text across the pages of a
@@ -269,7 +270,7 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - **Watermark on the maintainer's Android phone** (2026-12-26), from the live site: everything works.
 - The live site with version 1.6 (2026-12-26): its files match the repo, and all 239 tests pass there in both browsers. In Brave, Watermark also
   works there without internet, and it contacts no other site.
-- **After version 1.6** (2026-12-26, on the laptop): all 246 tests pass in both browsers, and Split works in both when opened from the folder. In
+- **After version 1.6** (2026-12-26, on the laptop): all 247 tests pass in both browsers, and Split works in both when opened from the folder. In
   Brave only: keyboard only, 320 to 1100 px, light and dark, both languages, and the update from version 1.6, which then works offline. The
   new tests for the mistakes fail with the code of version 1.6.
 - 159 PDFs, most of them from the test collections of pdf.js and pypdf, went through opening, splitting, merging and page numbers with the old and

@@ -882,7 +882,8 @@
       width = window.innerWidth;
       showLink();
     });
-    if (document.fonts) document.fonts.ready.then(showLink); // the links are a bit wider in their own font
+    // The links are a bit wider in their own font. The Arabic one may only load after a change of the language.
+    if (document.fonts) document.fonts.addEventListener("loadingdone", showLink);
 
     window.addEventListener("hashchange", function () {
       showTool(toolFromHash(location.hash));
