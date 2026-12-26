@@ -290,7 +290,7 @@
 
   async function openBytes(file, password) {
     try {
-      Object.assign(file, await window.PdfWork.openPdf(file.bytes, password), { state: "ready", bytes: null, password });
+      Object.assign(file, await window.PdfWork.openPdf(file.bytes, password), { state: "ready", bytes: null });
     } catch (error) {
       if (error.code === "wrongPassword") return "locked";
       if (error.code === "locked") {

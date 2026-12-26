@@ -43,6 +43,7 @@
   function loadLibrary() {
     return load("lib/pdf-lib.min.js", "PDFLib", function (Lib) {
       fixStreamEnds(Lib);
+      readOpenParts(Lib);
       saveQuickly(Lib);
     });
   }
@@ -62,6 +63,42 @@
       const lost = found ? Number(found[1]) - (end - start) : 0;
       return lost === 1 || lost === 2 ? end + lost : end;
     };
+  }
+
+  // Some streams of a locked PDF aren't encrypted, but the library decrypts all of them, and gets nonsense. One is the list of objects, which
+  // newer programs write as a stream. It also says where the title and the author are, so those got lost. The other one is the longer
+  // list of details (XMP), if the file says so. This reads them again as they are.
+  // This is internal to the library too.
+  function readOpenParts(Lib) {
+    const parser = Lib.PDFObjectParser.prototype, name = Lib.PDFName.of;
+    const parse = parser.parseDictOrStream;
+    parser.parseDictOrStream = function (ref) {
+      const start = this.bytes.offset(), lock = this.cryptoFactory;
+      const thing = parse.call(this, ref);
+      if (!lock || !ref || !(thing instanceof Lib.PDFRawStream)) return thing;
+      const type = thing.dict.get(name("Type"));
+      const isOpen = type === name("XRef") || (type === name("Metadata") && lock.algorithm >= 4 && !lock.encryptMetadata) || leavesOut(thing.dict);
+      if (!isOpen) return thing;
+      this.bytes.moveTo(start);
+      const open = parse.call(this); // without a number, nothing is decrypted
+      dropExceptions(Lib, open.dict);
+      return open;
+    };
+    // The filter "Crypt" without the name of another way to encrypt means that there is none.
+    function leavesOut(dict) {
+      const [filters, settings] = readFilters(Lib, dict), at = filters.indexOf(name("Crypt"));
+      const way = settings[at] instanceof Lib.PDFDict && settings[at].get(name("Name"));
+      return at >= 0 && (!way || way === name("Identity"));
+    }
+  }
+
+  // Such a stream isn't different from the others once it's read.
+  function dropExceptions(Lib, dict) {
+    const { PDFName, PDFNull } = Lib, [filters, settings] = readFilters(Lib, dict), exception = PDFName.of("Crypt");
+    if (!filters.includes(exception)) return;
+    const kept = filters.map(function (filter, i) { return [filter, settings[i] || PDFNull]; }).filter(function ([filter]) { return filter !== exception; });
+    dict.set(PDFName.of("Filter"), dict.context.obj(kept.map(function (pair) { return pair[0]; })));
+    dict.set(PDFName.of("DecodeParms"), dict.context.obj(kept.map(function (pair) { return pair[1]; })));
   }
 
   // When saving, the library makes a list of all objects, and looks through the whole list for each one it adds. With
@@ -90,9 +127,10 @@
   // 2. Opening
   // ---------------------------------------------------------------------------
 
-  // Gives { doc, pages, notes }: the open PDF, the size of each page as it's seen, and codes
+  // Gives { doc, pages, notes, password }: the open PDF, the size of each page as it's seen, and codes
   // for what the user should know. Otherwise fails with one of these codes:
   // "noLibrary", "notPdf", "damaged", "locked" or "wrongPassword".
+  // The password is part of the result, because it can be another one than the one that was typed.
   async function openPdf(bytes, password) {
     const Lib = await loadLibrary();
     let doc;
@@ -104,7 +142,11 @@
     } catch (error) {
       if (error instanceof Lib.MissingPDFHeaderError) throw problem("notPdf");
       if (error.message === "NEEDS PASSWORD") throw problem("locked");
-      if (error.message === "Password incorrect") throw problem(password ? "wrongPassword" : "locked");
+      if (error.message === "Password incorrect") {
+        const plain = plainPassword(password);
+        if (plain && plain !== password) return openPdf(bytes, plain);
+        throw problem(password ? "wrongPassword" : "locked");
+      }
       throw problem("damaged");
     }
 
@@ -117,7 +159,14 @@
       throw problem("damaged");
     }
     if (!pages.length) throw problem("damaged");
-    return { doc, pages, notes };
+    return { doc, pages, notes, password };
+  }
+
+  // The same password can be stored in several ways, such as "\u00e9" as one letter or as two, and copied text can have invisible marks
+  // for its direction in it. The rules for PDFs (RFC 4013) say which way counts. Not all programs follow them.
+  function plainPassword(password = "") {
+    return password.replace(/[\u00ad\u034f\u061c\u1806\u180b-\u180d\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufe00-\ufe0f\ufeff]/g, "")
+      .replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, " ").normalize("NFKC");
   }
 
   // Some programs use one page in several places, such as an empty one. A change to it would show in all of them: two page
@@ -975,8 +1024,8 @@
   }
 
   window.PdfWork = {
-    load, loadLibrary, openPdf, joinPdfs, takePages, makeZip, problem, pause,
+    load, loadLibrary, openPdf, plainPassword, joinPdfs, takePages, makeZip, problem, pause,
     // For pdf-details.js, compress-work.js and numbers-work.js. The first argument of most is the library.
-    tools: { itemsOn, readNames, isSignature, makeStamp, visitAll, removeUnused, removeProgramData, cleanPhotos, readFilters, readJpg, readSteps, joinStreams },
+    tools: { itemsOn, readNames, isSignature, makeStamp, visitAll, removeUnused, removeProgramData, cleanPhotos, readFilters, readJpg, readSteps, joinStreams, dropExceptions },
   };
 })();

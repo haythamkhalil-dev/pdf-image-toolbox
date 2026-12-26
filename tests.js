@@ -1002,6 +1002,25 @@
     equal(await codeOf(Details.changeDetails(await makePdf([[9, 9]]), "", wish, function () {})), "notClean");
   });
 
+  test("the title and other details of a locked PDF can be read, however it was locked", async function () {
+    // The list of objects in this file isn't encrypted, and neither is the longer list of details. They say so in different ways.
+    const xmp = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:CreatorTool="Word"/></rdf:RDF></x:xmpmeta>';
+    for (const [way, more] of [["whole", {}], ["stream", { Filter: ["Crypt"], DecodeParms: [{ Name: "Identity" }] }]]) {
+      const file = await makePdf([[100, 100]], function (doc, Lib) {
+        const name = Lib.PDFName.of;
+        doc.setTitle("Secret title");
+        doc.encrypt({ userPassword: "caf\u00e9" });
+        if (way === "whole") doc.context.lookup(doc.context.trailerInfo.Encrypt).set(name("EncryptMetadata"), Lib.PDFBool.False);
+        const list = doc.context.register(doc.context.stream(xmp, { Type: "Metadata", Subtype: "XML", ...more })), { getEncryptFn } = doc.context.security;
+        doc.catalog.set(name("Metadata"), list);
+        doc.context.security.getEncryptFn = function (number, second) { return number === list.objectNumber ? function (bytes) { return bytes; } : getEncryptFn.call(this, number, second); };
+      });
+      // The same password, typed in another way.
+      const { doc, password } = await Work.openPdf(file, "\u2066cafe\u0301\u2069"), { fields } = window.PdfDetails.readDetails(doc);
+      equal([way, fields.title.value, fields.creator.value, password], [way, "Secret title", "Word", "caf\u00e9"]);
+    }
+  });
+
   group("The pages to keep");
 
   const readFor24 = function (typed) { return App.shared.readPages(typed, 24); };
@@ -2177,7 +2196,8 @@
     const marked = await addWatermark(file), steps = [];
     const { pdf, lacksText } = await Water.turnIntoImages(new Blob([marked]), 3, async function (n, total) { steps.push(n + "/" + total); });
     const made = new Uint8Array(await pdf.arrayBuffer()), open = await Work.openPdf(made.slice());
-    equal([steps, lacksText, open.notes, open.doc.getTitle() || ""], [["1/3", "2/3", "3/3"], false, [], ""]);
+    // A page that takes long is told more than once.
+    equal([Array.from(new Set(steps)), lacksText, open.notes, open.doc.getTitle() || ""], [["1/3", "2/3", "3/3"], false, [], ""]);
     equal([open.pages.map(round), await textOf(marked, 1), await textOf(made, 1)], [[[400, 300], [595, 842], [500, 200]], "Secret", ""]);
     const [one, other] = [await drawAll(marked), await drawAll(made)];
     equal(one.map(function (canvas, i) { return differ(canvas, other[i], 60) < 1; }), [true, true, true]);
