@@ -94,6 +94,8 @@ body {
   overflow-x: clip;
 }
 :lang(ar) { line-height: 1.65; }
+/* While files are open, pulling the page down on a phone doesn't reload it, because they would be gone. See offline.js. */
+.in-use, .in-use body { overscroll-behavior-y: contain; }
 
 button { font: inherit; color: inherit; cursor: pointer; }
 [hidden] { display: none !important; }
@@ -317,7 +319,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
 
 /* ---- Page strip: every page of the result, as a small sheet ---- */
 
-.strip, .files, .problems, .notes { margin: 0; padding: 0; list-style: none; }
+.strip, .files, .problems ul, .notes { margin: 0; padding: 0; list-style: none; }
 
 .strip {
   --sheet: 36px; /* the long side of a page */

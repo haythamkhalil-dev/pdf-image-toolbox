@@ -110,6 +110,7 @@
 
     let pages, notes;
     try {
+      separateTwins(Lib, doc);
       pages = doc.getPages().map(pageShape);
       notes = findNotes(Lib, doc);
     } catch (error) {
@@ -117,6 +118,26 @@
     }
     if (!pages.length) throw problem("damaged");
     return { doc, pages, notes };
+  }
+
+  // Some programs use one page in several places, such as an empty one. A change to it would show in all of them: two page
+  // numbers on top of each other. So each place gets a page of its own.
+  function separateTwins(Lib, doc) {
+    const { PDFName, PDFDict, PDFArray, PDFRef, PDFPageLeaf } = Lib;
+    const seen = new Set(), branches = [doc.catalog.Pages()];
+    while (branches.length) {
+      const kids = branches.pop().lookup(PDFName.of("Kids"));
+      if (!(kids instanceof PDFArray)) continue;
+      kids.asArray().forEach(function (ref, i) {
+        const kid = doc.context.lookup(ref), isTwin = seen.has(kid);
+        seen.add(kid);
+        if (kid instanceof PDFPageLeaf) {
+          if (isTwin && ref instanceof PDFRef) kids.set(i, doc.context.register(kid.clone()));
+        } else if (kid instanceof PDFDict && !isTwin) {
+          branches.push(kid);
+        }
+      });
+    }
   }
 
   // Width and height after the page's own rotation.

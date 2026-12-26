@@ -207,6 +207,10 @@
     return wish.remove.length > 0 || fields.some(function ({ key }) { return details.fields[key].value && !wish.fields[key]; });
   }
 
+  function isChanged(wish) {
+    return ticked.size > 0 || fields.some(function ({ key }) { return wish.fields[key] !== details.fields[key].value; });
+  }
+
   function edited() {
     screen.changed();
     screen.draw();
@@ -248,8 +252,7 @@
     drawnIn = document.documentElement.lang;
 
     const wish = readWish();
-    const isChanged = ticked.size > 0 || fields.some(function ({ key }) { return wish.fields[key] !== details.fields[key].value; });
-    undoButton.hidden = !isChanged;
+    undoButton.hidden = !isChanged(wish);
     drawStrip(file, wish);
 
     // What stays is what the user wants to know, so say that, and not what changes.
@@ -258,7 +261,7 @@
       ...GROUPS.filter(function ([group]) { return has(group) && !ticked.has(group); }).map(function ([, key]) { return say(key); }),
     ];
     const list = new Intl.ListFormat(document.documentElement.lang).format(stays);
-    sum.textContent = !stays.length ? say("sumNoDetails") : isChanged ? say("sumStays", { list: list }) : say("sumUnchanged");
+    sum.textContent = !stays.length ? say("sumNoDetails") : isChanged(wish) ? say("sumStays", { list: list }) : say("sumUnchanged");
   }
 
   // All pages, with the title and author under them, as PDF programs show them.
@@ -286,6 +289,7 @@
       reset();
     },
     draw,
+    hasWork: function () { return isChanged(readWish()); },
     make: async function (file, onStep) {
       const wish = readWish();
       let bytes;

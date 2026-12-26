@@ -238,7 +238,7 @@
   // A file on a screen: { name, size, source, password, bytes, state, doc, pages, notes, wrong,
   // about }. The state is "opening", "locked" or "ready". "about" holds the elements that show the file: its name
   // and facts, the notes and, for tools that open PDFs, the password form. unlock() is called
-  // when a password is sent.
+  // when a password is sent, and gives a promise.
   function newFile(source, unlock) {
     const file = { name: source.name, size: source.size, source: source, state: "opening", pages: [], notes: [], wrong: false };
     const text = make("div", "file-text");
@@ -267,9 +267,12 @@
     wrong.id = id + "-wrong";
     wrong.setAttribute("role", "alert");
     form.append(about, label, field, make("button", "button"), wrong);
-    form.addEventListener("submit", function (event) {
+    let isTrying = false; // a second click must not open the file twice
+    form.addEventListener("submit", async function (event) {
       event.preventDefault();
-      unlock();
+      if (isTrying) return;
+      isTrying = true;
+      try { await unlock(); } finally { isTrying = false; }
     });
     return form;
   }
@@ -490,12 +493,14 @@
     el.textContent = text;
   }
 
-  // Shows errors, given as [text key, values].
-  function drawErrors(list, errors) {
+  // Shows errors, given as [text key, values], as a list in this element.
+  function drawErrors(holder, errors) {
     const messages = Array.from(new Set(errors.map(function (error) { return say(error[0], error[1]); }))); // each one once
     // Only when they changed, or screen readers would read them again after every step.
-    if (messages.join() === Array.from(list.children, function (li) { return li.textContent; }).join()) return;
-    list.replaceChildren(...messages.map(function (message) { return make("li", "", message); }));
+    if (messages.join() === Array.from(holder.querySelectorAll("li"), function (li) { return li.textContent; }).join()) return;
+    const list = make("ul");
+    list.append(...messages.map(function (message) { return make("li", "", message); }));
+    holder.replaceChildren(...messages.length ? [list] : []);
   }
 
   // A finished file, ready to download: { url, name, size }. "bytes" can also be a Blob.

@@ -20,6 +20,7 @@
   //   texts                the text keys for { choose, other, working, manyFiles }. The first two are
   //                        the button for choosing a file, before and after there is one
   //   field                the first field, for the keyboard after a password. Anything with a focus()
+  //   tools                (optional) an element with more buttons. They can't be used while the result is made
   //   typeFirst            put the cursor there after opening a file too
   //   choose(sources)      (optional) gets the chosen files first, and calls take() for those that
   //                        belong here
@@ -31,6 +32,7 @@
   //   goes(file)           (optional) gives "later" while the main button can't be used yet, and "never" when there is
   //                        nothing to save
   //   findStop(file)       (optional) shows what must be fixed first, and gives the field for it
+  //   hasWork(file)        (optional) did the user change something that isn't quickly done again?
   //   make(file, onStep)   gives { bytes, name } and what the message needs. onStep(text key, values)
   //                        shows progress
   //   canStop              (optional) the user can stop long work. onStep() then fails with "stopped". texts.stopped can
@@ -39,8 +41,8 @@
   //   failed(error)        gives the text key when it didn't work. The text can have {name}, and {page} if
   //                        the error has one
   // Gives what the tool needs to change something itself: { changed, draw, tell, saySum, isBusy, take, close,
-  // focus }. saySum() lets screen readers hear the new sum once the typing stops, not after every key. isBusy()
-  // is also true while the result shows, so that nothing talks over its message.
+  // focus, isMaking }. saySum() lets screen readers hear the new sum once the typing stops, not after every key. isBusy()
+  // is also true while the result shows, so that nothing talks over its message. isMaking() is only true before that.
   // take(sources, errors) opens the first of these files, and shows these errors.
   function startOneFile(tool, own) {
     const section = own.section || document.querySelector('[data-tool="' + tool + '"]');
@@ -48,6 +50,8 @@
     const empty = find("empty"), strip = find("strip"), sum = find("sum"), panel = find("file"), about = find("about");
     const form = find("form"), problems = find("problems"), status = find("status"), said = find("said");
     const goButton = find("go"), addButton = find("add"), input = find("input");
+
+    const parts = [panel, form, own.tools].filter(Boolean); // what can't be used while busy. The form isn't always in the panel
 
     let file = null;     // as newFile() in shared.js makes it
     let errors = [];     // [text key, values], shown until the next change
@@ -71,7 +75,7 @@
       }
       // If the new file can't be opened, the one before it stays.
       const before = file && file.state === "opening" ? file.before : file;
-      const next = newFile(chosen[0], function () { if (!busy) unlock(next); });
+      const next = newFile(chosen[0], function () { return busy ? null : unlock(next); });
       next.before = before;
       file = next;
       draw();
@@ -165,7 +169,7 @@
 
     function draw() {
       const ready = Boolean(file) && file.state === "ready";
-      App.setInUse(tool, Boolean(file));
+      App.setInUse(tool, Boolean(file), busy || ready && !result && Boolean(own.hasWork) && own.hasWork(file));
       empty.hidden = Boolean(file);
       strip.hidden = panel.hidden = !file;
       sum.hidden = form.hidden = !ready;
@@ -189,7 +193,7 @@
 
     function drawStatus() {
       const canStop = busy && Boolean(own.canStop) && progress.length > 1; // only when it takes long
-      panel.inert = form.inert = busy; // the form isn't always in the panel
+      for (const part of parts) part.inert = busy;
       addButton.disabled = busy && !canStop;
       addButton.textContent = say(canStop ? "stop" : file ? own.texts.other : own.texts.choose);
       goButton.setAttribute("aria-disabled", String(busy || goes() === "later"));
@@ -212,7 +216,7 @@
 
       changed();
       // The fields are switched off for now, and the keyboard focus would get lost with them.
-      if (panel.contains(document.activeElement)) goButton.focus();
+      if (parts.some(function (part) { return part.contains(document.activeElement); })) goButton.focus();
       busy = true;
       stopping = false;
       progress = [own.texts.working];
@@ -272,7 +276,7 @@
     draw();
     return {
       changed, draw, tell, saySum, isBusy: isTalking,
-      take: takeFile, close, focus: function () { addButton.focus(); },
+      take: takeFile, close, focus: function () { addButton.focus(); }, isMaking: function () { return busy; },
     };
   }
 

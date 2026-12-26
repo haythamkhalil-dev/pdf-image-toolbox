@@ -180,8 +180,9 @@
   const MOST_SAVING = 2;   // drawn pages that are saved at the same time. More would take too much memory on phones
 
   // Turns pages into images. "numbers" are the pages, "longest" is as in draw(), and "kind" is "JPG" or "PNG". Gives { images, lacksText }, with
-  // { blob, shape } for each page, where "shape" is the size of the page. onStep(n) is called before each. The error for a
-  // page that doesn't work has its number as "page".
+  // { blob, shape } for each page, where "shape" is the size of the page. onStep(n) is called before each, and now and then while
+  // one is drawn: a few pages take very long, and when it fails, everything stops. The error for a page that doesn't work has
+  // its number as "page".
   async function savePages(source, password, { numbers, longest, kind, quality }, onStep) {
     const nameIt = function (page) { return function (error) { throw Object.assign(problem(error.code), { page }); }; };
     const images = [], saving = []; // the oldest first
@@ -190,7 +191,8 @@
       for (const number of numbers) {
         await onStep(images.length + saving.length + 1);
         let shape;
-        const canvas = await pictures.draw(number, function (page) { shape = { width: page.width, height: page.height }; return longest(shape); }).catch(nameIt(number));
+        const drawn = pictures.draw(number, function (page) { shape = { width: page.width, height: page.height }; return longest(shape); }).catch(nameIt(number));
+        const canvas = await stepWhile(drawn, function () { return onStep(images.length + saving.length + 1); });
         // Saving takes longer than drawing, but the browser does it beside the page. So it goes on with the next one.
         const saved = window.ResizeWork.savePage(canvas, kind, quality).then(function (blob) { return { blob, shape }; }, nameIt(number));
         saved.catch(function () {}); // it's looked at below
@@ -202,6 +204,21 @@
     } finally {
       pictures.close();
     }
+  }
+
+  // Waits for some work, and calls step() now and then. Fails when one of the two does.
+  const OFTEN = 300; // milliseconds
+  async function stepWhile(work, step) {
+    let isDone = false;
+    const steps = (async function () {
+      while (!isDone) {
+        await new Promise(function (go) { setTimeout(go, OFTEN); });
+        if (!isDone) await step();
+      }
+      return work;
+    })();
+    steps.catch(function () {}); // when the work failed first
+    try { return await Promise.race([work, steps]); } finally { isDone = true; }
   }
 
   window.PdfPictures = { loadLibrary, openPictures, savePages, nextFrame };

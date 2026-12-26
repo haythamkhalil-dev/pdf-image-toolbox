@@ -553,6 +553,17 @@
     const again = await Work.openPdf(await Work.takePages(doc, [1, 2], { 2: 4 }));
     equal(again.doc.getPages().map(function (page) { return page.getRotation().angle; }), [90, 180]);
   });
+  test("a page that is used twice can be turned and numbered on its own", async function () {
+    const file = await makePdf([[101, 200], [102, 200], [103, 200]], function (doc, Lib) {
+      const kids = doc.catalog.Pages().lookup(Lib.PDFName.of("Kids"));
+      kids.push(kids.get(1)); // page 4 is page 2 once more
+      doc.catalog.Pages().set(Lib.PDFName.of("Count"), Lib.PDFNumber.of(4));
+    });
+    const { doc, pages, notes } = await Work.openPdf(file);
+    equal([pages.map(function (page) { return page.width; }), notes, new Set(doc.getPages()).size], [[101, 102, 103, 102], [], 4]);
+    const turned = await Work.openPdf(await Work.takePages(doc, [1, 2, 3, 4], { 2: 1 }));
+    equal(turned.doc.getPages().map(function (page) { return page.getRotation().angle; }), [0, 90, 0, 0]);
+  });
   test("selected pages move together, and the others keep their order", function () {
     const move = function (selected, place) { return App.movePages([1, 2, 3, 4, 5, 6], new Set(selected), place).join(""); };
     equal([move([3], 0), move([3], 3), move([5, 2], 3), move([1, 2], 99), move([6], -4), move([2, 3], 1)],
@@ -2414,6 +2425,23 @@
       equal(page.texts(".skipped"), ["+8"]);
     } finally { page.close(); }
   });
+  test("sending the password twice opens the file once", async function () {
+    const page = await openTool("split");
+    const open = page.app.PdfWork.openPdf;
+    let opened = 0;
+    try {
+      await page.add(["secret.pdf", await sample("locked.pdf")]);
+      page.app.PdfWork.openPdf = function (...values) { opened++; return open(...values); };
+      const lock = page.all(".lock")[0], send = function (password) { lock.querySelector("input").value = password; lock.requestSubmit(); };
+      send("no");
+      send("abc");
+      await until("the refusal", function () { return lock.querySelector(".wrong").textContent; });
+      send("abc");
+      send("abc");
+      await until("the file to open", function () { return lock.hidden; });
+      equal([opened, page.texts(".caption")], [2, ["pages 1\u20136"]]);
+    } finally { page.close(); }
+  });
   test("splitting gives one PDF with the pages in the typed order, and a change takes it away", async function () {
     const page = await openTool("split");
     try {
@@ -2742,6 +2770,29 @@
         [["secret.pdf"], "1 3 4 5 6", [App.TEXT.en.errorOnePdf, "photo.jpg wasn't added, because it isn't a PDF."]]);
       await page.add(["b.pdf", await makePdf(numbered(2))]);
       equal([page.texts(".file-name"), pagesOn(page), page.find("#pages-undo").disabled], [["b.pdf"], "1 2", true]);
+    } finally { page.close(); }
+  });
+  test("nothing can be changed while the PDF is saved, so the file is what the screen shows", async function () {
+    const page = await openTool("pages");
+    const take = page.app.PdfWork.takePages;
+    let goOn;
+    try {
+      await page.add(["a.pdf", await makePdf(numbered(4))]);
+      clickPages(page, [1]);
+      page.find("#pages-delete").click();
+      clickPages(page, [2]);
+      page.app.PdfWork.takePages = async function (...values) { await new Promise(function (done) { goOn = done; }); return take(...values); };
+      page.find("#pages-right").focus();
+      page.find("#pages-go").click();
+      await until("the work", function () { return goOn; });
+      equal([page.find(".tools").inert, page.find("#pages-form").inert, page.doc.activeElement.id], [true, true, "pages-go"]);
+      pressKey(page, "z", { ctrlKey: true });
+      equal(pagesOn(page), "2 3* 4");
+      goOn();
+      await until("the result", function () { return page.find("#pages-status a"); }, 10);
+      equal([page.find(".tools").inert, page.texts("#pages-status")[0].startsWith("Your PDF is ready: 3 pages, ")], [false, true]);
+      pressKey(page, "z", { ctrlKey: true });
+      equal([pagesOn(page), page.find("#pages-status a")], ["1* 2 3 4", null]);
     } finally { page.close(); }
   });
   test("the work stays when the language changes, and everything fits at 320 px", async function () {
@@ -3752,6 +3803,23 @@
       equal((await pageImages(page)).name, "a-page-3.jpg");
     } finally { page.close(); }
   });
+  test("a single page that is never finished can be stopped too", async function () {
+    const page = await openTool("export");
+    const other = page.find("#export-add"), open = page.app.PdfPictures.openPictures;
+    let closed = 0;
+    try {
+      await page.add(["a.pdf", await makePdf(numbered(1))]);
+      page.app.PdfPictures.openPictures = async function (...values) {
+        const pictures = await open(...values);
+        return { ...pictures, close: function () { closed++; pictures.close(); }, draw: function () { return new Promise(function () {}); } };
+      };
+      page.find("#export-go").click();
+      await until("the button", function () { return other.textContent === "Stop"; }, 5);
+      other.click();
+      await until("the end", function () { return other.textContent === "Choose another PDF"; }, 5);
+      equal([page.texts("#export-said"), closed, other.disabled], [["Stopped. No images were saved."], 1, false]);
+    } finally { page.close(); }
+  });
   test("a page that can't become an image is named, and text that will be missing too", async function () {
     const page = await openTool("export");
     const open = page.app.PdfPictures.openPictures;
@@ -4039,6 +4107,41 @@
     const at = function (address) { return fileFor(new URL(address, location.href).href); };
     equal(["./", "./?from=home", "index.html#split", "lib/fflate.js"].map(at), ["index.html", "index.html", "index.html", "lib/fflate.js"]);
     equal(["tests.html", "sw.js", "lib/", "nothing.js", "/elsewhere/app.js", "https://example.invalid/app.js"].map(at), Array(6).fill(null));
+  });
+  test("the browser asks before unsaved work is lost, and only then", async function () {
+    const asks = function (page) { return !page.app.dispatchEvent(new page.app.Event("beforeunload", { cancelable: true })); };
+    const pulls = function (page) { return [page.doc.documentElement, page.doc.body].map(function (el) { return page.app.getComputedStyle(el).overscrollBehaviorY; }).join(); };
+    const one = await makePdf([[100, 200], [100, 200]]);
+    const pages = await openTool("pages"), merge = await openTool("merge"), details = await openTool("details"), split = await openTool("split");
+    try {
+      equal([asks(pages), pulls(pages)], [false, "auto,auto"]);
+      await pages.add(["a.pdf", one]);
+      equal([asks(pages), pulls(pages)], [false, "contain,contain"]);
+      pages.all("#pages-grid > li")[0].click();
+      equal(asks(pages), false);
+      pages.find("#pages-delete").click();
+      equal(asks(pages), true);
+      pages.find("#pages-go").click();
+      await until("the result", function () { return pages.find("#pages-status a"); }, 10);
+      equal(asks(pages), false);
+      pages.find("#pages-undo").click(); // back to how the file is
+
+      await merge.add(["a.pdf", one]);
+      equal(asks(merge), false);
+      await merge.add(["b.pdf", one]);
+      equal(asks(merge), true);
+      merge.find("#merge-clear").click();
+      equal([asks(merge), pulls(merge)], [false, "auto,auto"]);
+
+      await details.add(["a.pdf", one]);
+      equal(asks(details), false);
+      details.find("#details-field-title").value = "New";
+      details.find("#details-field-title").dispatchEvent(new details.app.Event("input"));
+      equal(asks(details), true);
+
+      await split.add(["a.pdf", one]);
+      equal([asks(split), asks(pages)], [false, false]);
+    } finally { for (const page of [pages, merge, details, split]) page.close(); }
   });
   test("old copies are removed, and those of the other sites stay", async function () {
     const names = ["pdf-image-toolbox-old-test", "pdf-toolbox-old-test", "qr-generator-test"];

@@ -75,7 +75,7 @@
   }
 
   function undo() {
-    if (!past.length) return;
+    if (!past.length || screen.isMaking()) return;
     now = past.pop();
     screen.changed();
     screen.draw();
@@ -558,6 +558,7 @@
   const screen = App.startOneFile("pages", {
     texts: { choose: "choosePdf", other: "chooseOther", working: "savingDetails", manyFiles: "errorOnePdf" },
     field: { focus: function () { focusPage(current); } },
+    tools: bar.querySelector(".tools"),
     opened: function (file) {
       buildPages(file.pages);
       now = { order: file.pages.map(function (_, i) { return i + 1; }), turns: {}, selected: new Set() };
@@ -566,6 +567,7 @@
       openPictures(file);
     },
     draw,
+    hasWork: isChanged,
     findStop: function () {
       if (isChanged()) return null;
       screen.take([], [["errorNothing"]]);

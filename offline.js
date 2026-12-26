@@ -1,7 +1,7 @@
 // PDF & Image Toolbox: using the app without internet, and installing it. The browser's own part of this
 // is in sw.js, which keeps a copy of the app.
 //
-// 1. New version  offering it, but never while the user has files open
+// 1. New version  offering it, but never while the user has files open. The page isn't left by accident then either
 // 2. Installing   the button for it
 // 3. Start
 
@@ -21,16 +21,29 @@
   // ---------------------------------------------------------------------------
 
   let next = null;         // the service worker of a new version that is ready
-  const inUse = new Set(); // names of the tools that have files open
+  const inUse = new Set(), unsaved = new Set(); // names of the tools that have files open, and of those with unsaved work
 
   // Tools say here whether they have files open. Reloading would lose those, so the new version
-  // isn't offered then. It starts by itself once the app was closed everywhere.
-  App.setInUse = function (tool, yes) {
+  // isn't offered then. It starts by itself once the app was closed everywhere. On phones, pulling the page down reloads it
+  // too, and style.css switches that off.
+  // "hasWork" says that there is something the user would have to do again, such as pages that were moved but not saved yet.
+  App.setInUse = function (tool, yes, hasWork) {
+    mark(unsaved, tool, yes && hasWork);
+    // Only while it's needed: with it, some browsers can't keep the page for the way back.
+    if (unsaved.size) window.addEventListener("beforeunload", askFirst);
+    else window.removeEventListener("beforeunload", askFirst);
+
     if (yes === inUse.has(tool)) return;
-    if (yes) inUse.add(tool);
-    else inUse.delete(tool);
+    mark(inUse, tool, yes);
+    document.documentElement.classList.toggle("in-use", inUse.size > 0);
     drawUpdate();
   };
+  function mark(tools, tool, yes) {
+    if (yes) tools.add(tool);
+    else tools.delete(tool);
+  }
+  // The browser asks in its own words whether to leave the page.
+  function askFirst(event) { event.preventDefault(); }
 
   function drawUpdate() {
     const update = find("update");

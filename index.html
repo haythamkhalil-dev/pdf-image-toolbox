@@ -67,7 +67,7 @@
         <ul class="strip" id="merge-strip" aria-label="Pages of the merged PDF" data-i18n-label="stripLabel" hidden></ul>
       </div>
       <ol class="files" id="merge-files" aria-label="Files, in order" data-i18n-label="filesLabel" hidden></ol>
-      <ul class="problems" id="merge-problems" role="alert"></ul>
+      <div class="problems" id="merge-problems" role="alert"></div>
       <div class="actions">
         <button type="button" class="button main" id="merge-go" data-i18n="mergeGo" hidden>Merge and download</button>
         <button type="button" class="button" id="merge-add" data-i18n="addPdfs">Add PDFs</button>
@@ -106,7 +106,7 @@
           <label class="check"><input type="checkbox" id="split-separate"> <span data-i18n="splitSeparate">Make a separate PDF for each selected page range</span></label>
         </form>
       </div>
-      <ul class="problems" id="split-problems" role="alert"></ul>
+      <div class="problems" id="split-problems" role="alert"></div>
       <div class="actions">
         <button type="submit" class="button main" id="split-go" form="split-form" data-i18n="splitGo" hidden>Split and download</button>
         <button type="button" class="button" id="split-add">Choose a PDF</button>
@@ -154,7 +154,7 @@
             <button type="button" class="act" id="pages-later" aria-label="Move one place later" data-i18n-label="moveLater"></button>
           </div>
         </div>
-        <ul class="problems" id="pages-problems" role="alert"></ul>
+        <div class="problems" id="pages-problems" role="alert"></div>
         <div class="actions">
           <button type="submit" class="button main" id="pages-go" form="pages-form" data-i18n="detailsGo" hidden>Save and download</button>
           <button type="button" class="button" id="pages-add">Choose a PDF</button>
@@ -234,7 +234,7 @@
           </div>
         </form>
       </div>
-      <ul class="problems" id="numbers-problems" role="alert"></ul>
+      <div class="problems" id="numbers-problems" role="alert"></div>
       <div class="actions">
         <button type="submit" class="button main" id="numbers-go" form="numbers-form" data-i18n="numbersGo" hidden>Add numbers and download</button>
         <button type="button" class="button" id="numbers-add">Choose a PDF</button>
@@ -324,7 +324,7 @@
           </div>
         </form>
       </div>
-      <ul class="problems" id="watermark-problems" role="alert"></ul>
+      <div class="problems" id="watermark-problems" role="alert"></div>
       <div class="actions">
         <button type="submit" class="button main" id="watermark-go" form="watermark-form" data-i18n="watermarkGo" hidden>Add watermark and download</button>
         <button type="button" class="button" id="watermark-add">Choose a PDF</button>
@@ -366,7 +366,7 @@
           </fieldset>
         </form>
       </div>
-      <ul class="problems" id="compress-problems" role="alert"></ul>
+      <div class="problems" id="compress-problems" role="alert"></div>
       <div class="actions">
         <button type="submit" class="button main" id="compress-go" form="compress-form" data-i18n="compressGo" hidden>Compress and download</button>
         <button type="button" class="button" id="compress-add">Choose a PDF</button>
@@ -402,7 +402,7 @@
         <label class="check"><input type="radio" name="page-size" value="image"> <span data-i18n="sizeOfImage">Same shape as the image</span></label>
       </fieldset>
       <ol class="files" id="images-files" aria-label="Images, in order" data-i18n-label="imagesList" hidden></ol>
-      <ul class="problems" id="images-problems" role="alert"></ul>
+      <div class="problems" id="images-problems" role="alert"></div>
       <div class="actions">
         <button type="button" class="button main" id="images-go" data-i18n="imagesGo" hidden>Make PDF and download</button>
         <button type="button" class="button" id="images-add" data-i18n="addImages">Add images</button>
@@ -460,7 +460,7 @@
           </div>
         </form>
       </div>
-      <ul class="problems" id="export-problems" role="alert"></ul>
+      <div class="problems" id="export-problems" role="alert"></div>
       <div class="actions">
         <button type="submit" class="button main" id="export-go" form="export-form" data-i18n="exportGo" hidden>Make images and download</button>
         <button type="button" class="button" id="export-add">Choose a PDF</button>
@@ -534,7 +534,7 @@
       <ol class="files" id="resize-files" aria-label="Images before and after" data-i18n-label="resizeList" hidden></ol>
       <button type="button" class="link more" id="resize-more" hidden></button>
       <p class="hint limits" id="resize-limits" hidden></p>
-      <ul class="problems" id="resize-problems" role="alert"></ul>
+      <div class="problems" id="resize-problems" role="alert"></div>
       <div class="actions">
         <button type="button" class="button main" id="resize-go" data-i18n="resizeGo" hidden>Resize and download</button>
         <button type="button" class="button" id="resize-add" data-i18n="addImages">Add images</button>
@@ -583,7 +583,7 @@
             <p class="hint" data-i18n="detailsLimits">What stays as it is: names in the text of the pages, the name of the file, and its dates on your device.</p>
           </form>
         </div>
-        <ul class="problems" id="details-problems" role="alert"></ul>
+        <div class="problems" id="details-problems" role="alert"></div>
         <div class="actions">
           <button type="submit" class="button main" id="details-go" form="details-form" data-i18n="detailsGo" hidden>Save and download</button>
           <button type="button" class="button" id="details-add">Choose files</button>
@@ -611,7 +611,7 @@
         <ol class="files" id="photos-files" aria-label="Photos and their details" data-i18n-label="photosList" hidden></ol>
         <button type="button" class="link more" id="photos-more" hidden></button>
         <p class="hint limits" id="photos-limits" data-i18n="photosLimits" hidden>What stays as it is: what the picture shows, and the name of the file, which can have the date in it.</p>
-        <ul class="problems" id="photos-problems" role="alert"></ul>
+        <div class="problems" id="photos-problems" role="alert"></div>
         <div class="actions">
           <button type="button" class="button main" id="photos-go" data-i18n="photosGo" hidden>Remove details and download</button>
           <button type="button" class="button" id="photos-add">Choose files</button>

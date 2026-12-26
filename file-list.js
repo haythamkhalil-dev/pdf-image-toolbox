@@ -13,7 +13,7 @@
 
   const App = window.Toolbox;
   const say = App.say;
-  const { make, makeIcon, sizeText, drawFile, drawErrors, makeResult, drawResult, takeDrops } = App.shared;
+  const { make, makeIcon, sizeText, drawFile, drawErrors, makeResult, drawResult, takeDrops, pause } = App.shared;
 
   // Starts the screen of the tool with this name. "own" is what this tool does its own way:
   //   section               (optional) the element that has all of it, if that isn't the whole tool
@@ -229,7 +229,8 @@
     // moment, because it has the focus or is being dragged: the other rows move around it.
     function draw(still) {
       const some = files.length > 0;
-      App.setInUse(tool, some);
+      // An order takes time to make. Files where it doesn't matter are quickly chosen again.
+      App.setInUse(tool, some, busy || files.length > 1 && !own.unordered && !result);
       empty.hidden = some;
       strip.hidden = list.hidden = !some;
       if (options) options.hidden = !some;
@@ -331,14 +332,16 @@
       progress = [own.texts.working];
       draw();
       const started = Date.now();
+      let paused = 0;
       const onStep = async function (key, values) {
-        // Only long work needs to count.
+        // Let the browser show how far it is, but not for each of many small files. Only long work needs to count.
+        if (Date.now() - paused <= 100) return;
         if (Date.now() - started > 1000) {
           progress = [key, values];
           drawStatus();
         }
-        // Let the browser show it.
-        await new Promise(function (done) { setTimeout(done, 20); });
+        await pause();
+        paused = Date.now();
       };
       await queue; // files that are still being opened
       if (own.settle) await own.settle(onStep);

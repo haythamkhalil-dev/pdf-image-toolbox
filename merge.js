@@ -68,7 +68,7 @@
     least: 2,
     texts: { few: "needMore", working: "merging", failed: "errorMerge" },
     newFile: function (source) {
-      const file = newFile(source, function () { unlock(file); });
+      const file = newFile(source, function () { return unlock(file); });
       return file;
     },
     // The library can load while the user is choosing. If it fails, openFile() reports it.
