@@ -4,6 +4,10 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
+**2026-12-26, late night: Password**, an eleventh tool, is on the live site. It puts a password on a PDF, and changes or removes one that the user
+knows. The maintainer hasn't tested it on the phone yet, and its Arabic isn't reviewed. After that comes version 1.8. Also fixed, in all PDF
+tools: locked PDFs from newer programs lost their title and author, and File details didn't show them.
+
 **2026-12-26, night: version 1.7** is on the live site. There is no new tool in it: the whole project was gone through and tested again, which gave some
 fixes and two additions. The maintainer tested it on the phone and reviewed the six new Arabic texts: all fine, none changed. The tag is
 `v1.7.0`, on the commit "docs: version 1.7".
@@ -285,11 +289,25 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   without internet, and it contacts no other site.
 - **Version 1.7 on the maintainer's Android phone** (2026-12-26), from the live site: sharing a finished PDF, a PDF of every page in Split, and pulling the
   page down while a file is open. All works.
-- Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
+- **Password** (2026-12-26, on the laptop): all 265 tests pass in both browsers, and it works in both when opened from the folder. In Brave only:
+  keyboard only, dropping a file, another file during the work, widths from 320 to 1100 px and 200% zoom, light and dark, both languages, and the
+  update from version 1.7, which then works offline. 50 mistakes were put into the code on purpose, and the tests noticed all of them, after
+  5 more checks.
+- 174 PDFs were locked with six different passwords, also in Arabic, and unlocked again, in both browsers. About 150 are from the test collections
+  of pdf.js and pypdf, the others were locked in other ways, signed, with attached files, or made for this. qpdf, Poppler, Ghostscript and pikepdf
+  open them with the password only, and find the same contents. Up to three pages of each look exactly as before. Nothing in the files
+  can be read without the password. qpdf can't open two of them, and it can't open the originals either.
+- Password and size: 15,000 pages took 2.4 seconds, and 163 MB of photos 2.6, with the page frozen for up to 0.9 and about 860 MB of memory more.
+- Not tested: the new PDFs in Adobe Reader, on iPhone and in the viewers of phones.
+- **Locked files are read right** (2026-12-26): files that qpdf locked in seven ways keep their title and author now, and four of them didn't before.
+  Opening, splitting, merging and page numbers give the same bytes as version 1.7 for 158 of 159 PDFs. The other one is locked, and keeps its title now.
+- The shared code changed: screenshots of all other tools are identical, except for the links at the top. axe found no mistakes in the eleven tools,
+  only false alarms about links that are scrolled out of sight.
+- Not tested: Password on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** nothing is open. Ideas for the maintainer to choose from: a tool that puts a password on a PDF (recommended first), opening files from
-other apps ("Open with"), WebP images directly in Images to PDF, and testing with a screen reader.
+**Next step:** the phone test and the Arabic review of Password, then **version 1.8**. After that, **WebP images directly in Images to PDF**, which
+the maintainer also wants: see the technical notes. More ideas: opening files from other apps ("Open with"), and testing with a screen reader.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -332,13 +350,18 @@ saves the upload, which matters on a slow connection.
 - **Watermark**: write a text across all pages of a PDF or only some, once from corner to corner or repeated, in three sizes, colors and
   strengths, in any language. A real page shows it while typing. If wanted, the pages become images, so that it's harder to remove.
 
+- **Password**: lock a PDF with a password, typed twice, shown or suggested by the app. A PDF that has one can also lose it or get another one.
+
 **Not for now:** PDF to Word.
 
 **Limits to expect** (check each one while building, and tell the user in plain words):
 
 - Files are held in memory, about three times their size (four in File details, less than twice for images), so very
   large PDFs may fail, especially on phones.
-- Password-protected PDFs need the password. All PDF tools ask for it, and the result has no password.
+- Password-protected PDFs need the password. All PDF tools ask for it, and the result has no password, unless Password gives it a new one.
+- Password uses AES-256, which programs know since about 2010. A weak password can be guessed, so it says so, but never says that one is
+  safe. It keeps and drops the same as Page numbers. A PDF can also ask not to be printed or copied, but many programs ignore
+  that, so it isn't offered.
 - Changing a signed PDF breaks its digital signature. All PDF tools say so, and keep only the signature's look.
 - Merge, Split and Pages keep bookmarks, links between pages, form fields and layers. They drop attached files (and
   say so), and also page labels, scripts and accessibility tags (they don't say so). A paper clip on a page stays, with its file.
@@ -393,6 +416,8 @@ saves the upload, which matters on a slow connection.
 17. **Page numbers** and **release 1.5**: done.
 18. **Watermark** and **release 1.6**: done.
 19. **A check of the whole project** and **release 1.7**: done.
+20. **Password**: built, and waiting for the phone test and the Arabic review. Then **release 1.8**.
+21. **WebP images in Images to PDF**: next.
 
 Each finished tool is a release (1.8 and so on), once the maintainer tested it on the phone and reviewed its Arabic. A small one such as
 1.2.1 is only for a fix that people need right away. For a release: update the README and the Status section, commit "docs: version 1.8",
@@ -494,6 +519,20 @@ push, and put the tag `v1.8.0` on that commit.
 - **ZIP library:** `fflate` 0.8.4, loaded only when Split or File details gives several files.
 - When saving, pass `updateFieldAppearances: false`, or the library redraws form fields in a font
   without Arabic.
+- **It also decrypts what isn't encrypted** in a locked file: the list of objects, and XMP when the file says so. The list says where the title and author
+  are, so they were lost up to version 1.7. `readOpenParts()` in `pdf-work.js` corrects that from outside, using internal parts
+  (`parseDictOrStream`, `cryptoFactory`). Check it when updating the library.
+- **Password** is in `password-work.js`. It opens the whole document, like Page numbers, and writes the locked file itself.
+  - **Don't use the library's own way to save a locked PDF** (`encrypt()` and then `save()`): it doesn't encrypt the texts in the description of a stream. An
+    image with a small list of colors then disappears, because programs try to decrypt that list. It also takes 1.6 seconds and 500 MB of memory for a
+    file of 20 MB. The browser's own encryption (`crypto.subtle`) takes 0.05 seconds. So the library only makes the keys (`doc.context.security`).
+  - The password is also the owner's password, so whoever knows it may do everything.
+  - `plainPassword()` brings a password into the form that the PDF rules ask for, so that a letter with an accent is the same however it's
+    typed, and invisible marks from copied text don't count. Opening a file tries the password as it was typed first, because not all programs do this.
+  - The result is opened twice by pdf.js before it's given out, without the password and with it (`checkLock()`). A mistake there would lock everybody out.
+  - Without `crypto.subtle`, such as on a phone that opens a laptop's `http://` address, the library encrypts, slowly.
+- **WebP in Images to PDF** is possible. A PDF can't hold WebP data, so it has to become something else: a JPG with high quality, made and checked as in Resize
+  images, or PNG data when nothing may be lost or something is see-through. `ImageDecoder` gives the pixels without the noise of a canvas, where the browser has it.
 - **Showing pages** is in `pdf-pictures.js`, with Mozilla's `pdfjs-dist` (6.5.438, Apache-2.0). `lib/pdfjs.js` has six of its files as
   texts (2.4 MB, 0.8 MB to download). It loads when a PDF is opened in Pages or PDF to images.
   - Its worker is a module, which Chromium blocks from disk. The file needs only two small changes to run as a plain script, and
@@ -520,14 +559,14 @@ push, and put the tag `v1.8.0` on that commit.
   its description.
 - **Structure:** one page, with a link per tool such as `#merge`. The PDF library loads when a tool first needs it, so the
   first screen stays fast. Beside the files all family projects have:
-  - The work, without interface code: `numbers-work.js` writes page numbers, `watermark-work.js` a text across the pages, `pdf-work.js` opens, joins and splits PDFs, `pdf-details.js` reads and changes what
+  - The work, without interface code: `numbers-work.js` writes page numbers, `watermark-work.js` a text across the pages, `password-work.js` locks PDFs, `pdf-work.js` opens, joins and splits PDFs, `pdf-details.js` reads and changes what
     a PDF says about itself, `pdf-pictures.js` draws pages, `image-work.js` reads images and makes a PDF of them, `photo-details.js` reads and removes
     what a photo says about itself, `resize-work.js` makes images smaller, `compress-work.js` makes PDFs smaller, and
     `shrink-work.js` makes the images in them smaller.
-  - The screens: each tool has its own file (`merge.js`, `split.js`, `pages.js`, `numbers.js`, `watermark.js`, `compress.js`, `images.js`, `export.js`, `resize.js`, `details.js`).
+  - The screens: each tool has its own file (`merge.js`, `split.js`, `pages.js`, `numbers.js`, `watermark.js`, `password.js`, `compress.js`, `images.js`, `export.js`, `resize.js`, `details.js`).
     `shared.js` has what they have in common (sheets, pictures, file, password, the field for pages, messages). `file-list.js` is the list of files that Merge, Images
     to PDF, Resize images and photos in File details share, and `one-file.js` the screen for one file that Split, Pages, Page numbers,
-    Watermark, Compress PDF, PDF to images and PDFs in File details share.
+    Watermark, Password, Compress PDF, PDF to images and PDFs in File details share.
   - File details has two screens in one place, one for a PDF (`details.js`) and one for photos (`photos.js`). `photos.js` looks
     inside the chosen files and shows the right one (`sortDetails()`).
   - `offline.js` is the page's side of `sw.js`: the new version message and the install button. `test-files/` holds small
@@ -586,6 +625,13 @@ push, and put the tag `v1.8.0` on that commit.
 
 **Decided:**
 
+- Password (2026-12-26): it's typed twice, because nobody could open the file after a typing mistake. When it's shown, once is enough.
+  It's hidden at first, so that nobody beside the user sees it and phone keyboards don't learn it. "Suggest a password" shows it right away.
+- A PDF that has a password can also lose it here. People look for that in the same place, and it's the first choice then, because it's the most
+  common wish. The other tools remove it too, but nobody would guess that.
+- The typed password stays for the next file, because people often send several files to the same person. It's gone when the page is closed.
+- There is no choice of encryption, and no "don't print" or "don't copy": see the limits.
+- The tool links are a bit closer together on laptops (9 px instead of 12), so that all eleven fit.
 - Split (2026-12-26) has three choices for the result, as one row of buttons, instead of a checkbox for ranges. Before, somebody who wanted every page
   as a PDF had to type 1, 2, 3 and so on. For that choice, an empty field means all pages, as in PDF to images.
 - Watermark (2026-12-26): only text, no logos. The first text is "COPY", so that people see a result right away, and three common words are
@@ -721,6 +767,8 @@ project so far: the other tools of the family need it too (colors, colored area,
   page. Then come the pages as small pictures, with a purple mark where the number goes, and the number itself as the caption.
 - **In Watermark** the strip starts with a large page, the first one that gets the text, and it follows the typing. On phones, the other pages are in one
   line beside it, so that the page and the field for the text fit on the screen together.
+- **In Password** the strip shows what people see: all pages with the password, and one dashed sheet with a lock without it. Before there is a password, the
+  pages are only outlines, as in Split.
 - **In Resize images** the strip shows the new images. The line above each number stands for the old file, and its thick part
   for the new one, with the new size beside the number. The sentence below says how much smaller all are together. Then come the
   choices, and the list with "Before" and "After".
