@@ -4,6 +4,10 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
+**2026-12-26: Watermark**, the tenth tool and the last planned one, is on the live site. It writes a text across the pages of a PDF, once or
+repeated, in any language, and can turn the pages into images, so that it's harder to remove. The maintainer hasn't tested it on the phone
+yet, and its Arabic isn't reviewed. After that comes version 1.6. The checkbox of Page numbers works on the phone, and its Arabic is fine.
+
 **2026-12-25, night: version 1.5** is on the live site, with a ninth tool: **Page numbers**. It puts numbers on the pages of a PDF, in six
 styles, in English and Arabic. The maintainer tested it on the phone and reviewed its Arabic (two texts changed): all fine. After that, a
 checkbox for the first page came in, as they asked, with two short new texts. The tag is `v1.5.0`, on the commit "docs: version 1.5".
@@ -236,10 +240,23 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   the folder. In Brave only: keyboard only, 320 px and 200% zoom, light and dark, both languages, and the update from the version before.
 - The live site with version 1.5 (2026-12-25): its files match the repo, and all 222 tests pass there in both browsers. In Brave, Page numbers
   also works there without internet, and it contacts no other site.
-- Not tested: the checkbox for the first page on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
+- **The checkbox for the first page on the maintainer's Android phone** (2026-12-26), from the live site: works.
+- **Watermark** (2026-12-26, on the laptop): all 239 tests pass in both browsers, and it works in both when opened from the folder. In Brave
+  only: keyboard only, dropping a file, another file during the work, stopping, widths from 320 to 800 px and 200% zoom, light and dark, both
+  languages, and the update from version 1.5, which then works offline. 36 mistakes were put into the code on purpose, and the tests
+  noticed all of them, after 5 more checks.
+- 222 PDFs went through it in both browsers, with choices made at random: about 150 from the test collections of pdf.js and pypdf, locked,
+  signed, with layers, forms and tags, and files made for this. 306 of their pages were compared with Poppler: each looks as before, with the text
+  where the app shows it, in the right color and strength. qpdf finds no mistakes in the new ones that weren't in the old ones.
+- About 105 PDFs were also turned into images. The images look like the pages, except where pdf.js and Poppler draw a page differently
+  anyway. In one PDF, made to do that (`issue22630` of pdf.js), the library that draws pages never ends, also in PDF to images.
+- Watermark and size: 1,252 pages took 1.5 seconds, 15,000 pages 12, with the page frozen for up to 0.4. 40 scans (117 MB) took 2 seconds, with
+  the page frozen for up to 0.8 seconds and about 690 MB of memory more. A page as an image has 300 to 600 KB.
+- The shared code changed: screenshots of all other tools are identical, except for the links at the top and Brave's noise in new images.
+- Not tested: Watermark on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** the **watermark** (step 18), the last planned tool. It can use much of Page numbers: see the technical notes.
+**Next step:** the phone test and the Arabic review of Watermark, then **version 1.6** (step 18). After that, all planned tools are done.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -279,7 +296,8 @@ saves the upload, which matters on a slow connection.
 - **Page numbers**: put a number on every page of a PDF or only on some, in one of six places, three sizes and six styles, in English and
   Arabic, starting with any number. It warns when something is in that place already.
 
-**Later:** watermark.
+- **Watermark**: write a text across all pages of a PDF or only some, once from corner to corner or repeated, in three sizes, colors and
+  strengths, in any language. A real page shows it while typing. If wanted, the pages become images, so that it's harder to remove.
 
 **Not for now:** PDF to Word.
 
@@ -306,6 +324,9 @@ saves the upload, which matters on a slow connection.
   doesn't say so.
 - Page numbers looks for something in the same place only on the pages that the strip shows. It can't remove numbers that are there already.
   Like Compress PDF, it keeps the title, author, attached files and tags, and drops XMP with the marks for archives.
+- A PDF program can take a watermark off again. Turning the pages into images makes that hard, not impossible, so never promise more. Such a PDF
+  has no text to select, no links, bookmarks, fields or attached files, and it says so. Otherwise, Watermark keeps and drops the same as Page numbers.
+- In a watermark, colored emoji become plain shapes, which the preview shows. A gray one is hard to see on gray photos.
 - PDF to images gives at most 16 million pixels for a page, because some phones can't draw more. That only matters for very long pages.
 - In one PDF, Split has each page once, even if it was typed twice (and says so).
 - Images to PDF keeps the images as they are, so the PDF is about as large as they are together.
@@ -337,7 +358,7 @@ saves the upload, which matters on a slow connection.
 15. **PDF to images** and **release 1.3**: done.
 16. **Compress PDF** and **release 1.4**: done.
 17. **Page numbers** and **release 1.5**: done.
-18. **Watermark**. Each finished tool is a release (1.6 and so on), once the maintainer tested it on the phone and reviewed its
+18. **Watermark**: built, and waiting for the phone test and the Arabic review. Each finished tool is a release (1.6 and so on), once the maintainer tested it on the phone and reviewed its
     Arabic. A small one such as 1.2.1 is only for a fix that people need right away. For a release: update the README and the Status section, commit "docs: version 1.6", push, and put the tag
     `v1.6.0` on that commit.
 
@@ -453,14 +474,14 @@ saves the upload, which matters on a slow connection.
   its description.
 - **Structure:** one page, with a link per tool such as `#merge`. The PDF library loads when a tool first needs it, so the
   first screen stays fast. Beside the files all family projects have:
-  - The work, without interface code: `numbers-work.js` writes page numbers, `pdf-work.js` opens, joins and splits PDFs, `pdf-details.js` reads and changes what
+  - The work, without interface code: `numbers-work.js` writes page numbers, `watermark-work.js` a text across the pages, `pdf-work.js` opens, joins and splits PDFs, `pdf-details.js` reads and changes what
     a PDF says about itself, `pdf-pictures.js` draws pages, `image-work.js` reads images and makes a PDF of them, `photo-details.js` reads and removes
     what a photo says about itself, `resize-work.js` makes images smaller, `compress-work.js` makes PDFs smaller, and
     `shrink-work.js` makes the images in them smaller.
-  - The screens: each tool has its own file (`merge.js`, `split.js`, `pages.js`, `numbers.js`, `compress.js`, `images.js`, `export.js`, `resize.js`, `details.js`).
+  - The screens: each tool has its own file (`merge.js`, `split.js`, `pages.js`, `numbers.js`, `watermark.js`, `compress.js`, `images.js`, `export.js`, `resize.js`, `details.js`).
     `shared.js` has what they have in common (sheets, pictures, file, password, the field for pages, messages). `file-list.js` is the list of files that Merge, Images
     to PDF, Resize images and photos in File details share, and `one-file.js` the screen for one file that Split, Pages, Page numbers,
-    Compress PDF, PDF to images and PDFs in File details share.
+    Watermark, Compress PDF, PDF to images and PDFs in File details share.
   - File details has two screens in one place, one for a PDF (`details.js`) and one for photos (`photos.js`). `photos.js` looks
     inside the chosen files and shows the right one (`sortDetails()`).
   - `offline.js` is the page's side of `sw.js`: the new version message and the install button. `test-files/` holds small
@@ -500,8 +521,18 @@ saves the upload, which matters on a slow connection.
   - The strip draws the number with the same font in the browser. `isTaken()` looks at the picture of the page, to see if the place is free.
 - **Reading drawing instructions:** use `readSteps()` in `pdf-work.js`, not the library's `parseContentStream()`. That one never ends when a
   page has a bracket that nothing belongs to, which froze Compress PDF up to version 1.4.
-- **The watermark** can be written like the page numbers. But its text is free, so the tiny font isn't enough. Either draw the text as an
-  image, which the browser does well in every language, or read the shapes from a full font.
+- **Watermark** opens and saves the whole document, like Page numbers, and closes what a page leaves open in the same way.
+  - **The text is an outline**, not a font and not an image. The browser draws it once on a canvas, and `followEdges()` finds the line between ink
+    and paper, more exact than a pixel. So every language works, Arabic letters are joined, and it's sharp in print. Canvas noise from
+    Brave can't be seen in it. With `privacy.resistFingerprinting` it would be nonsense, so the tool says "errorBlocked" then.
+  - The screen draws the same outline as the PDF (`paintText()`), so both always look the same.
+  - **Firefox gives a wrong `actualBoundingBoxRight`** for a text with Arabic and English in one line. `trace()` uses the width of the line too.
+  - The outline is in the PDF once, and pages of the same size share the steps that draw it. So a PDF only grows by 2 to 20 KB.
+  - It lies on top of the page, because a scan would cover it otherwise. **Stamps and pictures that someone put on a page later** ("annotations")
+    lie on top of that again. On such pages (`isCovered()`), the text is an annotation too, the last one.
+  - A page with something see-through gets a `Group` with `DeviceRGB`, or Acrobat may show its photos paler. Other PDF tools do the same for
+    that reason. It wasn't tested in Acrobat.
+  - The images are JPGs with 200 pixels for an inch, made by `savePages()` in `pdf-pictures.js`, which PDF to images uses too.
 
 ## Open questions
 
@@ -509,6 +540,12 @@ saves the upload, which matters on a slow connection.
 
 **Decided:**
 
+- Watermark (2026-12-26): only text, no logos. The first text is "COPY", so that people see a result right away, and three common words are
+  buttons. The hint is about copies of an ID, because that's what this app is for: the text can say who the copy is for.
+- It's repeated or once, with two small sheets to choose from. There is no free angle or place: once goes from corner to corner, and
+  repeated is over everything, so that nobody can cut it off.
+- "Make the watermark harder to remove" is a checkbox, and off at first, because the pages lose their text. Without it, people would need
+  three steps with two other tools.
 - Page numbers (2026-12-25): the place is chosen on a small sheet with six spots, because that needs no words, and left is left in both
   languages. The styles are shown as they will look, also in the list, and all six are there in both languages, because an Arabic document
   can be numbered in the English interface.
@@ -634,6 +671,8 @@ project so far: the other tools of the family need it too (colors, colored area,
   The thick line under each is the size of the file. A PDF without photos or scans shows its pages as sheets, as in Split.
 - **In Page numbers** the strip starts with a real piece of a page, enlarged, with its number. If something is in that place already, it's that
   page. Then come the pages as small pictures, with a purple mark where the number goes, and the number itself as the caption.
+- **In Watermark** the strip starts with a large page, the first one that gets the text, and it follows the typing. On phones, the other pages are in one
+  line beside it, so that the page and the field for the text fit on the screen together.
 - **In Resize images** the strip shows the new images. The line above each number stands for the old file, and its thick part
   for the new one, with the new size beside the number. The sentence below says how much smaller all are together. Then come the
   choices, and the list with "Before" and "After".
