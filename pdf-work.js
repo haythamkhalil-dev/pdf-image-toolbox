@@ -214,7 +214,14 @@
     const bookmarks = [];
     const forms = [];
     const layers = [];
+    // In long PDFs, let the browser react now and then, so the page doesn't seem stuck. Not more often than needed: Split can
+    // make hundreds of small PDFs.
     let paused = Date.now();
+    const rest = async function () {
+      if (Date.now() - paused <= 100) return;
+      await pause();
+      paused = Date.now();
+    };
 
     for (let i = 0; i < parts.length; i++) {
       await onStep(i);
@@ -239,11 +246,7 @@
         out.addPage(added);
         if (numbers && turns[numbers[at]]) turnPage(Lib, added, turns[numbers[at]]);
         fixAnnotations(Lib, node, source);
-        // In long PDFs, let the browser react now and then, so the page doesn't seem stuck.
-        if (Date.now() - paused > 100) {
-          await pause();
-          paused = Date.now();
-        }
+        await rest();
       }
 
       bookmarks.push(...copyBookmarks(Lib, source, Boolean(numbers)));
@@ -258,7 +261,7 @@
     await onStep(parts.length);
     for (const clean of [removeProgramData, removePageFiles, cleanPhotos, removeUnused]) {
       clean(Lib, out);
-      await pause();
+      await rest();
     }
     return out.save({ useObjectStreams: true, updateFieldAppearances: false, objectsPerTick: 1500 });
   }

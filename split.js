@@ -30,6 +30,10 @@
     return String(i + 1).padStart(String(total).length, "0") + "-" + nameForPages(base, ranges);
   }
 
+  // When every page becomes a PDF, the page is enough: "contract-page-05.pdf". The same number of digits for all, or a ZIP would
+  // show page 10 before page 2.
+  function nameForPage(base, page, last) { return base + "-page-" + String(page).padStart(String(last).length, "0") + ".pdf"; }
+
   // For tests.js. tests.html has no Split screen, so nothing starts there.
   Object.assign(App, { nameForPages, nameInZip });
   if (!document.getElementById("split-form")) return;
@@ -38,18 +42,23 @@
   // 2. Drawing
   // ---------------------------------------------------------------------------
 
-  const { planStrip, makeSheets, makeSheetRow, makeSkipped, makeGroup, sizeText, baseName, startPageField } = App.shared;
+  const { planStrip, makeSheets, makeSheetRow, makeSkipped, makeGroup, sizeText, baseName, tellPages, startPageField } = App.shared;
 
   const find = function (name) { return document.getElementById("split-" + name); };
-  const strip = find("strip"), sum = find("sum"), field = find("pages"), separate = find("separate");
+  const strip = find("strip"), sum = find("sum"), field = find("pages"), hint = find("hint"), into = find("into");
 
-  // What the user asked for: { ranges, pdfs }, where each PDF is a list of ranges.
-  function readWish() {
-    const { ranges } = pages.read();
-    const pdfs = separate.checked
-      ? ranges.map(function (range) { return [range]; })
-      : ranges.length ? [withoutRepeats(ranges)] : [];
-    return { ranges, pdfs };
+  // "one" PDF, or one for each of the "ranges" or "pages".
+  function readInto() { return into.querySelector("input:checked").value; }
+
+  // What the user asked for: { ranges, pdfs }, where each PDF is a list of ranges. For a PDF of every page, nothing typed means all
+  // pages.
+  function readWish(file) {
+    const { ranges: typed, wrong } = pages.read(), kind = readInto();
+    const ranges = kind === "pages" && !typed.length && !wrong ? [{ from: 1, to: file.pages.length }] : typed;
+    if (kind === "ranges") return { ranges, pdfs: ranges.map(function (range) { return [range]; }) };
+    const once = withoutRepeats(ranges);
+    if (kind === "pages") return { ranges, pdfs: listPages(once).map(function (page) { return [{ from: page, to: page }]; }) };
+    return { ranges, pdfs: ranges.length ? [once] : [] };
   }
 
   // Groups in the strip: the first ones, a count, and the last one. More would push the field
@@ -58,21 +67,22 @@
 
   // Draws what follows from the typed pages: the strip, the sentence under it, and what's wrong.
   function drawWish(file) {
-    const { ranges, pdfs } = readWish();
+    const { ranges, pdfs } = readWish(file), kind = readInto();
     const several = pdfs.length > 1;
     if (ranges.length) {
       drawStrip(file, pdfs.flatMap(function (pdf, i) {
         // PDFs have a number and take turns in color, like the files in Merge.
-        return pdf.map(function (range) { return { range, number: several && i + 1, soft: several && i % 2 }; });
+        return pdf.map(function (range) { return { range, number: several && kind === "ranges" && i + 1, soft: several && i % 2 }; });
       }));
       sum.textContent = several ? say("sumZip", { n: pdfs.length }) : say("sumPdf", { n: countPages(pdfs[0]) });
-      const repeated = !separate.checked && countPages(pdfs[0]) < countPages(ranges);
+      const repeated = kind !== "ranges" && countPages(pdfs.flat()) < countPages(ranges);
       if (repeated) sum.append(" " + say("noteRepeated"));
     } else {
       drawStrip(file, [{ range: { from: 1, to: file.pages.length }, plain: true }]);
       sum.textContent = say("sumNothing");
     }
     strip.setAttribute("aria-label", say(ranges.length ? "splitStrip" : "splitStripAll"));
+    hint.textContent = say(kind === "pages" ? "splitHintAll" : "splitHint");
     pages.draw();
   }
 
@@ -87,7 +97,7 @@
         const skipped = groups.slice(MOST_GROUPS - 2, -1).map(function (other) { return other.range; });
         const sheets = makeSheetRow();
         sheets.append(makeSkipped(countPages(skipped)));
-        return makeGroup(sheets, "", say("moreRanges", { n: skipped.length }));
+        return makeGroup(sheets, "", readInto() === "pages" ? tellPages(listPages(skipped)) : say("moreRanges", { n: skipped.length }));
       }
       const { range, number, soft, plain } = group;
       const sheets = makeSheets(file.pages.slice(range.from - 1, range.to), plans[i]);
@@ -101,17 +111,17 @@
   // ---------------------------------------------------------------------------
 
   async function split(file, onStep) {
-    const { pdfs } = readWish();
+    const { pdfs } = readWish(file), kind = readInto();
     const base = baseName(file.name, "split");
     const made = [];
     for (let i = 0; i < pdfs.length; i++) {
       await onStep("splittingPdf", { n: i + 1, total: pdfs.length });
-      made.push(await window.PdfWork.takePages(file.doc, listPages(pdfs[i])));
+      made.push(new Blob([await window.PdfWork.takePages(file.doc, listPages(pdfs[i]))])); // the browser can move this out of memory
     }
     const facts = { pdfs: made.length, pages: countPages(pdfs.flat()) };
     if (made.length === 1) return { bytes: made[0], name: nameForPages(base, pdfs[0]), ...facts };
     const zip = await window.PdfWork.makeZip(made.map(function (bytes, i) {
-      return [nameInZip(base, pdfs[i], i, made.length), bytes];
+      return [kind === "pages" ? nameForPage(base, pdfs[i][0].from, file.pages.length) : nameInZip(base, pdfs[i], i, made.length), bytes];
     }));
     return { bytes: zip, name: base + "-split.zip", ...facts };
   }
@@ -121,13 +131,14 @@
   // ---------------------------------------------------------------------------
 
   const pages = startPageField({
-    field, wrong: find("wrong"), mustType: true, typed: change, left: function () { screen.draw(); },
+    field, wrong: find("wrong"), mustType: function () { return readInto() !== "pages"; }, typed: change, left: function () { screen.draw(); },
   });
 
   const screen = App.startOneFile("split", {
-    texts: { choose: "choosePdf", other: "chooseOther", working: "splitting", manyFiles: "errorOneFile" },
+    texts: { choose: "choosePdf", other: "chooseOther", working: "splitting", manyFiles: "errorOneFile", stopped: "stoppedPdf" },
     field,
     typeFirst: true,
+    canStop: true,
     opened: function (file) { pages.open(file.pages.length); },
     draw: drawWish,
     findStop: function () { return pages.findStop(); },
@@ -146,5 +157,5 @@
     screen.draw();
     screen.saySum();
   }
-  separate.addEventListener("change", change);
+  into.addEventListener("change", change);
 })();

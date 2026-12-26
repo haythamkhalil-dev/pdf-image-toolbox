@@ -35,7 +35,7 @@
 
   const say = App.say;
   const {
-    makeSheetRow, makeSkipped, makeGroup, makePictureSheet, drawFile, sizeText, baseName, withoutRepeats, listPages, startPageField,
+    makeSheetRow, makeSkipped, makeGroup, makePictureSheet, drawFile, sizeText, baseName, withoutRepeats, listPages, tellPages, startPageField,
   } = App.shared;
 
   const find = function (name) { return document.getElementById("export-" + name); };
@@ -94,13 +94,6 @@
     const sheets = makePictureSheet(file.pages[number - 1], file.small.get(number));
     shown.set(number, sheets.firstChild);
     return makeGroup(sheets, "", "", number);
-  }
-
-  // "pages 11-23", or only how many when some between them are missing.
-  function tellPages(numbers) {
-    const n = numbers.length, from = numbers[0], to = numbers[n - 1];
-    const isRange = numbers.every(function (number, i) { return number === from + i; });
-    return isRange ? say("pageRange", { n, from, to }) : say("pages", { n });
   }
 
   // Draws the small pictures that are missing, one after the other.

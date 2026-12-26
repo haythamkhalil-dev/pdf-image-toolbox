@@ -434,10 +434,17 @@
     });
   }
 
+  // "pages 11-23", or only how many when some between them are missing.
+  function tellPages(numbers) {
+    const n = numbers.length, from = numbers[0], to = numbers[n - 1];
+    const isRange = numbers.every(function (number, i) { return number === from + i; });
+    return isRange ? say("pageRange", { n, from, to }) : say("pages", { n });
+  }
+
   // Makes a field for typing pages. What's wrong with them shows when the user leaves the field or goes on, not
   // while typing. "own" is:
   //   field, wrong   the elements for the pages and for what's wrong with them
-  //   mustType       (optional) an empty field is wrong too
+  //   mustType()     (optional) true while an empty field is wrong too
   //   typed()        called after every change
   //   left()         called when the user leaves the field after a change
   // Gives { open(count), read(), draw(), findStop() }. open() is for a new file with this many pages, read()
@@ -448,7 +455,7 @@
 
     function read() {
       const { ranges, wrong } = readPages(field.value, count);
-      return { ranges, wrong: wrong || (mustType && !ranges.length ? ["errorEmpty"] : null) };
+      return { ranges, wrong: wrong || (mustType && mustType() && !ranges.length ? ["errorEmpty"] : null) };
     }
     function draw() {
       const { wrong } = read();
@@ -503,19 +510,33 @@
     holder.replaceChildren(...messages.length ? [list] : []);
   }
 
-  // A finished file, ready to download: { url, name, size }. "bytes" can also be a Blob.
+  // A finished file, ready to download: { url, name, size, file }. "bytes" can also be a Blob.
   function makeResult(bytes, name) {
     const type = { zip: "application/zip", jpg: "image/jpeg", png: "image/png", webp: "image/webp" }[name.split(".").pop()] || "application/pdf";
-    const file = new Blob([bytes], { type });
-    return { url: URL.createObjectURL(file), name: name, size: file.size };
+    const file = new File([bytes], name, { type });
+    return { url: URL.createObjectURL(file), name: name, size: file.size, file };
   }
 
-  // Shows a text with the download link after it.
+  // Shows a text with the download link after it, and a button for sending the file with another app where the device can do that.
+  // Most can't share a ZIP.
   function drawResult(status, text, result) {
     const link = make("a", "", say("downloadAgain"));
     link.href = result.url;
     link.download = result.name;
     status.replaceChildren(text + " ", link);
+
+    const wish = { files: [result.file] };
+    if (!navigator.canShare || !navigator.canShare(wish)) return;
+    const button = make("button", "link", say("share"));
+    button.type = "button";
+    button.addEventListener("click", function () {
+      navigator.share(wish).catch(function (error) {
+        if (error.name === "AbortError") return; // the user changed their mind
+        link.focus(); // it didn't work, so downloading is what's left
+        button.remove();
+      });
+    });
+    status.append(" ", button);
   }
 
   // For long work: lets the browser show how far it is, and react to the user.
@@ -560,7 +581,7 @@
     make, makeIcon, planStrip, pickPages, makePages, makeSheets, makeSheetRow, makeSkipped, makeUnknownSheet, makeGroup,
     makeSmall, makePictureStrip, makePictureSheet, openPictures, drawPictures, forget, tellPhoto,
     newFile, openFile, tryPassword, drawFile, sizeText, percent, plainDigits, baseName, newName, wrongKind,
-    readPages, withoutRepeats, countPages, listPages, startPageField,
+    readPages, withoutRepeats, countPages, listPages, tellPages, startPageField,
     sayAgain, drawErrors, makeResult, drawResult, pause, isShown, takeDrops,
   };
 })();

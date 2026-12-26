@@ -2417,12 +2417,43 @@
       typePages(page, "1-3, 5, 2");
       equal([page.texts(".caption"), page.texts("#split-sum")],
         [["pages 1–3", "page 5"], ["The new PDF will have 4 pages. Pages you typed twice are in it once."]]);
-      page.find("#split-separate").click();
+      page.find('#split-into [value="ranges"]').click();
       equal([page.texts(".caption"), page.texts("#split-sum")],
         [["1 pages 1–3", "2 page 5", "3 page 2"], ["You'll get 3 PDFs in one ZIP file."]]);
       typePages(page, "1 2 3 4 5 6 7 8 9 10 11-14 15");
       equal(page.texts(".caption").slice(-3), ["6 page 6", "5 more page ranges", "12 page 15"]);
       equal(page.texts(".skipped"), ["+8"]);
+    } finally { page.close(); }
+  });
+  test("a finished PDF can be shared, but only where the device can do that", async function () {
+    const page = await openTool("split");
+    const { navigator } = page.app, shared = [], put = function (name, value) { Object.defineProperty(navigator, name, { value, configurable: true }); };
+    const button = function () { return page.find("#split-status button"); };
+    let failure = null;
+    try {
+      put("canShare", undefined);
+      await page.add(["a.pdf", await makePdf(numbered(4))]);
+      typePages(page, "2-3");
+      await finished(page);
+      equal(button(), null);
+
+      put("canShare", function ({ files }) { return files.every(function (file) { return file.type === "application/pdf"; }); });
+      put("share", async function ({ files }) { shared.push(files[0].name + " " + files[0].type); if (failure) throw new page.app.DOMException("no", failure); });
+      typePages(page, "2");
+      const { bytes } = await finished(page);
+      equal([button().textContent, (await Work.openPdf(bytes)).pages.length], ["Share", 1]);
+      failure = "AbortError";
+      button().click();
+      await new Promise(function (done) { setTimeout(done, 30); });
+      equal(button().textContent, "Share");
+      failure = "NotAllowedError";
+      button().click();
+      await until("the button to go", function () { return !button(); });
+      equal([shared, page.doc.activeElement === page.find("#split-status a")], [Array(2).fill("a-page-2.pdf application/pdf"), true]);
+
+      page.find('#split-into [value="pages"]').click();
+      typePages(page, "");
+      equal([(await finished(page)).name, button()], ["a-split.zip", null]);
     } finally { page.close(); }
   });
   test("sending the password twice opens the file once", async function () {
@@ -2459,7 +2490,7 @@
     const page = await openTool("split");
     try {
       await page.add(["عقد.pdf", await makePdf(numbered(10))]);
-      page.find("#split-separate").click();
+      page.find('#split-into [value="ranges"]').click();
       typePages(page, "1-3, 5, 5");
       const zip = await finished(page);
       await Work.makeZip([]); // loads the ZIP library in this window too
@@ -2470,6 +2501,33 @@
       equal(page.texts("#split-status")[0].startsWith("Your ZIP file is ready: 3 PDFs, "), true);
       typePages(page, "4");
       equal((await finished(page)).name, "عقد-page-4.pdf");
+    } finally { page.close(); }
+  });
+  test("every page can become a PDF of its own, without typing anything", async function () {
+    const page = await openTool("split");
+    const see = function () { return [page.texts(".caption"), page.texts("#split-sum")[0]]; };
+    try {
+      await page.add(["my scans.pdf", await makePdf(numbered(12))]);
+      equal(page.texts("#split-hint"), [App.TEXT.en.splitHint]);
+      page.find('#split-into [value="pages"]').click();
+      equal(see(), [["page 1", "page 2", "page 3", "page 4", "page 5", "page 6", "pages 7\u201311", "page 12"], "You'll get 12 PDFs in one ZIP file."]);
+      equal(page.texts("#split-hint"), [App.TEXT.en.splitHintAll]);
+      const zip = await finished(page);
+      await Work.makeZip([]); // loads the ZIP library in this window too
+      const files = window.fflate.unzipSync(zip.bytes), names = Object.keys(files);
+      equal([zip.name, names.length, names[0], names[11]], ["my scans-split.zip", 12, "my scans-page-01.pdf", "my scans-page-12.pdf"]);
+      equal((await Work.openPdf(files[names[4]])).pages, [{ width: 105, height: 200 }]);
+      typePages(page, "9-11, 2, 10");
+      equal(see(), [["page 9", "page 10", "page 11", "page 2"], "You'll get 4 PDFs in one ZIP file. Pages you typed twice are in it once."]);
+      typePages(page, "7");
+      equal((await finished(page)).name, "my scans-page-7.pdf");
+      typePages(page, "20", true);
+      equal([page.texts("#split-wrong")[0], page.texts(".group.plain .caption")], ["There is no page 20. This PDF has 12 pages.", ["pages 1\u201312"]]);
+      // For one PDF, the pages must be typed.
+      typePages(page, "");
+      page.find('#split-into [value="one"]').click();
+      page.find("#split-go").click();
+      equal(page.texts("#split-wrong")[0], App.TEXT.en.errorEmpty);
     } finally { page.close(); }
   });
   test("mistakes show when the user leaves the field or splits, and go away when fixed", async function () {
@@ -2530,7 +2588,7 @@
     try {
       page.app.frameElement.style.width = "322px";
       await page.add(["a_very_long_file_name_without_any_spaces_in_it_at_all.pdf", await makePdf(numbered(300))]);
-      page.find("#split-separate").click();
+      page.find('#split-into [value="ranges"]').click();
       typePages(page, "1-200, 5, 7-9, not_a_page_but_a_very_long_word_without_spaces_in_it", true);
       const root = page.doc.documentElement;
       for (const _ of [1, 2]) {
@@ -2864,11 +2922,11 @@
     try {
       await page.add(["a.pdf", await makePdf(Array(24).fill([595, 842]))]);
       page.find('[value="top-left"]').click();
-      equal([markAt(page)[0], page.find(":checked + span").textContent], ["5,4", "1"]);
+      equal([markAt(page)[0], page.find(".places :checked + span").textContent], ["5,4", "1"]);
       setNumbers(page, "pages", "2-");
       setNumbers(page, "first", "\u0665"); // 5, typed with an Arabic keyboard
       setNumbers(page, "style", "easternArabic");
-      equal([sheetsOf(page), page.texts("#numbers-sum"), page.find(":checked + span").textContent], ["\u2013 ٥ ٦ pages 4\u201323 ٢٧", ["23 pages get a number, from 5 to 27."], "٥"]);
+      equal([sheetsOf(page), page.texts("#numbers-sum"), page.find(".places :checked + span").textContent], ["\u2013 ٥ ٦ pages 4\u201323 ٢٧", ["23 pages get a number, from 5 to 27."], "٥"]);
       equal([markAt(page).length, page.texts(".piece .caption")], [3, ["A piece of page 2, enlarged."]]);
       setNumbers(page, "pages", "12");
       equal([sheetsOf(page), page.texts("#numbers-sum")], ["\u2013 pages 2\u201311 ٥ \u2013 pages 14\u201323 \u2013", ["1 page gets a number: 5."]]);

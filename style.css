@@ -477,9 +477,9 @@ a { color: var(--accent); text-underline-offset: 4px; }
 /* Page numbers are always written left to right, but start where the reading starts. */
 [dir="rtl"] .pages input[type="text"] { text-align: end; }
 .pages p { margin: 2px 0 0; }
+.pages .options { margin-block: 16px 8px; }
 .hint { color: var(--muted); font-size: 0.9375rem; }
-.pages > .check, .options .check, .numbering .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
-.pages > .check { margin-block-start: 8px; }
+.options .check, .numbering .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
 
 /* ---- Pages: every page as a sheet to select, and the buttons that stay in sight ---- */
 
@@ -624,6 +624,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
   @media (max-width: 759px) {
     .segments .check { padding-inline: 14px; }
     .segments .check:last-child { flex: 1; }
+    .pages .segments .check { flex: 1 1 0; padding-inline: 8px; } /* three of about the same length */
   }
 }
 
@@ -880,6 +881,9 @@ a { color: var(--accent); text-underline-offset: 4px; }
   border-width: 0 3px 3px 0;
   transform: rotate(45deg);
 }
+
+/* Sharing: easy to hit, but it doesn't make its line higher. */
+.status .link { margin-block: -10px; margin-inline-start: 14px; }
 
 /* A file is held over the page. */
 .dropping::after { /* around the whole window, because the file can be dropped anywhere */
