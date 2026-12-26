@@ -13,7 +13,7 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 - **Merge** several PDFs into one, in the order you choose. It keeps links, bookmarks and form fields, and
   opens locked PDFs if you know the password.
 - **Split** a PDF: type the pages to keep, such as `1-3, 5, 8-10`, and get one PDF, or one for each range in a
-  ZIP file. It also removes what the other pages would leave hidden in the new file, such as images.
+  ZIP file. Or make every page a PDF of its own. It also removes what the other pages would leave hidden in the new file, such as images.
 - **Pages**: see all pages of a PDF, and rotate, delete or move them, one or many at once. Drag them, or type the place
   they should go to. Every step can be undone. Nothing of a deleted page stays hidden in the new file.
 - **Page numbers**: put a number on every page of a PDF, or only on some, such as all but the cover. Choose the place, the text

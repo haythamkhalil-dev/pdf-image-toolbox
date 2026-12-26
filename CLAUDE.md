@@ -4,6 +4,16 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
+**2026-12-26, evening: after version 1.6**, the whole project was gone through and tested again. It's on the live site, but not a version yet:
+the new things below need the maintainer's phone, and the new Arabic their review.
+
+- New: in **Split**, every page can become a PDF of its own, without typing anything ("Save the pages in"). A finished file has a
+  **"Share"** button where the device can share it.
+- Fixed: the buttons of Pages worked while the PDF was saved, so a page deleted in that moment was still in the file. Two page numbers on top of
+  each other when a PDF uses one page twice. "Stop" did nothing while a single page was drawn. Pulling the page down on a phone reloads
+  it, and all open files were gone: that's switched off while files are open, and the browser asks before unsaved work is lost.
+- Faster: merging 300 small files took 6.7 seconds, and now 0.3. 1,500 pages as 1,500 PDFs take 2 seconds instead of 33.
+
 **2026-12-26: version 1.6** is on the live site, with a tenth tool, the last planned one: **Watermark**. It writes a text across the pages of a
 PDF, once or repeated, in any language, and can turn the pages into images, so that it's harder to remove. The maintainer tested it on the
 phone and reviewed its Arabic (one text changed, in both languages): all fine. The checkbox of Page numbers works on the phone too, and its
@@ -259,11 +269,22 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - **Watermark on the maintainer's Android phone** (2026-12-26), from the live site: everything works.
 - The live site with version 1.6 (2026-12-26): its files match the repo, and all 239 tests pass there in both browsers. In Brave, Watermark also
   works there without internet, and it contacts no other site.
-- Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
+- **After version 1.6** (2026-12-26, on the laptop): all 246 tests pass in both browsers, and Split works in both when opened from the folder. In
+  Brave only: keyboard only, 320 to 1100 px, light and dark, both languages, and the update from version 1.6, which then works offline. The
+  new tests for the mistakes fail with the code of version 1.6.
+- 159 PDFs, most of them from the test collections of pdf.js and pypdf, went through opening, splitting, merging and page numbers with the old and
+  the new code: the results are the same bytes, except for the PDF that uses a page twice.
+- Passwords in Arabic and with accents, and the owner's password, open files. Empty, cut off and wrong files are refused with the right words.
+- axe, a program that checks accessibility, went through all ten tools, empty and with files, in both languages, light and dark. It found
+  one small mistake, which is fixed: the lists of errors had a role that lists can't have.
+- The shared code changed: screenshots of all other tools are identical.
+- "Share" was only tested with a made-up sharing function, because the laptop has none.
+- Not tested: "Share" and pulling the page down on a real phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** all planned tools are done. What is left is testing where nobody has yet: iPhone and Safari, and a screen reader. New ideas are the
-maintainer's to choose.
+**Next step:** the maintainer tests "Share", Split and pulling the page down on the phone, and reviews six short Arabic texts (`share`, `splitInto`, `intoOne`,
+`intoRanges`, `intoPages`, `splitHintAll`). Then it's version 1.7. After that, ideas for the maintainer to choose from: a tool that puts a password on a
+PDF, opening files from other apps ("Open with"), WebP images directly in Images to PDF, and testing with a screen reader.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -278,7 +299,7 @@ saves the upload, which matters on a slow connection.
 **First version**
 
 - **Merge**: add several PDFs, put them in order, download one PDF.
-- **Split**: keep page ranges such as `1-3, 5, 8-10`, as one PDF or as one PDF per range in a ZIP.
+- **Split**: keep page ranges such as `1-3, 5, 8-10`, as one PDF, or as one PDF per range or per page in a ZIP.
 - **Images to PDF**: turn JPG and PNG images into one PDF, one image per page. Images can be put in order and
   rotated, and the page is A4, Letter or the shape of the image.
 
@@ -385,6 +406,16 @@ push, and put the tag `v1.7.0` on that commit.
   marks what to leave out and gives each page its own list. The test "nothing of the other pages is left in
   the file" checks it. Two exceptions, so don't promise more: the names of all layers stay, and a page whose
   drawing instructions can't be read keeps its whole list, to be safe.
+- **A PDF can use one page in several places.** `separateTwins()` in `pdf-work.js` gives each place a page of its own when a PDF is opened, or a
+  change to one would show in the others.
+- **Stopping long work:** `onStep()` fails when the user pressed "Stop". So it must be called now and then, also while one page is drawn
+  (`stepWhile()` in `pdf-pictures.js`): a broken PDF can make the library that draws pages go on forever.
+- **Waiting costs more than it seems:** a pause for the browser takes 4 to 20 milliseconds, and up to a second in a tab in the background. So only
+  pause when 100 milliseconds have passed since the last one, never once per file or page.
+- **Leaving the page:** `App.setInUse()` in `offline.js` also gets whether there is unsaved work (`hasWork` of a tool): changed pages or details, or
+  an order of files. Then the browser asks first. It doesn't ask once the result was made.
+- **Sharing** uses the browser's own `navigator.share()`. The file goes to the app that the user chooses, and nowhere else. The button isn't there when
+  the browser says no, such as for most ZIPs and from the folder, and it goes away when sharing fails.
 - **Images to PDF doesn't use the PDF library.** `image-work.js` writes the PDF itself: it's simple when every page
   is one picture, saves loading 617 KB, and uses far less memory. JPG data goes in as it is, and so does that of
   most PNGs. The file is a `Blob` made of the pictures' own Blobs, so nothing is copied.
@@ -549,6 +580,8 @@ push, and put the tag `v1.7.0` on that commit.
 
 **Decided:**
 
+- Split (2026-12-26) has three choices for the result, as one row of buttons, instead of a checkbox for ranges. Before, somebody who wanted every page
+  as a PDF had to type 1, 2, 3 and so on. For that choice, an empty field means all pages, as in PDF to images.
 - Watermark (2026-12-26): only text, no logos. The first text is "COPY", so that people see a result right away, and three common words are
   buttons. The hint is about copies of an ID, because that's what this app is for: the text can say who the copy is for.
 - It's repeated or once, with two small sheets to choose from. There is no free angle or place: once goes from corner to corner, and
@@ -601,7 +634,7 @@ push, and put the tag `v1.7.0` on that commit.
 - The icon is a page and a picture on a line, chosen on 2026-12-24 from four options. It shows what the app works with,
   not a single tool, so new tools don't need a new icon. `icon.svg` says how the PNG files are made from it.
 - No page thumbnails in the first version (1.7 MB). The page strip is enough.
-- Split gives one PDF by default, and one PDF per range in a ZIP as an option.
+- Split gives one PDF by default.
 - Images to PDF makes A4 pages by default, with Letter and "same shape as the image" as options. Wide images get a
   wide page. Small images aren't blown up. "Same shape" is about as wide as A4, so long screenshots stay readable.
 
