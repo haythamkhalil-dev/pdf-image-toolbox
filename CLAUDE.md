@@ -4,10 +4,10 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-27, later: WebP images in Images to PDF**, without going through Resize images first. It's an improvement of a tool, so it becomes version 1.8.1, not
-1.9, as the maintainer decided. It's tested on the laptop, and waits for the maintainer's test on the phone and a look at the Arabic (three
-texts with "WebP" in them, and one new one, `noteMovingPage`). Also fixed: Resize images refused a moving WebP that has to be turned, as damaged. And large PNGs
-with see-through parts freeze the page for less time.
+**2026-12-27, later: version 1.8.1** is on the live site. **Images to PDF takes WebP images**, without going through Resize images first. It's an improvement of a
+tool, so it isn't 1.9, as the maintainer decided. They tested it on the phone and reviewed its Arabic (four texts, none changed): all fine. The tag is `v1.8.1`, on the
+commit "docs: version 1.8.1". Also new: the buttons of a row, such as those for the page size, are equally wide, as the maintainer asked after that test. Also fixed: Resize images
+refused a moving WebP that has to be turned, as damaged. And large PNGs with see-through parts freeze the page for less time.
 
 **2026-12-27: version 1.8** is on the live site, with an eleventh tool: **Password**. It puts a password on a PDF (AES-256), and changes or removes one
 that the user knows. The maintainer tested it on the phone and reviewed its Arabic (two texts changed): all fine, except that nobody could see the warning
@@ -332,10 +332,14 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - The shared code changed: screenshots of all other tools are identical, and JPG and PNG images give the same bytes as in version 1.8.
 - The live site with WebP in Images to PDF (2026-12-27): its files match the repo, and all 274 tests pass there in both browsers. In Brave, it also works there
   without internet, and it contacts no other site.
+- **WebP in Images to PDF on the maintainer's Android phone** (2026-12-27), from the live site: works.
+- **Buttons of the same width** (2026-12-27, on the laptop): all 275 tests pass in both browsers. In Brave, the rows in Images to PDF, Split and Password were measured in both languages
+  from 320 to 1100 px: equal, no text cut off, and on the usual widths of phones nothing moves when another one is chosen. Screenshots of the other tools are identical to version 1.8. The update
+  from version 1.8 was taken and works offline. Not tried on the phone yet.
 - Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** the maintainer tests WebP images in Images to PDF on the phone and looks at the Arabic. Then release 1.8.1. Nothing else is open. More ideas: opening files from other apps ("Open with"), and testing with a screen reader.
+**Next step:** nothing is open. Ideas: opening files from other apps ("Open with"), and testing with a screen reader.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -447,7 +451,7 @@ saves the upload, which matters on a slow connection.
 18. **Watermark** and **release 1.6**: done.
 19. **A check of the whole project** and **release 1.7**: done.
 20. **Password** and **release 1.8**: done.
-21. **WebP images in Images to PDF** and **release 1.8.1**: built, waiting for the test on the phone.
+21. **WebP images in Images to PDF** and **release 1.8.1**: done.
 
 Each finished tool is a release (1.9 and so on), once the maintainer tested it on the phone and reviewed its Arabic. A fix, or an improvement of a
 tool that is there already, only changes the last number (1.8.1 and so on). For a release: update the README and the Status section, commit "docs: version 1.9",
@@ -668,6 +672,8 @@ push, and put the tag `v1.9.0` on that commit.
 
 **Decided:**
 
+- The buttons of a row are equally wide (2026-12-27), whatever their text is: a third of the width each on phones, and 232 px on laptops. That's room for the longest text in bold, so nothing
+  moves when it's chosen. On phones they have only 2 px at the sides, because with 3 the Arabic row for the page size got a second line at 411 to 414 px, the most common width.
 - Password (2026-12-26): it's typed twice, because nobody could open the file after a typing mistake. When it's shown, once is enough.
   It's hidden at first, so that nobody beside the user sees it and phone keyboards don't learn it. "Suggest a password" shows it right away.
 - A PDF that has a password can also lose it here. People look for that in the same place, and it's the first choice then, because it's the most

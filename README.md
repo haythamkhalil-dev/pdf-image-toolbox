@@ -4,7 +4,7 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
 
 **[Open the app](https://haythamkhalil.dev/pdf-image-toolbox/)**
 
-> **Status: version 1.8.** All eleven tools were tested in Brave and Firefox on a Linux laptop, and in Brave on an Android
+> **Status: version 1.8.1.** All eleven tools were tested in Brave and Firefox on a Linux laptop, and in Brave on an Android
 > phone. **Not tested yet:** iPhone and Safari, and screen readers. The app has labels and announcements for screen
 > readers, but nobody has tried it with one.
 
@@ -75,7 +75,7 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
   JPG. iPhone photos in the HEIC format have to be saved as JPG or PNG first.
 - A PDF can't hold WebP images as they are. WebP photos become JPGs of high quality in it, where a difference is hard to see, but which are
   often two to three times as large. Small images, and WebPs that were saved without loss, keep every pixel. Of a moving WebP, the PDF shows
-  the first picture. This is new, and was tested in Brave and Firefox on a laptop, but not on a phone yet.
+  the first picture.
 - PDF to images draws the pages the way they look on the screen. Text in fonts that aren't in the PDF can look a bit different.
   Some Chinese, Japanese and Korean text can't be drawn, and the app says so when it finds any.
 - Resize images never makes an image larger, and keeps the old picture when a new one wouldn't be a smaller file. Moving images
