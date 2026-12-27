@@ -330,6 +330,8 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   PDF had 205 MB. One of 12 megapixels that was saved without loss took 5.6 seconds.
 - Firefox with `privacy.resistFingerprinting` on: noticed, and no WebP is added.
 - The shared code changed: screenshots of all other tools are identical, and JPG and PNG images give the same bytes as in version 1.8.
+- The live site with WebP in Images to PDF (2026-12-27): its files match the repo, and all 274 tests pass there in both browsers. In Brave, it also works there
+  without internet, and it contacts no other site.
 - Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
