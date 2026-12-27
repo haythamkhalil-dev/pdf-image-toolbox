@@ -3914,6 +3914,24 @@
       equal([page.find("#images-status a"), shapes(page)], [null, ["wide", "wide"]]);
     } finally { page.close(); }
   });
+  test("the buttons for the page size are equally wide, and don't move when another one is chosen", async function () {
+    const page = await openTool("images");
+    try {
+      await page.add(["a.png", await picture(40, 30)]);
+      await page.doc.fonts.ready;
+      const seen = [];
+      for (const width of [362, 1102]) {
+        page.app.frameElement.style.width = width + "px";
+        const boxes = ["letter", "image", "a4"].flatMap(function (size) {
+          chooseSize(page, size);
+          return page.all("#images-options .check").map(function (el) { const box = el.getBoundingClientRect(); return [box.width, box.height, el.scrollWidth <= el.clientWidth]; });
+        });
+        const apart = function (i) { const all = boxes.map(function (box) { return box[i]; }); return Math.max(...all) - Math.min(...all); };
+        seen.push(boxes.length, apart(0) < 1.1, apart(1) < 1, boxes.every(function (box) { return box[2]; })); // the lines between them are shared, hence the 1
+      }
+      equal(seen, [9, true, true, true, 9, true, true, true]);
+    } finally { page.close(); }
+  });
   test("files that can't be used are left out, with the reason", async function () {
     const page = await openTool("images");
     try {
