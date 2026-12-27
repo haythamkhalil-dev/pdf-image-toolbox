@@ -4,6 +4,11 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
+**2026-12-27, later: WebP images in Images to PDF**, without going through Resize images first. It's an improvement of a tool, so it becomes version 1.8.1, not
+1.9, as the maintainer decided. It's tested on the laptop, and waits for the maintainer's test on the phone and a look at the Arabic (three
+texts with "WebP" in them, and one new one, `noteMovingPage`). Also fixed: Resize images refused a moving WebP that has to be turned, as damaged. And large PNGs
+with see-through parts freeze the page for less time.
+
 **2026-12-27: version 1.8** is on the live site, with an eleventh tool: **Password**. It puts a password on a PDF (AES-256), and changes or removes one
 that the user knows. The maintainer tested it on the phone and reviewed its Arabic (two texts changed): all fine, except that nobody could see the warning
 about easy passwords there. It was only in the colored area, which is out of sight with the keyboard open. Now it's right under the field. The tag is
@@ -314,10 +319,21 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - The live site with version 1.8 (2026-12-27): its files match the repo, and all 266 tests pass there in both browsers. In Brave, Password also works there
   without internet, and it contacts no other site.
 - **The warning under the field on the maintainer's Android phone and laptop** (2026-12-27), from the live site: it shows as it should, and its Arabic is fine.
+- **WebP images in Images to PDF** (2026-12-27, on the laptop): all 274 tests pass in both browsers, and it works in both when opened from the folder. In
+  Brave only: keyboard only, dropping files, pressing the button while images are still opening, 320 px and 200% zoom, light and dark, both languages, and the update from
+  version 1.8, which then works offline. 29 mistakes were put into the code on purpose, and the tests noticed all of them, after 2 more checks.
+- 217 WebPs went through it in both browsers: 155 from the test collections of Google (libwebp) and Skia, and the others made for this, with color profiles, places,
+  moving, see-through, turned, 1 pixel large and 16,383 pixels long. Compared with Pillow and Poppler, the pages have the right pixels, colors and angle.
+  Pictures saved without loss are exact. ExifTool found nothing hidden, and qpdf no mistakes. Four damaged files are refused. One file, broken on purpose
+  (`bad_palette_index`), has white pixels in Brave where Pillow has black ones.
+- WebP and size: 40 photos of 12 megapixels (89 MB) took 51 seconds in Brave, 1.3 each, with the page frozen for up to 0.3 seconds and about 450 MB of memory more. The
+  PDF had 205 MB. One of 12 megapixels that was saved without loss took 5.6 seconds.
+- Firefox with `privacy.resistFingerprinting` on: noticed, and no WebP is added.
+- The shared code changed: screenshots of all other tools are identical, and JPG and PNG images give the same bytes as in version 1.8.
 - Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** **WebP images directly in Images to PDF**, which the maintainer wants: see the technical notes. Nothing else is open. More ideas: opening files from other apps ("Open with"), and testing with a screen reader.
+**Next step:** the maintainer tests WebP images in Images to PDF on the phone and looks at the Arabic. Then release 1.8.1. Nothing else is open. More ideas: opening files from other apps ("Open with"), and testing with a screen reader.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -333,7 +349,7 @@ saves the upload, which matters on a slow connection.
 
 - **Merge**: add several PDFs, put them in order, download one PDF.
 - **Split**: keep page ranges such as `1-3, 5, 8-10`, as one PDF, or as one PDF per range or per page in a ZIP.
-- **Images to PDF**: turn JPG and PNG images into one PDF, one image per page. Images can be put in order and
+- **Images to PDF**: turn JPG, PNG and WebP images into one PDF, one image per page. Images can be put in order and
   rotated, and the page is A4, Letter or the shape of the image.
 
 - **File details**: see what a file says about itself, change it, or remove it (after version 1.0).
@@ -396,8 +412,10 @@ saves the upload, which matters on a slow connection.
 - PDF to images gives at most 16 million pixels for a page, because some phones can't draw more. That only matters for very long pages.
 - In one PDF, Split has each page once, even if it was typed twice (and says so).
 - Images to PDF keeps the images as they are, so the PDF is about as large as they are together.
-- Images to PDF takes JPG and PNG only. For HEIC (iPhone), WebP and others it names the kind and says to save it as
-  JPG or PNG first, for WebP, GIF, BMP and AVIF with Resize images. iPhones should turn HEIC into JPG by themselves when a page asks for JPG: not tested.
+- A WebP can't go into a PDF as it is. Photos become JPGs of high quality, often two to three times as large as the WebP, and more if it was packed
+  strongly. Moving ones show their first picture. It says only the last one on the screen, and all of it in the README.
+- Images to PDF takes JPG, PNG and WebP only. For HEIC (iPhone) and others it names the kind and says to save it as
+  JPG or PNG first, for GIF, BMP and AVIF with Resize images. iPhones should turn HEIC into JPG by themselves when a page asks for JPG: not tested.
 
 - Resize images makes new pixels, so a photo loses a little quality each time. It never makes an image larger. Moving
   images keep only their first picture, see-through parts become white in JPG, and extra brightness for HDR screens is lost.
@@ -427,10 +445,10 @@ saves the upload, which matters on a slow connection.
 18. **Watermark** and **release 1.6**: done.
 19. **A check of the whole project** and **release 1.7**: done.
 20. **Password** and **release 1.8**: done.
-21. **WebP images in Images to PDF**: next.
+21. **WebP images in Images to PDF** and **release 1.8.1**: built, waiting for the test on the phone.
 
-Each finished tool is a release (1.9 and so on), once the maintainer tested it on the phone and reviewed its Arabic. A small one such as
-1.2.1 is only for a fix that people need right away. For a release: update the README and the Status section, commit "docs: version 1.9",
+Each finished tool is a release (1.9 and so on), once the maintainer tested it on the phone and reviewed its Arabic. A fix, or an improvement of a
+tool that is there already, only changes the last number (1.8.1 and so on). For a release: update the README and the Status section, commit "docs: version 1.9",
 push, and put the tag `v1.9.0` on that commit.
 
 ## Technical notes
@@ -548,8 +566,14 @@ push, and put the tag `v1.9.0` on that commit.
   - AES-256 is the largest key that PDFs know. PDF 2.0 got a newer way to use it in 2023 (AES-GCM, ISO/TS 32003), which would also show if someone
     changed the file. Few programs may open that yet, so it isn't used. The usual way can't show it, so never promise that a locked PDF wasn't changed.
   - Without `crypto.subtle`, such as on a phone that opens a laptop's `http://` address, the library encrypts, slowly.
-- **WebP in Images to PDF** is possible. A PDF can't hold WebP data, so it has to become something else: a JPG with high quality, made and checked as in Resize
-  images, or PNG data when nothing may be lost or something is see-through. `ImageDecoder` gives the pixels without the noise of a canvas, where the browser has it.
+- **WebP in Images to PDF** is `openWebp()` in `resize-work.js`, because it needs the same parts as Resize images. A PDF can't hold WebP data, so there are two ways:
+  - **Every pixel, packed like a PNG**, for WebPs that were saved without loss ("VP8L"), and for small ones when that takes at most 300 KB. Chromium's JPGs have only half
+    of the color details, which nobody sees in photos, but it blurs the edges of logos, icons and stickers.
+  - **A JPG with quality 0.95** for all others, made and checked by `savePage()`. Every pixel of a photo would take about eight times as much as the WebP.
+  - `ImageDecoder` gives the exact pixels in both browsers, but only for pictures without loss and without see-through parts. For the others, Chromium takes a short cut with the
+    colors, up to 56 of 255 away from what it shows, and Firefox stores see-through pixels in another way. There a canvas is right: Brave changes about 250 pixels by 1, however large the picture is.
+  - The numbers stay as they are, and the PDF gets the color profile of the WebP. So the small picture on the screen comes from the WebP when there is a profile, and
+    otherwise from the JPG, which opens much faster.
 - **Showing pages** is in `pdf-pictures.js`, with Mozilla's `pdfjs-dist` (6.5.438, Apache-2.0). `lib/pdfjs.js` has six of its files as
   texts (2.4 MB, 0.8 MB to download). It loads when a PDF is opened in Pages or PDF to images.
   - Its worker is a module, which Chromium blocks from disk. The file needs only two small changes to run as a plain script, and
@@ -576,7 +600,7 @@ push, and put the tag `v1.9.0` on that commit.
   its description.
 - **Structure:** one page, with a link per tool such as `#merge`. The PDF library loads when a tool first needs it, so the
   first screen stays fast. Beside the files all family projects have:
-  - The work, without interface code: `numbers-work.js` writes page numbers, `watermark-work.js` a text across the pages, `password-work.js` locks PDFs, `pdf-work.js` opens, joins and splits PDFs, `pdf-details.js` reads and changes what
+  - The work, without interface code (`resize-work.js` also opens WebP for Images to PDF): `numbers-work.js` writes page numbers, `watermark-work.js` a text across the pages, `password-work.js` locks PDFs, `pdf-work.js` opens, joins and splits PDFs, `pdf-details.js` reads and changes what
     a PDF says about itself, `pdf-pictures.js` draws pages, `image-work.js` reads images and makes a PDF of them, `photo-details.js` reads and removes
     what a photo says about itself, `resize-work.js` makes images smaller, `compress-work.js` makes PDFs smaller, and
     `shrink-work.js` makes the images in them smaller.

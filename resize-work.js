@@ -6,6 +6,7 @@
 // 3. Making    shrinking and saving it
 // 4. Checking  whether the new file shows the same picture
 // 5. WebP      its parts, and leaving out what isn't the picture
+// 6. For a PDF turning a WebP into data that a PDF can hold
 //
 // The browser does the main work: it opens the image, draws it smaller on a canvas and saves that. So the
 // new image has new pixels, the right way up, in the colors that all screens know (sRGB), and nothing
@@ -18,7 +19,9 @@
 (function () {
   "use strict";
 
-  const { problem, textAt, findKind, readSegments, readChunks, findOrientation, turnsFor, END_OF_IMAGE } = window.ImageWork.tools;
+  const {
+    problem, textAt, findKind, readSegments, readChunks, findOrientation, turnsFor, deflate, filter, checkProfile, END_OF_IMAGE,
+  } = window.ImageWork.tools;
 
   // ---------------------------------------------------------------------------
   // 1. Reading
@@ -362,7 +365,7 @@
 
   // The first byte of VP8X says what else is in the file.
   const MOVES = 2, HAS_XMP = 4, HAS_EXIF = 8;
-  const SHOWN = ["VP8X", "ICCP", "ALPH", "VP8 ", "VP8L"];
+  const SHOWN = ["VP8X", "ICCP", "ALPH", "VP8 ", "VP8L", "ANIM", "ANMF"]; // the last two are for moving ones
   function cleanWebp(bytes) {
     const kept = [];
     for (const { name, at, start, end } of readParts(bytes)) {
@@ -385,8 +388,97 @@
     return made;
   }
 
+  // ---------------------------------------------------------------------------
+  // 6. For a PDF
+  // ---------------------------------------------------------------------------
+
+  // The new JPG is hard to tell from the WebP. For most photos it's two to three times as large, and with every pixel, it would be
+  // about eight times.
+  const BEST = 0.95;
+  // But a JPG from Chromium has only half of the color details, which blurs the edges of logos, icons and stickers. So up to this many
+  // pixels, an image keeps all of them when they take no more than this many bytes. Photos of that size take more.
+  const FEW_PIXELS = 1e6, FEW_BYTES = 3e5;
+
+  // Opens a WebP for a PDF, and gives a picture like openImage() in image-work.js. "moves" says that it's only the first one of several.
+  // A WebP that was saved without loss, as many screenshots are, keeps every pixel. Most others become a JPG.
+  // Fails with "damaged", "tooLarge" when the device can't do it, or "blocked" when the browser spoils it.
+  async function openWebp(bytes) {
+    const image = { moves: false, turns: 0, mirrored: false };
+    let isExact = false, profile = null, source;
+    try {
+      READERS.WebP(bytes, image);
+      for (const { name, start, end } of readParts(bytes)) {
+        if (name === "VP8L") isExact = true;
+        if (name === "ICCP") profile = checkProfile(bytes.slice(start, end), "RGB");
+      }
+      source = new Blob([cleanWebp(bytes)], { type: TYPES.WebP });
+    } catch (error) { image.isBroken = true; }
+    if (image.isBroken) throw problem("damaged");
+
+    // The numbers stay as they are, because the PDF gets the color profile too.
+    const picture = await createImageBitmap(source, { colorSpaceConversion: "none" }).catch(function () { throw problem("damaged"); });
+    const { width, height } = picture, { moves, turns, mirrored } = image;
+    const facts = { width, height, turns, mirrored, moves, color: "RGB", bits: 8, profile, preview: source };
+    const keepAll = async function (pixels) { return { ...facts, data: await deflate(await filter(pixels, width, 3)), filter: "FlateDecode" }; };
+
+    const pixels = isExact && await readExactly(source);
+    if (pixels) {
+      picture.close();
+      return keepAll(pixels);
+    }
+    const mayKeep = isExact || width * height <= FEW_PIXELS;
+    const [canvas, pen] = makeCanvas(width, height, { willReadFrequently: mayKeep });
+    pen.fillStyle = "white"; // behind see-through parts, like the page
+    pen.fillRect(0, 0, width, height);
+    pen.drawImage(picture, 0, 0);
+    picture.close();
+    if (mayKeep) {
+      if (isBlocked()) throw problem("blocked");
+      const drawn = dropAlpha(pen.getImageData(0, 0, width, height).data);
+      if (!drawn) throw problem("tooLarge"); // nothing was drawn, not even the white
+      const kept = await keepAll(drawn);
+      if (isExact || kept.data.size <= FEW_BYTES) {
+        free(canvas);
+        return kept;
+      }
+    }
+    const jpg = await savePage(canvas, "JPG", BEST);
+    const { data, filter: packed } = await window.ImageWork.openImage(new Uint8Array(await jpg.arrayBuffer()));
+    // A JPG opens much faster than a WebP. But without the profile, it would show other colors.
+    return { ...facts, data, filter: packed, preview: profile ? source : data };
+  }
+
+  // Gives the pixels without a canvas, which some browsers change a little. It gives null for a picture with see-through parts, which
+  // browsers don't store in the same way, and when the browser can't do it. Don't use it for a WebP that was saved with loss: Chromium
+  // then takes a short cut with the colors, up to 56 of 255 away from what it shows.
+  async function readExactly(source) {
+    try {
+      const decoder = new ImageDecoder({ data: await source.arrayBuffer(), type: source.type, colorSpaceConversion: "none" });
+      const { image } = await decoder.decode();
+      const pixels = new Uint8Array(image.allocationSize({ format: "RGBA" }));
+      await image.copyTo(pixels, { format: "RGBA" });
+      image.close();
+      decoder.close();
+      return dropAlpha(pixels);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  // Red, green and blue for every pixel, without the fourth number. Gives null when one of them is see-through.
+  function dropAlpha(pixels) {
+    const colors = new Uint8Array(pixels.length / 4 * 3);
+    for (let from = 0, to = 0; from < pixels.length; from += 4) {
+      if (pixels[from + 3] !== 255) return null;
+      colors[to++] = pixels[from];
+      colors[to++] = pixels[from + 1];
+      colors[to++] = pixels[from + 2];
+    }
+    return colors;
+  }
+
   window.ResizeWork = {
-    openImage, planSize, planKind, canSaveWebp, makeImage, savePage, cleanWebp, // the last one for tests.js
+    openImage, openWebp, planSize, planKind, canSaveWebp, makeImage, savePage, cleanWebp, // the last one for tests.js
     tools: { isAlike, isBlocked }, // for shrink-work.js and compress-work.js
   };
 })();

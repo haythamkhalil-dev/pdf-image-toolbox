@@ -443,7 +443,7 @@
     <section data-tool="images" hidden>
       <div class="stage">
         <h1 tabindex="-1" data-i18n="imagesTitle">Images to PDF</h1>
-        <p class="lead" data-i18n="imagesLead">Turn JPG and PNG images into one PDF, one image per page. Your images are safe and never leave this device.</p>
+        <p class="lead" data-i18n="imagesLead">Turn JPG, PNG and WebP images into one PDF, one image per page. Your images are safe and never leave this device.</p>
 
         <!-- images.js and file-list.js fill these in. First the result, page by page, then the images. -->
         <div class="empty" id="images-empty">
@@ -455,7 +455,7 @@
             <path class="solid" d="M146 47L146 39.2L156.2 30.2L164.7 38.6L170.5 34.4L180 42L180 47z" /><circle class="solid" cx="171.2" cy="26.6" r="2.5" />
             <rect class="ink" x="1" y="72" width="184" height="3" />
           </svg>
-          <p data-i18n="imagesEmpty">No images yet. Add JPG or PNG images, and each one becomes a page.</p>
+          <p data-i18n="imagesEmpty">No images yet. Add JPG, PNG or WebP images, and each one becomes a page.</p>
           <p class="drop-hint" data-i18n="mergeDrop">You can also drag and drop them here.</p>
         </div>
         <ul class="strip pictures" id="images-strip" aria-label="Pages of the new PDF" data-i18n-label="imagesStrip" hidden></ul>
@@ -472,7 +472,7 @@
         <button type="button" class="button main" id="images-go" data-i18n="imagesGo" hidden>Make PDF and download</button>
         <button type="button" class="button" id="images-add" data-i18n="addImages">Add images</button>
         <button type="button" class="button quiet" id="images-clear" data-i18n="removeAll" hidden>Remove all</button>
-        <input type="file" id="images-input" accept="image/jpeg,image/png" multiple hidden>
+        <input type="file" id="images-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
       </div>
       <p class="status" id="images-status" role="status"></p>
       <p class="only-heard" id="images-said" role="status"></p>

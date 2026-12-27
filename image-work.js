@@ -271,7 +271,7 @@
       const wanted = gray ? [0] : [0, size, 2 * size];
       return { ...image, data: await deflate(pick(raw, rowBytes, step, wanted)) };
     }
-    return { ...image, data: await deflate(filter(await flatten(png, raw), width, gray ? 1 : 3)) };
+    return { ...image, data: await deflate(await filter(await flatten(png, raw), width, gray ? 1 : 3)) };
   }
 
   // Gives the chunks one by one, as { name, at, start, end }: "at" is where it begins, and its
@@ -355,10 +355,15 @@
   }
 
   // The other way around, always with that rule: it does well for all kinds of pictures.
-  function filter(pixels, width, step) {
+  async function filter(pixels, width, step) {
     const rowBytes = width * step, height = pixels.length / rowBytes;
     const rows = new Uint8Array(height * (rowBytes + 1));
+    let paused = Date.now();
     for (let y = 0, from = 0, to = 0; y < height; y++) {
+      if (Date.now() - paused > 100) {
+        await pause();
+        paused = Date.now();
+      }
       rows[to++] = 4;
       for (let x = 0; x < rowBytes; x++, from++) {
         const left = x >= step ? pixels[from - step] : 0;
@@ -420,15 +425,17 @@
             result[to + c] = Math.round(255 + (value - 255) * cover);
           }
         }
-        // Let the browser react now and then, so the page doesn't seem stuck.
         if (Date.now() - paused > 100) {
-          await new Promise(function (done) { setTimeout(done, 0); });
+          await pause();
           paused = Date.now();
         }
       }
     }
     return result;
   }
+
+  // Lets the browser react now and then, so the page doesn't seem stuck.
+  function pause() { return new Promise(function (done) { setTimeout(done, 0); }); }
 
   // The browser's own zip functions.
   function deflate(bytes) {
@@ -565,6 +572,6 @@
   window.ImageWork = {
     openImage, cleanJpg, placeImage, makeImagePdf, unfilter, // the last one for tests.js
     // For photo-details.js, resize-work.js, compress-work.js and shrink-work.js.
-    tools: { problem, textAt, findKind, readSegments, findExtra, findHidden, findOrientation, turnsFor, openExif, readEntries, readChunks, inflateAll, deflate, unfilter, nearest, END_OF_IMAGE },
+    tools: { problem, textAt, findKind, readSegments, findExtra, findHidden, findOrientation, turnsFor, openExif, readEntries, readChunks, inflateAll, deflate, filter, unfilter, nearest, checkProfile, END_OF_IMAGE },
   };
 })();

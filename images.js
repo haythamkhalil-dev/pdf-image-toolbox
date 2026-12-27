@@ -1,5 +1,5 @@
-// PDF & Image Toolbox: the Images to PDF screen. image-work.js reads the images and makes the PDF, and
-// file-list.js has the list of files and the buttons, the same as in Merge.
+// PDF & Image Toolbox: the Images to PDF screen. image-work.js reads the images and makes the PDF, resize-work.js
+// opens WebP images for it, and file-list.js has the list of files and the buttons, the same as in Merge.
 //
 // 1. Images   reading them, and a small picture of each
 // 2. Drawing  showing every page the way it will be
@@ -37,13 +37,15 @@
       return "errorUnreadable";
     }
     try {
-      file.image = await Work.openImage(bytes);
+      const isWebp = Work.tools.findKind(bytes) === "WebP"; // a PDF can't hold its data as it is
+      file.image = await (isWebp ? window.ResizeWork.openWebp(bytes) : Work.openImage(bytes));
       file.small = await makeSmall(file.image.preview);
     } catch (error) {
       file.kind = error.kind;
-      return { notImage: "errorNotImage", otherImage: wrongKind(error.kind) }[error.code] || "errorDamaged";
+      const keys = { notImage: "errorNotImage", otherImage: wrongKind(error.kind), blocked: "errorBlocked", tooLarge: "errorUnreadable" };
+      return keys[error.code] || "errorDamaged";
     }
-    if (file.image.incomplete) file.notes = ["cut"];
+    file.notes = [file.image.incomplete && "cut", file.image.moves && "movingPage"].filter(Boolean);
     file.state = "ready";
     drawPictures(file);
   }

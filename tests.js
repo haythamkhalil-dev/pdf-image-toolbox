@@ -1474,6 +1474,92 @@
     const made = Resize.cleanWebp(new Uint8Array([...full, ...codes("SecretEnd")]));
     equal([Array.from(made), await look(new Blob([made]))], [Array.from(webpOf(webpPart("VP8X", [0, 0, 0, 0, 39, 0, 0, 19, 0, 0]), onlyPicture(webp))), "RGBW"]);
   });
+  // Small WebPs that browsers can't make: saved without loss, with see-through parts, and moving.
+  const fromText = function (text) { return Uint8Array.from(atob(text), function (letter) { return letter.charCodeAt(0); }); };
+  const EXACT_WEBP = fromText("UklGRkwAAABXRUJQVlA4TD8AAAAvAkAAAC+gIAABRBzxzHhD3CDItllGcH+oe5ziCtq2YfoAlURJj9zmPw7iz0ZS27QHCtlGgFO7R+hULqL/cVYA");
+  const CLEAR_WEBP = fromText("UklGRkAAAABXRUJQVlA4TDQAAAAvAkAAEC8gJk3xXlFIQBD9H4xI26Z4/P6lnkCAojZx1lphp+KptgMEgQBlrDjijIj+x10B");
+  const MOVING_WEBP = fromText("UklGRqgAAABXRUJQVlA4WAoAAAACAAAADwAABwAAQU5JTQYAAAAAAAAAAABBTk1GTgAAAAAAAAAAAA8AAAcAAGQAAAJWUDhMNgAAAC8PwAEAHyAkIP5XM2ySrBILJn8Q8wcIUCBAjEnQp07M/IdIeWUgzDaa5CRPcr9jiOh/bPC1bkFOTUYmAAAAAAAAAAAADwAABwAAZAAAAFZQOEwOAAAALw/AAQAHEBH9D0RE/wM=");
+  // A canvas isn't exact in every browser.
+  const isNear = function (rows, wanted, most = 2) { return rows.length === wanted.length && rows.flat().every(function (value, i) { return Math.abs(value - wanted.flat()[i]) <= most; }); };
+
+  test("a moving WebP that has to be turned can be opened", async function () {
+    const parts = Array.from(MOVING_WEBP.subarray(12));
+    parts[8] |= 8; // says that it has Exif data
+    const { shape, look, image } = await resize(webpOf(parts, webpPart("EXIF", exifWith({ 0x0112: [3, 1, [0, 6]] }))), { most: 0 }, "PNG");
+    equal([shape, look, image.moves], [["PNG", "8x16", false], "BRWG", true]);
+  });
+  test("for a PDF, a WebP that was saved without loss keeps every pixel", async function () {
+    const wanted = [[1, 2, 3, 200, 100, 50, 0, 255, 0], [255, 255, 255, 17, 34, 51, 250, 5, 120]];
+    const image = await Resize.openWebp(EXACT_WEBP);
+    equal([image.width, image.height, image.filter, image.color, image.moves], [3, 2, "FlateDecode", "RGB", false]);
+    const own = window.ImageDecoder;
+    if (own) equal(await pixelsOf(image), wanted);
+    try { // some browsers don't have it
+      window.ImageDecoder = undefined;
+      equal(isNear(await pixelsOf(await Resize.openWebp(EXACT_WEBP)), wanted), true);
+    } finally { window.ImageDecoder = own; }
+  });
+  test("for a PDF, the see-through parts of a WebP are put on white", async function () {
+    const rows = await pixelsOf(await Resize.openWebp(CLEAR_WEBP));
+    equal(isNear(rows, [[255, 255, 255, 10, 20, 30, 204, 204, 204], [255, 0, 0, 153, 153, 255, 9, 9, 9]]) || rows, true);
+    const lossy = await Resize.openWebp(new Uint8Array(await (await Resize.makeImage(await Resize.openImage(new Blob([await picture(40, 20)])), { width: 40, height: 20, kind: "WebP", quality: 0.8 })).blob.arrayBuffer()));
+    equal((await pixelsOf(lossy)).map(function (row) { return row[row.length - 1] > 250; }).includes(false), false);
+  });
+  test("for a PDF, any other WebP becomes a JPG, with its colors and the way to turn it, but nothing hidden", async function () {
+    const photo = onlyPicture(await quarters(1200, 900, "image/webp")), profile = Array.from((await openSample("photo.jpg")).profile);
+    const full = webpOf(webpPart("VP8X", [0x2c, 0, 0, 0, 175, 4, 0, 131, 3, 0]), webpPart("ICCP", profile), photo, webpPart("EXIF", exifWith(CAMERA)), webpPart("XMP ", codes("SecretXmp")));
+    const image = await Resize.openWebp(full);
+    equal([image.width, image.height, image.turns, image.mirrored, image.filter, image.color, image.moves], [1200, 900, 1, false, "DCTDecode", "RGB", false]);
+    equal(Array.from(image.profile), profile);
+    // The numbers of the picture don't change, only what they mean.
+    equal([await look(image.data), await look((await Resize.openWebp(webpOf(photo))).data)], ["RGBW", "RGBW"]);
+    const pdf = Images.makeImagePdf([image], "image");
+    equal(/Secret|Canon|Exif|JFIF|WEBP/.test(new TextDecoder("latin1").decode(await pdf.arrayBuffer())), false);
+    equal(/Secret|Canon|Exif/.test(new TextDecoder("latin1").decode(await image.preview.arrayBuffer())), false);
+    equal(await lookAt(pdf, 1, CORNERS), [1, "75x100", "##.#"]); // blue and red, white and green
+  });
+  test("for a PDF, a small WebP keeps every pixel, unless that takes many bytes", async function () {
+    const small = await Resize.openWebp(await quarters(80, 40, "image/webp"));
+    const row = (await pixelsOf(small))[5];
+    equal([small.filter, isNear([row.slice(0, 3), row.slice(-3)], [QUARTERS.R, QUARTERS.G], 6) || row], ["FlateDecode", true]);
+    const canvas = document.createElement("canvas"), noise = new ImageData(400, 400);
+    canvas.width = canvas.height = 400;
+    noise.data.set(noise.data.map(function (_, i) { return i % 4 === 3 ? 255 : i * 7919 % 251; }));
+    canvas.getContext("2d").putImageData(noise, 0, 0);
+    const busy = await new Promise(function (done) { canvas.toBlob(done, "image/webp", 0.9); });
+    const { filter, data } = await Resize.openWebp(new Uint8Array(await busy.arrayBuffer()));
+    equal([filter, data.size > 1e5 || data.size], ["DCTDecode", true]); // a poor quality would take far less
+  });
+  test("for a PDF, a moving WebP gives its first picture", async function () {
+    const image = await Resize.openWebp(MOVING_WEBP);
+    const rows = await pixelsOf(image), at = function (x, y) { return rows[y].slice(x * 3, x * 3 + 3); };
+    equal([image.moves, image.width, image.height, isNear([at(1, 1), at(14, 1), at(1, 6), at(14, 6)], Object.values(QUARTERS))], [true, 16, 8, true]);
+  });
+  test("for a PDF, a WebP that is damaged, too large or spoiled isn't used", async function () {
+    const photo = await quarters(1200, 900, "image/webp"), codes = [];
+    const attempt = async function (bytes) { try { await Resize.openWebp(bytes); codes.push("fine"); } catch (error) { codes.push(error.code); } };
+    await attempt(photo.subarray(0, photo.length - 20));
+    await attempt(webpOf(webpPart("VP8 ", [1, 2, 3, 4])));
+    await attempt(photo.subarray(0, 14));
+    await attempt(webpOf(onlyPicture(photo), webpPart("EXIF", exifWith(CAMERA))).slice(0, -20)); // the picture is there, but not the rest
+    const canvas = HTMLCanvasElement.prototype, own = canvas.toBlob, pen = CanvasRenderingContext2D.prototype, read = pen.getImageData, fill = pen.fillRect;
+    try {
+      canvas.toBlob = function (done) { done(null); };
+      await attempt(photo);
+      canvas.toBlob = own;
+      pen.getImageData = function (...where) { const image = read.apply(this, where); image.data.set(image.data.map(function () { return Math.random() * 256; })); return image; };
+      await attempt(photo);
+      await attempt(CLEAR_WEBP);
+    } finally {
+      canvas.toBlob = own;
+      pen.getImageData = read;
+    }
+    try {
+      pen.fillRect = function (x, y, width, height) { if (width !== 3) fill.call(this, x, y, width, height); }; // no memory left for this canvas
+      await attempt(CLEAR_WEBP);
+    } finally { pen.fillRect = fill; }
+    equal(codes, ["damaged", "damaged", "damaged", "damaged", "tooLarge", "blocked", "blocked", "tooLarge"]);
+  });
   test("moving images and photos that were cut short are noticed", async function () {
     const frame = [0x21, 0xf9, 4, 0, 5, 0, 0, 0, 0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0];
     const gif = function (frames) { return new Uint8Array([...codes("GIF89a"), 1, 0, 1, 0, 0x80, 0, 0, 0, 0, 0, 255, 0, 0, ...new Array(frames).fill(frame).flat(), 0x3b]); };
@@ -3836,9 +3922,27 @@
       await page.add(["IMG_1.HEIC", heic], ["a.pdf", await makePdf([[9, 9]])], ["cut.png", (await picture(40, 30)).slice(0, 60)], ["ok.png", await picture(40, 30)]);
       equal([page.texts(".file-name"), page.texts("#images-problems li")], [["ok.png"], [
         "IMG_1.HEIC wasn't added, because it's a HEIC image. Save it as JPG or PNG first.",
-        "a.pdf wasn't added, because it isn't a JPG or PNG image.",
+        "a.pdf wasn't added, because it isn't a JPG, PNG or WebP image.",
         "cut.png wasn't added, because it's damaged. Try to get a new copy of it.",
       ]]);
+    } finally { page.close(); }
+  });
+  test("WebP images become pages too, and it says when one moves or can't be read", async function () {
+    const page = await openTool("images");
+    try {
+      equal(page.find("#images-input").accept.includes("image/webp"), true);
+      await page.add(["shot.webp", EXACT_WEBP], ["photo.webp", await quarters(40, 60, "image/webp")], ["fun.webp", MOVING_WEBP], ["cut.webp", EXACT_WEBP.slice(0, 60)]);
+      equal([page.texts(".file-name"), shapes(page), page.texts("#images-problems li")], [["shot.webp", "photo.webp", "fun.webp"], ["wide", "tall", "wide"], ["cut.webp wasn't added, because it's damaged. Try to get a new copy of it."]]);
+      equal([page.texts(".notes")[0], page.texts(".notes")[2]], ["", App.TEXT.en.noteMovingPage]);
+      chooseSize(page, "image");
+      equal(await madePdf(page), { name: "images.pdf", pages: ["3x3", "40x60", "16x8"] });
+      const seen = [];
+      for (const code of ["tooLarge", "blocked"]) {
+        page.app.ResizeWork.openWebp = async function () { throw Object.assign(new Error(), { code }); };
+        await page.add(["big.webp", EXACT_WEBP]);
+        seen.push(...page.texts("#images-problems li"));
+      }
+      equal(seen, ["big.webp couldn't be read. It may have been moved, or be too large for this device.", App.TEXT.en.errorBlocked]);
     } finally { page.close(); }
   });
   test("with many images the strip shows the first ones and the last", async function () {
@@ -4475,7 +4579,7 @@
       equal([page.texts("#resize-status")[0].startsWith("Your ZIP file is ready: 4 images, "), /^Together, the new images are \d+% smaller: /.test(page.texts("#resize-sum")[0])], [true, true]);
     } finally { page.close(); }
   });
-  test("files that can't be used are left out, and other tools send WebP images here", async function () {
+  test("files that can't be used are left out, and other tools send some images here", async function () {
     const page = await openTool("resize"), webp = await quarters(40, 20, "image/webp");
     try {
       await page.add(["x.heic", new Uint8Array(codes("\0\0\0\x18ftypheic...."))], ["x.txt", "hello"], ["cut.png", (await picture(40, 30)).slice(0, 60)], ["a.webp", webp]);
@@ -4485,11 +4589,11 @@
         "cut.png wasn't added, because it's damaged. Try to get a new copy of it.",
       ]]);
     } finally { page.close(); }
-    for (const tool of ["images", "details"]) {
+    for (const [tool, name, kind, bytes] of [["images", "a.gif", "GIF", codes("GIF89a....")], ["details", "a.webp", "WebP", webp]]) {
       const other = await openTool(tool);
       try {
-        await other.add(["a.webp", webp]);
-        equal(shownIn(other, ".problems li"), ['a.webp wasn\'t added, because it\'s a WebP image. Save it as JPG first, with "Resize images" above.']);
+        await other.add([name, new Uint8Array(bytes)]);
+        equal(shownIn(other, ".problems li"), [name + " wasn't added, because it's a " + kind + ' image. Save it as JPG first, with "Resize images" above.']);
       } finally { other.close(); }
     }
   });

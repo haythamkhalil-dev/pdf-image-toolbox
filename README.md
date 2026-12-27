@@ -28,8 +28,8 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
   know, you can also change or remove it.
 - **Compress PDF**: make a PDF smaller, for example to send it by email. Scans and photos often become 80 to 95% smaller. Choose
   from three qualities, see the real size of each, and compare a piece of a page before and after. Text stays as sharp as it is.
-- **Images to PDF**: turn JPG and PNG images into one PDF, in the order you choose, on A4, Letter or pages with the
-  shape of the image. Photos keep their full quality, but not their hidden data, such as where they were taken.
+- **Images to PDF**: turn JPG, PNG and WebP images into one PDF, in the order you choose, on A4, Letter or pages with the
+  shape of the image. JPG and PNG photos keep their full quality. The hidden data of photos, such as where they were taken, is left out.
 - **PDF to images**: turn the pages of a PDF into JPG or PNG images, all of them or only some, in three sizes up to one for
   printing. One page comes as an image, several in a ZIP file. Long work can be stopped.
 - **Resize images**: make JPG, PNG, WebP, GIF, BMP and AVIF images smaller, or save them as JPG, PNG or WebP. Choose the size,
@@ -71,14 +71,17 @@ Everyday jobs with PDFs and images in your browser, with no upload and no accoun
   app doesn't know. Then it says so. This was checked in a browser, but not yet on an HDR screen.
 - Android can hide the place in a photo from web pages. Choose the photo through "Files" to see it. If you see a note that the
   place was wiped, the photo on your phone may still have it, so share the new one.
-- Images to PDF and File details take JPG and PNG images. Resize images can turn WebP, GIF, BMP and AVIF into JPG. iPhone
-  photos in the HEIC format have to be saved as JPG or PNG first.
+- Images to PDF takes JPG, PNG and WebP images, and File details takes JPG and PNG. Resize images can turn WebP, GIF, BMP and AVIF into
+  JPG. iPhone photos in the HEIC format have to be saved as JPG or PNG first.
+- A PDF can't hold WebP images as they are. WebP photos become JPGs of high quality in it, where a difference is hard to see, but which are
+  often two to three times as large. Small images, and WebPs that were saved without loss, keep every pixel. Of a moving WebP, the PDF shows
+  the first picture. This is new, and was tested in Brave and Firefox on a laptop, but not on a phone yet.
 - PDF to images draws the pages the way they look on the screen. Text in fonts that aren't in the PDF can look a bit different.
   Some Chinese, Japanese and Korean text can't be drawn, and the app says so when it finds any.
 - Resize images never makes an image larger, and keeps the old picture when a new one wouldn't be a smaller file. Moving images
   keep only their first picture. Extra brightness for HDR screens is lost, and very strong colors become a bit weaker.
 - Some browsers can be set to spoil pictures that web pages make, as a protection against tracking. Resize images, PDF to
-  images, Compress PDF and Watermark notice that and say so. Allow it for the page, or use another browser.
+  images, Compress PDF, Watermark and, for WebP, Images to PDF notice that and say so. Allow it for the page, or use another browser.
 
 ## How it works
 
