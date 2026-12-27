@@ -4,9 +4,11 @@ Guidance for working in this repo, and the plan for it. Read this first.
 
 ## Status
 
-**2026-12-26, late night: Password**, an eleventh tool, is on the live site. It puts a password on a PDF, and changes or removes one that the user
-knows. The maintainer reviewed its Arabic (two texts changed), but hasn't tested it on the phone yet. After that comes version 1.8. Also fixed, in all PDF
-tools: locked PDFs from newer programs lost their title and author, and File details didn't show them.
+**2026-12-27: version 1.8** is on the live site, with an eleventh tool: **Password**. It puts a password on a PDF (AES-256), and changes or removes one
+that the user knows. The maintainer tested it on the phone and reviewed its Arabic (two texts changed): all fine, except that nobody could see the warning
+about easy passwords there. It was only in the colored area, which is out of sight with the keyboard open. Now it's right under the field. The tag is
+`v1.8.0`, on the commit "docs: version 1.8". Also fixed, in all PDF tools: locked PDFs from newer programs lost their title and author, and File details
+didn't show them.
 
 **2026-12-26, night: version 1.7** is on the live site. There is no new tool in it: the whole project was gone through and tested again, which gave some
 fixes and two additions. The maintainer tested it on the phone and reviewed the six new Arabic texts: all fine, none changed. The tag is
@@ -305,11 +307,15 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   only false alarms about links that are scrolled out of sight.
 - The live site with Password (2026-12-26): its files match the repo, and all 265 tests pass there in both browsers. In Brave, the tool also works there
   without internet, and it contacts no other site.
-- Not tested: Password on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
+- **Password on the maintainer's Android phone** (2026-12-26), from the live site: locking a PDF and opening it in another app, a suggested password, two
+  different passwords, removing and changing a password, sharing, Arabic, and airplane mode. All fine, apart from the warning about easy passwords.
+- **The warning under the field** (2026-12-27, on the laptop): all 266 tests pass in both browsers. In Brave, with a screen as small as a phone leaves it when
+  the keyboard is open, it's in sight for "meow", "meow2026" and "Ramadan2026", typed once, twice or shown. "Remove it" and "Change it" are equally wide now.
+- Not tested: the warning under the field on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** the phone test of Password, then **version 1.8**. One Arabic text is new since the review: the one under the title (`passwordLead`). After that, **WebP images directly in Images to PDF**, which
-the maintainer also wants: see the technical notes. More ideas: opening files from other apps ("Open with"), and testing with a screen reader.
+**Next step:** **WebP images directly in Images to PDF**, which the maintainer wants: see the technical notes. One Arabic text is new since the review, made
+of reviewed words: `weakPassword`. More ideas: opening files from other apps ("Open with"), and testing with a screen reader.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -418,12 +424,12 @@ saves the upload, which matters on a slow connection.
 17. **Page numbers** and **release 1.5**: done.
 18. **Watermark** and **release 1.6**: done.
 19. **A check of the whole project** and **release 1.7**: done.
-20. **Password**: built, and waiting for the phone test. Then **release 1.8**.
+20. **Password** and **release 1.8**: done.
 21. **WebP images in Images to PDF**: next.
 
-Each finished tool is a release (1.8 and so on), once the maintainer tested it on the phone and reviewed its Arabic. A small one such as
-1.2.1 is only for a fix that people need right away. For a release: update the README and the Status section, commit "docs: version 1.8",
-push, and put the tag `v1.8.0` on that commit.
+Each finished tool is a release (1.9 and so on), once the maintainer tested it on the phone and reviewed its Arabic. A small one such as
+1.2.1 is only for a fix that people need right away. For a release: update the README and the Status section, commit "docs: version 1.9",
+push, and put the tag `v1.9.0` on that commit.
 
 ## Technical notes
 
@@ -638,6 +644,8 @@ push, and put the tag `v1.8.0` on that commit.
   It's hidden at first, so that nobody beside the user sees it and phone keyboards don't learn it. "Suggest a password" shows it right away.
 - A PDF that has a password can also lose it here. People look for that in the same place, and it's the first choice then, because it's the most
   common wish. The other tools remove it too, but nobody would guess that.
+- The warning about an easy password is right under the field, and waits for a pause of 0.6 seconds (2026-12-27). **On phones, the colored area is out of sight
+  while typing**, so whatever someone must know in that moment belongs beside the field.
 - The typed password stays for the next file, because people often send several files to the same person. It's gone when the page is closed.
 - There is no choice of encryption, and no "don't print" or "don't copy": see the limits.
 - The text under the title says "real encryption: AES-256", as the maintainer asked. Many people know only the other kind of PDF password, where the file
