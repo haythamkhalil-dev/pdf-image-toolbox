@@ -313,11 +313,11 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   the keyboard is open, it's in sight for "meow", "meow2026" and "Ramadan2026", typed once, twice or shown. "Remove it" and "Change it" are equally wide now.
 - The live site with version 1.8 (2026-12-27): its files match the repo, and all 266 tests pass there in both browsers. In Brave, Password also works there
   without internet, and it contacts no other site.
-- Not tested: the warning under the field on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
+- **The warning under the field on the maintainer's Android phone and laptop** (2026-12-27), from the live site: it shows as it should, and its Arabic is fine.
+- Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** **WebP images directly in Images to PDF**, which the maintainer wants: see the technical notes. One Arabic text is new since the review, made
-of reviewed words: `weakPassword`. More ideas: opening files from other apps ("Open with"), and testing with a screen reader.
+**Next step:** **WebP images directly in Images to PDF**, which the maintainer wants: see the technical notes. Nothing else is open. More ideas: opening files from other apps ("Open with"), and testing with a screen reader.
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
