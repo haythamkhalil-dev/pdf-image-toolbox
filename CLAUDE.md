@@ -342,7 +342,7 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
-**Next step:** nothing is open. Ideas: opening files from other apps ("Open with"), and testing with a screen reader.
+**Next step:** nothing is open. Idea: testing with a screen reader. "Open with" was looked at and skipped (see Decided).
 
 Keep this section current: what changed, what was tested and where, and the next step.
 
@@ -675,6 +675,12 @@ push, and put the tag `v1.9.0` on that commit.
 
 **Decided:**
 
+- **No "Open with"** (2026-12-27): files can't be sent to the app from other apps. It was tried on a copy, and the maintainer decided to skip it.
+  - Laptops: it works in Brave on Linux (`file_handlers` and `launchQueue`), and nothing is uploaded.
+  - Android, "Open with": Chromium has it switched off. The share menu (`share_target`) only lists real apps, and Brave only makes a shortcut on the home screen.
+  - **The share menu can upload the file.** It's sent like a form, and the service worker has to catch it. After the site data was cleared, a test server got the
+    whole file. So don't add `share_target`, or files could leave the device.
+  - Think again when Chromium switches on "Open with" for Android.
 - The buttons of a row are equally wide (2026-12-27), whatever their text is: a third of the width each on phones, and 232 px on laptops. That's room for the longest text in bold, so nothing
   moves when it's chosen. On phones they have only 2 px at the sides, because with 3 the Arabic row for the page size got a second line at 411 to 414 px, the most common width.
 - Password (2026-12-26): it's typed twice, because nobody could open the file after a typing mistake. When it's shown, once is enough.
