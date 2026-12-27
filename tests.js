@@ -3454,7 +3454,7 @@
       page.find("#password-go").click();
       equal(wrong(), [other, "password-second", "password-second"]);
       typePassword(page, "second", "abc");
-      equal([wrong()[0], seeLock(page).pop()], ["", "The new PDF will only open with this password, but it's easy to guess. A longer one is safer."]);
+      equal([wrong()[0], seeLock(page).pop()], ["", ONLY_WITH]);
       typePassword(page, "second", "abcd"); // the user leaves the field
       equal(wrong()[0], "");
       second.dispatchEvent(new page.app.Event("change", { bubbles: true }));
@@ -3466,6 +3466,35 @@
       equal([first.spellcheck, first.autocomplete], [false, "new-password"]);
       page.find("#password-show").click();
       equal([first.type, first.value, second.type, second.value, page.find("#password-again").hidden, seeLock(page).length], ["password", "abc", "password", "", false, 2]);
+    } finally { page.close(); }
+  });
+  test("a warning about an easy password comes right under the field, once the typing stops", async function () {
+    const page = await openTool("password"), weak = page.find("#password-weak"), warning = "This password is easy to guess. A longer one is safer.";
+    const pause = function () { return new Promise(function (done) { setTimeout(done, 800); }); };
+    try {
+      await page.add(["a.pdf", await makePdf([[100, 140]])]);
+      await pause();
+      equal(weak.textContent, "");
+      typePassword(page, "first", "me");
+      typePassword(page, "first", "meow");
+      equal(weak.textContent, ""); // not while typing
+      await until("the warning", function () { return weak.textContent; });
+      equal([weak.textContent, page.texts("#password-sum")], [warning, ["Type the same password once more, to be sure that it's right."]]);
+      const field = page.find("#password-first").getBoundingClientRect(), box = weak.getBoundingClientRect();
+      equal([box.top >= field.bottom, box.top - field.bottom < 10], [true, true]);
+      typePassword(page, "first", "meow2026"); // it stays, without a pause
+      equal(weak.textContent, warning);
+      typePassword(page, "first", "meow and my landlord has a red bike"); // and goes at once
+      equal(weak.textContent, "");
+      typePassword(page, "first", "Ramadan2026");
+      await until("the warning", function () { return weak.textContent; });
+      typePassword(page, "first", "");
+      await pause();
+      equal(weak.textContent, "");
+      typePassword(page, "first", "abc");
+      await until("the warning", function () { return weak.textContent; });
+      page.find("#password-suggest").click();
+      equal(weak.textContent, "");
     } finally { page.close(); }
   });
   test("a suggested password is shown and works, and stays for the next file", async function () {
@@ -3494,6 +3523,8 @@
     try {
       await unlock();
       const [remove, change] = page.all("#password-old input"), go = page.find("#password-go");
+      const [one, other] = page.all("#password-old .check").map(function (el) { return el.getBoundingClientRect().width; });
+      equal(Math.abs(one - other) < 2, true); // the two choices are equally wide
       equal([page.doc.activeElement === remove, remove.checked, page.find("#password-fields").hidden, go.textContent], [true, true, true, "Remove password and download"]);
       equal([seeLock(page), page.texts(".notes li")], [["PPPPPP pages 1\u20136", "The new PDF will open without a password."], [App.TEXT.en.noteProtected]]);
       const open = await takeLocked(page);

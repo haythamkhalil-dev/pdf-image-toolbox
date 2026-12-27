@@ -20,7 +20,7 @@
 
   const find = function (name) { return document.getElementById("password-" + name); };
   const strip = find("strip"), sum = find("sum"), form = find("form"), goButton = find("go"), old = find("old"), fields = find("fields");
-  const first = find("first"), second = find("second"), secondPart = find("again"), show = find("show"), wrong = find("wrong");
+  const first = find("first"), second = find("second"), secondPart = find("again"), show = find("show"), weak = find("weak"), wrong = find("wrong");
   const [remove, change] = old.querySelectorAll("input");
 
   // ---------------------------------------------------------------------------
@@ -38,12 +38,26 @@
 
   // What's wrong shows when the user goes on, not while typing.
   let isStrict = false;
+  // Every password is easy to guess at first. So the warning waits for a pause in the typing, and goes as soon as the password is good enough. It's
+  // right under the field: on phones, the keyboard leaves no room for the sentence at the top.
+  const PAUSE = 600; // milliseconds
+  let isSlow = false, pausing = 0;
+  function waitForPause() {
+    if (!Work.isWeak(first.value)) isSlow = false;
+    clearTimeout(pausing);
+    pausing = setTimeout(function () {
+      isSlow = true;
+      drawFields();
+    }, PAUSE);
+  }
   function drawFields() {
     secondPart.hidden = show.checked;
     for (const field of [first, second]) {
       field.type = show.checked ? "text" : "password";
       field.dir = show.checked ? "auto" : ""; // dots have no direction
     }
+    const warning = isSlow && first.value && Work.isWeak(first.value) ? say("weakPassword") : "";
+    if (weak.textContent !== warning) weak.textContent = warning;
     const code = isStrict && findWrong(), text = code ? say(code) : "";
     if (wrong.textContent !== text) wrong.textContent = text;
     first.setAttribute("aria-invalid", String(code === "errorNoPassword"));
@@ -61,7 +75,7 @@
     drawFields();
     goButton.textContent = say(isOpen ? "unlockGo" : "passwordGo");
     drawStrip(file, isOpen, !isOpen && !code);
-    sum.textContent = say(isOpen ? "sumOpen" : code === "errorNoPassword" ? "sumNoPassword" : code ? "sumTypeAgain" : Work.isWeak(first.value) ? "sumWeak" : "sumLocked");
+    sum.textContent = say(isOpen ? "sumOpen" : code === "errorNoPassword" ? "sumNoPassword" : code ? "sumTypeAgain" : "sumLocked");
     file.notes = file.first.map(function (note) { return note === "protected" && !isOpen ? "newLock" : note; });
     drawFile(file);
   }
@@ -127,6 +141,7 @@
       update();
     });
   }
+  first.addEventListener("input", waitForPause);
   // The second field is wrong as soon as the user leaves it.
   second.addEventListener("change", function () {
     if (second.value) isStrict = true;

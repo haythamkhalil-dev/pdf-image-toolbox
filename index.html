@@ -373,7 +373,8 @@
           <div class="twice" id="password-fields">
             <div class="choice">
               <label for="password-first" data-i18n="newPassword">New password</label>
-              <input type="password" id="password-first" maxlength="100" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="password-wrong password-hint">
+              <input type="password" id="password-first" maxlength="100" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="password-weak password-wrong password-hint">
+              <p class="weak" id="password-weak" role="status"></p>
             </div>
             <div class="choice" id="password-again">
               <label for="password-second" data-i18n="typeAgain">Type it again</label>

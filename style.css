@@ -626,7 +626,7 @@ a { color: var(--accent); text-underline-offset: 4px; }
   @media (max-width: 759px) {
     .segments .check { padding-inline: 14px; }
     .segments .check:last-child { flex: 1; }
-    .pages .segments .check { flex: 1 1 0; padding-inline: 8px; } /* three of about the same length */
+    :is(.pages, .locking) .segments .check { flex: 1 1 0; padding-inline: 8px; } /* their texts have about the same length */
   }
 }
 
@@ -821,6 +821,8 @@ a { color: var(--accent); text-underline-offset: 4px; }
 .twice .choice { flex: 1 1 240px; max-width: 340px; }
 .twice .choice input { text-align: start; } /* a password has its own direction */
 .twice > :is(p, .ready) { flex-basis: 100%; margin: 0; }
+.weak { font-weight: 600; }
+.weak:empty { display: none; }
 .twice .ready { gap: 4px 24px; }
 .twice .check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 @media (max-width: 759px) { .twice .choice { flex-basis: 100%; max-width: none; } }
