@@ -311,6 +311,8 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
   different passwords, removing and changing a password, sharing, Arabic, and airplane mode. All fine, apart from the warning about easy passwords.
 - **The warning under the field** (2026-12-27, on the laptop): all 266 tests pass in both browsers. In Brave, with a screen as small as a phone leaves it when
   the keyboard is open, it's in sight for "meow", "meow2026" and "Ramadan2026", typed once, twice or shown. "Remove it" and "Change it" are equally wide now.
+- The live site with version 1.8 (2026-12-27): its files match the repo, and all 266 tests pass there in both browsers. In Brave, Password also works there
+  without internet, and it contacts no other site.
 - Not tested: the warning under the field on a phone, the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
