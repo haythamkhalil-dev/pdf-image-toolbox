@@ -335,7 +335,10 @@ from `pdf-toolbox` to `pdf-image-toolbox`, and the old site address no longer wo
 - **WebP in Images to PDF on the maintainer's Android phone** (2026-12-27), from the live site: works.
 - **Buttons of the same width** (2026-12-27, on the laptop): all 275 tests pass in both browsers. In Brave, the rows in Images to PDF, Split and Password were measured in both languages
   from 320 to 1100 px: equal, no text cut off, and on the usual widths of phones nothing moves when another one is chosen. Screenshots of the other tools are identical to version 1.8. The update
-  from version 1.8 was taken and works offline. Not tried on the phone yet.
+  from version 1.8 was taken and works offline.
+- The live site with version 1.8.1 (2026-12-27): its files match the repo, and all 275 tests pass there in both browsers. In Brave, WebP in Images to PDF also works
+  there without internet, and it contacts no other site.
+- **The buttons of the same width on the maintainer's Android phone** (2026-12-27), from the live site: fine.
 - Not tested: the new look with the high contrast colors of Windows, iPhone and Safari, screen readers, keyboard
   use in Firefox, much larger files on a phone, HDR photos on an HDR screen, the note about a wiped place on a phone.
 
